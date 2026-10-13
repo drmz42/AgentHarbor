@@ -75,3 +75,21 @@ reuse of that path until manually reviewed. An interrupted uninstall may leave a
 partial installation that fails integrity checks. Preserve the reported files and
 inspect them; never force recovery by recursively removing the prefix or project
 state. Changes made by other tools outside the cooperative lock are not isolated.
+
+## Recover a staged update after interruption
+
+If an update staged its complete release but stopped before the manifest switch,
+keep that source checkout and select explicit recovery:
+
+```sh
+python3 install.py preview --operation recover-update --prefix /path/to/installation
+python3 install.py apply --operation recover-update --prefix /path/to/installation --review TOKEN
+```
+
+Recovery verifies the existing installation and the entire unregistered release
+against the exact current source payload. It rejects missing/modified files,
+unknown directories/files, symlinks, hardlinks, unexpected ownership and writable
+foreign access. Preview writes nothing. Apply rechecks under the cooperative lock
+and switches only the manifest; the old release, unknown prefix files and project
+data remain. Ordinary update never automatically adopts an orphan. An incomplete
+or different release requires manual preservation/review, not forced deletion.

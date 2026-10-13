@@ -126,6 +126,42 @@ def normalize(prefix):
     return prefix
 
 
+def verify_orphan(prefix, identity, files):
+    release = safe_path(prefix, 'releases/' + identity)
+    if not release.is_dir():
+        raise ValueError('Recovery requires an existing unregistered release')
+    expected_dirs = {str(parent) for name in files for parent in Path(name).parents if str(parent) != '.'}
+    pending, seen, visited = [release], set(), 0
+    while pending:
+        directory = pending.pop()
+        info = directory.stat()
+        if info.st_uid != os.getuid() or info.st_mode & (0o077 if directory == release else 0o022):
+            raise ValueError('Orphan directories must be user-owned and not writable by others')
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                visited += 1
+                if visited > MAX_FILES * 4:
+                    raise ValueError('Recovery tree exceeds budget')
+                name = str(Path(entry.path).relative_to(release))
+                if entry.is_symlink():
+                    raise ValueError('Orphan release symlinks are refused')
+                if entry.is_dir(follow_symlinks=False):
+                    if name not in expected_dirs:
+                        raise ValueError('Unknown directory in orphan release; preserve for review')
+                    pending.append(Path(entry.path))
+                else:
+                    if name not in files or not entry.is_file(follow_symlinks=False):
+                        raise ValueError('Unknown or special file in orphan release; preserve for review')
+                    info = entry.stat(follow_symlinks=False)
+                    if info.st_uid != os.getuid() or info.st_mode & 0o077 or info.st_nlink != 1:
+                        raise ValueError('Orphan files must be private user-owned ordinary copies')
+                    if read(Path(entry.path)) != files[name]:
+                        raise ValueError('Orphan content differs from reviewed source; preserve for review')
+                    seen.add(name)
+    if seen != set(files):
+        raise ValueError('Orphan release is incomplete; preserve for review')
+
+
 def plan(prefix, operation):
     prefix = normalize(prefix)
     if operation == 'install':
@@ -136,6 +172,12 @@ def plan(prefix, operation):
         manifest, baseline = load(prefix)
     files, version = payload() if operation != 'uninstall' else ({}, None)
     identity = release_id(files) if files else None
+    if operation == 'recover-update':
+        if any(name.startswith('releases/' + identity + '/') for name in manifest['files']):
+            raise ValueError('Release is already registered; use normal update')
+        verify_orphan(prefix, identity, files)
+        if len(manifest['files']) + len(files) > MAX_FILES * 20:
+            raise ValueError('Retained-release file budget reached')
     result = {'prefix': str(prefix), 'operation': operation, 'baseline': baseline,
               'release': identity, 'version': version,
               'previous_release': manifest['active'] if manifest else None,
@@ -146,7 +188,13 @@ def plan(prefix, operation):
 
 
 def write_file(path, data, mode=0o600):
-    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    missing, parent = [], path.parent
+    while not parent.exists():
+        if parent.is_symlink():
+            raise ValueError('Symlink parent refused')
+        missing.append(parent); parent = parent.parent
+    for directory in reversed(missing):
+        directory.mkdir(mode=0o700)
     with path.open('xb') as handle:
         os.chmod(path, mode)
         handle.write(data)
@@ -250,7 +298,9 @@ def apply(prefix, operation, review):
             else:
                 # An unregistered release after an interrupted update is preserved for review.
                 if not any(name.startswith('releases/' + identity + '/') for name in manifest['files']):
-                    raise ValueError('Unregistered release exists; inspect it before updating')
+                    if operation != 'recover-update':
+                        raise ValueError('Unregistered release exists; use reviewed recover-update')
+                    verify_orphan(prefix, identity, files)
             for name, data in files.items():
                 manifest['files']['releases/' + identity + '/' + name] = digest(data)
             manifest.update(active=identity, version=version)
@@ -265,7 +315,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('preview', 'apply', 'status'))
     parser.add_argument('--prefix', required=True, type=Path)
-    parser.add_argument('--operation', choices=('install', 'update', 'uninstall'), default='install')
+    parser.add_argument('--operation', choices=('install', 'update', 'uninstall', 'recover-update'), default='install')
     parser.add_argument('--review')
     args = parser.parse_args(argv)
     try:
