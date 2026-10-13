@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "base_commit": "85dbf2389e3ac0ce4a295c55621c041927fd89c6",
+  "source_sha256": {
+    "project_doctor.py": "0c5dd8e0e50b7f0bc5159e58cd74879720d14f78f0748ca29b7471f03007c50a",
+    "agentharbor.py": "fe14589c5a8aa8bb74fdac742e8e24c17e75ce161f9876580f25bfa46064a764",
+    "install.py": "f78add1b6188c050a9bf76a0a616ada472a5f503710e92da7bd1ac4934f6bec4",
+    "mcp_server.py": "013a475a523fed49845d6a449b03301e3a44e90bc04a86d5828da4c8cdf20cb2",
+    "tests/test_project_doctor.py": "9241272561d827ca099f2c5bb86d9b9956e0e85511476cccb4b2a24129d203b0",
+    "tests/test_install.py": "d1573f8805b70e9ef0d02126fd211f9beb5f1bd4290f966d6e5c31f4f185bf90"
+  },
+  "native": {
+    "python": "3.14",
+    "tests": 193,
+    "result": "PASS"
+  },
+  "portable": {
+    "image": "python:3.12-slim",
+    "network": "none",
+    "cpu": 0.5,
+    "memory_mib": 256,
+    "pids": 64,
+    "doctor_tests_passed": 9,
+    "doctor_tests_skipped": 1,
+    "skip_reason": "Git is absent in this image; the Git preservation case passed natively.",
+    "installed_runtime_tests_passed": 13,
+    "result": "PASS"
+  },
+  "acceptance": "Disposable synthetic projects; no service activation, remote probe or live data changes.",
+  "limitations": [
+    "Latest private Tests/Systemd CI still unconfirmed.",
+    "Service, port, TLS and process diagnosis remains planned.",
+    "No concurrent snapshot/backup or recovery acceptance."
+  ]
+}

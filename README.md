@@ -87,6 +87,8 @@ For owner-recorded retention and reviewed Git-lock release, see [workspace lifec
 
 For the local browser task board, see [web panel setup](docs/web-panel.md).
 
+Read-only beginner diagnostics: [doctor](docs/doctor.md).
+
 Project progress, remaining work and release acceptance: [AH-PROJECT-001](docs/tasks/AH-PROJECT-001.md).
 
 Interrupted worktree unlock? See [owner-reviewed recovery](docs/recovery.md).

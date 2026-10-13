@@ -4,7 +4,7 @@ Invoke `python3 agentharbor.py --project PROJECT COMMAND`. Project selection pre
 
 | Command | Behavior |
 | --- | --- |
-| `doctor` | Reports Python, Git availability and state-directory existence; not operational readiness |
+| `doctor` | Bounded read-only disk, RAM/swap, tracked Git changes and project-state integrity findings; see [diagnostics](doctor.md) |
 | `init` | Creates private schema-v1 state and unpopulated documentation/skill templates; refuses collisions |
 | `tasks add --title TEXT` | Adds an open task and event atomically |
 | `tasks list [--all] [--limit N]` | Returns up to N tasks, excluding completed by default; N is 1–100 |

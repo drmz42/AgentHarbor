@@ -43,6 +43,22 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual((project / '.agentharbor/state.sqlite3').read_bytes(), state)
         self.assertIn(task['id'].encode(), state)
 
+    def test_installed_doctor_reports_without_changing_project_state(self):
+        self.apply()
+        project = self.base / 'doctor-project'
+        project.mkdir()
+        command = [str(self.prefix / 'bin/agentharbor'), '--project', str(project)]
+        subprocess.run([*command, 'init'], check=True, capture_output=True, timeout=10)
+        state = (project / '.agentharbor/state.sqlite3').read_bytes()
+        result = subprocess.run([*command, 'doctor'], check=True, capture_output=True,
+                                text=True, timeout=15)
+        report = json.loads(result.stdout)
+        self.assertTrue(report['read_only'])
+        self.assertTrue(any(f['code'] == 'state' and f['status'] == 'ok'
+                            for f in report['findings']))
+        self.assertEqual(state, (project / '.agentharbor/state.sqlite3').read_bytes())
+        self.assertFalse((project / '.agentharbor/state.sqlite3-shm').exists())
+
     def test_installed_cli_panel_serves_authenticated_project(self):
         self.apply()
         project = self.base / 'panel-project'

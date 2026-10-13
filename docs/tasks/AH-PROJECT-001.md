@@ -231,3 +231,15 @@ Required unit/integration/browser/kernel/systemd checks pass for the relevant
 candidate and environment. Documentation, migration/recovery/version contracts
 are current, and the owner accepts the v0.1.0 scope. Publication is separately
 approved. Until then keep this task open and update evidence and remaining work.
+
+## Continuation 2026-10-13 — local doctor
+
+Added bounded read-only project diagnostics with disk/RAM/swap hints, tracked
+Git-change categories, immutable schema-v1 SQLite checks and aggregate
+protected claims. Incomplete, linked, corrupt and journal states are preserved;
+no title/owner/configuration contents enter output. 193 native tests passed, including ten doctor checks and installed-runtime
+preservation. Python 3.12 passed nine doctor checks (one Git case skipped
+because the image has no Git) and 13 installer/runtime checks. Source hashes
+and limits: `docs/evidence/project-doctor-20261013.json`.
+Services/ports/TLS/process checks and recovery actions remain unimplemented.
+No host service activation, stable release or CI acceptance is claimed.

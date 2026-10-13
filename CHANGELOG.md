@@ -2,6 +2,8 @@
 
 ## 0.1.0-alpha.3 — Unreleased
 
+- Expanded doctor with bounded read-only disk, RAM/swap, Git and project-state findings, safe investigation commands and explicit unknown states. No repair, remote probes or secret output.
+
 - Added a bounded replaceable private inventory observation cache and exact-reviewed optional user timer generation through Resource Guard. No registry auto-apply, service activation or unbounded snapshot accumulation.
 
 - Added private online task/config checkpoints with exact hashes, retention receipts and isolated database reopen verification. Existing recovery points are preserved; active restore and external state collection are not enabled.

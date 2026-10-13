@@ -30,7 +30,7 @@ LIFECYCLE = {name: s(description) for name, description in (
 
 # name: (description, properties, required, argv builder)
 TOOLS = {
-    'ah_doctor': ('AgentHarbor version and project initialization state.', {}, [], lambda a: ['doctor']),
+    'ah_doctor': ('Bounded read-only local resource, Git and project-state findings.', {}, [], lambda a: ['doctor']),
     'ah_tasks_list': ('List tasks (open/doing by default).',
                       {'limit': {'type': 'integer', 'minimum': 1, 'maximum': 100}, 'all': {'type': 'boolean'}}, [],
                       lambda a: ['tasks', 'list', '--limit', str(a.get('limit', 20))] + (['--all'] if a.get('all') else [])),

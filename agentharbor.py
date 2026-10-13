@@ -21,6 +21,7 @@ import workspace_lifecycle
 import web_panel
 import maintenance
 import project_backup
+import project_doctor
 import work_cycle
 
 VERSION = '0.1.0-alpha.3'
@@ -503,8 +504,7 @@ def main(argv=None):
             result = {'metrics': metrics, 'policy': policy, 'new_job_recommended': allowed,
                       'enforcement': False, 'note': 'Advisory host metrics; not cgroup-aware admission control.'}
         else:
-            result = {'version': VERSION, 'python': sys.version.split()[0],
-                      'git_available': bool(shutil.which('git')), 'initialized': (root / '.agentharbor').is_dir()}
+            result = project_doctor.diagnose(root, VERSION)
         output(result)
         if args.command == 'guard' and args.action == 'run':
             return result['exit_code'] if 0 <= result['exit_code'] <= 255 else 1
