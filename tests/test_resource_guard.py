@@ -77,6 +77,31 @@ class GuardTests(unittest.TestCase):
         self.assertEqual(result['memory_total_mib'], 512)
         self.assertEqual(result['memory_available_mib'], 112)
 
+    def test_level_without_enabled_controller_imposes_no_limit(self):
+        # systemd user service: app.slice exposes no cpu interface; ancestor limits still apply.
+        proc, mount, leaf = self.fixture_cgroup()
+        (proc / 'self/cgroup').write_text('0::/tenant/app.slice/unit.service\n')
+        unit = mount / 'tenant/app.slice/unit.service'; unit.mkdir(parents=True)
+        for path in (unit, unit.parent):
+            (path / 'cgroup.controllers').write_text('memory pids\n')
+            (path / 'memory.max').write_text('max\n')
+            (path / 'memory.current').write_text('0\n')
+        (leaf.parent / 'cgroup.controllers').write_text('cpu memory pids\n')
+        with patch.object(guard.os, 'sched_getaffinity', return_value={0, 1, 2, 3}), \
+             patch.object(guard.os, 'getloadavg', return_value=(0, 0, 0)):
+            result = guard.sample(proc, mount)
+            self.assertEqual((result['effective_cpus'], result['memory_total_mib'], result['memory_available_mib']),
+                             (0.5, 512, 112))
+            (unit / 'cgroup.controllers').write_text('cpu memory pids\n')
+            with self.assertRaises(FileNotFoundError):  # advertised controller without its file still refuses
+                guard.sample(proc, mount)
+            (unit / 'cgroup.controllers').write_text('memory pids\n')
+            (unit / 'memory.max').write_text(str(256 * 1048576))
+            self.assertEqual(guard.sample(proc, mount)['memory_total_mib'], 256)
+            (unit / 'memory.current').unlink()
+            with self.assertRaises(FileNotFoundError):
+                guard.sample(proc, mount)
+
     def test_payload_gate_refuses_missing_or_weaker_limits(self):
         proc, mount, leaf = self.fixture_cgroup()
         guard.verified_limits(50, 512, 128, proc, mount)

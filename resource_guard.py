@@ -56,11 +56,17 @@ def sample(proc=Path('/proc'), mount=Path('/sys/fs/cgroup')):
     cursor = leaf
     while True:
         at_root = cursor == mount.resolve()
-        if not at_root or (cursor / 'cpu.max').exists():
+        # A controller absent from cgroup.controllers is not enabled for this level, so the level has
+        # no interface file and imposes no limit (systemd's app.slice often lacks cpu). Ancestors are
+        # still checked; an advertised controller with a missing or unreadable file still refuses.
+        listed = cursor / 'cgroup.controllers'
+        enabled = set(listed.read_text().split()) if not at_root and listed.is_file() else None
+        if (not at_root and (enabled is None or 'cpu' in enabled)) or (at_root and (cursor / 'cpu.max').exists()):
             cpu_limit, period = (cursor / 'cpu.max').read_text().split()
             if cpu_limit != 'max':
                 cpus = min(cpus, int(cpu_limit) / int(period))
-        if not at_root or (cursor / 'memory.max').exists():
+        if ((not at_root and (enabled is None or 'memory' in enabled))
+                or (at_root and (cursor / 'memory.max').exists())):
             memory_limit = (cursor / 'memory.max').read_text().strip()
             if memory_limit != 'max':
                 limit = int(memory_limit)
