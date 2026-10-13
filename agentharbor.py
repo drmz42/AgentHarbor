@@ -485,6 +485,14 @@ def parser():
     gate = commands.add_parser('gate'); gate.add_argument('--url', action='append', required=True)
     usage = commands.add_parser('usage').add_subparsers(dest='action', required=True)
     usage.add_parser('report').add_argument('--days', type=int, choices=range(1, 366), default=7)
+    codex_import = usage.add_parser('import-codex')
+    codex_import.add_argument('--sessions-dir', type=Path, default=Path.home() / '.codex/sessions')
+    codex_import.add_argument('--days', type=int, choices=range(1, 366), default=30)
+    commands.add_parser('context').add_subparsers(dest='action', required=True).add_parser('measure')
+    upgrade = commands.add_parser('update').add_subparsers(dest='action', required=True).add_parser('check')
+    upgrade.add_argument('--source', type=Path, required=True)
+    upgrade.add_argument('--prefix', type=Path)
+    upgrade.add_argument('--fetch', action='store_true')
     n = commands.add_parser('notify').add_subparsers(dest='action', required=True)
     for action in ('status', 'disable'):
         n.add_parser(action)
@@ -562,8 +570,18 @@ def main(argv=None):
             result = operator_reports.updates()
         elif args.command == 'gate':
             result = operator_reports.gate(args.url)
+        elif args.command == 'usage' and args.action == 'import-codex':
+            import insights
+            database(root).close()
+            result = insights.import_codex(root, args.sessions_dir, args.days)
         elif args.command == 'usage':
             result = operator_reports.usage_report(root, database, args.days)
+        elif args.command == 'context':
+            import insights
+            result = insights.context(root, database)
+        elif args.command == 'update':
+            import insights
+            result = insights.update_check(args.source, args.prefix, args.fetch)
         elif args.command == 'notify':
             import notify
             result = notify.execute(root, args)

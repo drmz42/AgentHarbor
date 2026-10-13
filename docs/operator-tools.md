@@ -12,13 +12,16 @@ changes the host; outbound network use is limited to `gate` and opt-in `notify`.
 | `updates` | Count of pending apt/dnf updates and security updates from the existing package lists, plus reboot flag. Nothing is refreshed or installed. |
 | `gate --url URL[=STATUS]...` | One GET per URL (1-20), 10 s timeout, redirects not followed, no retries; exit 1 if any status differs. Use before and after a deploy; see `docs/agentharbor/deploy.md`. |
 | `usage report [--days N]` | Token totals (input, output, cache write/read) recorded by the Claude Code plugin at session end from the session transcript, grouped by the tasks claimed at that time. No prices are assumed. |
+| `usage import-codex [--sessions-dir DIR] [--days N]` | Imports Codex session totals (default `~/.codex/sessions`, last 30 days) for sessions whose working directory is this project or a recorded workspace. Idempotent; not linked to tasks. Cached input is reported as cache reads. |
+| `context measure` | Per harness (Claude Code: `CLAUDE.md` with `@` imports and `.claude/skills`; Codex: `AGENTS.md` and `.agents/skills`; Gemini: `GEMINI.md`): estimated always-on tokens (characters/4) and on-invoke skill cost, plus measured 30-day medians from recorded sessions: context per session, cache-read share and uncached tokens per completed task. Harness system prompts and plugin schemas are not included. |
+| `update check --source CHECKOUT [--prefix P] [--fetch]` | Compares the installed runtime release with a local AgentHarbor checkout through the installer's own preview; prints the exact reviewed `install.py apply --operation update` command when newer. `--fetch` also runs `git fetch` in the checkout and reports how far it is behind. Installs nothing. |
 | `notify setup --format json\|slack\|discord\|telegram [--chat-id ID] [--event incident\|manual]` | Reads one https webhook URL from stdin into private `.agentharbor/notify.json` (0600; refused if readable by others). `notify test`, `notify status` (never shows the URL), `notify disable`. Incidents notify automatically when enabled. |
 
 The Claude Code plugin adds a `PostToolUse` warning when Bash, Read or WebFetch
 output looks like it contains a credential (the value is never repeated), and
 the `/ah-onboard`, `/ah-status` and extended `/ah-doctor` commands. MCP tools:
 `ah_agents`, `ah_secrets_scan`, `ah_host_audit`, `ah_updates`, `ah_gate_check`,
-`ah_usage_report`. Notification setup is deliberately not an MCP tool.
+`ah_usage_report`, `ah_context_measure`. Notification setup is deliberately not an MCP tool.
 
 Limits: pattern scans cannot prove absence of secrets; process discovery sees
 only names and may miss renamed binaries; usage covers harnesses that report

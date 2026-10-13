@@ -107,6 +107,8 @@ TOOLS = {
     'ah_gate_check': ('Single-shot HTTP status gate, e.g. before/after a deploy. Items: URL or URL=STATUS.',
                       {'urls': {'type': 'array', 'items': {'type': 'string'}, 'minItems': 1, 'maxItems': 20}},
                       ['urls'], lambda a: ['gate'] + [x for u in a['urls'] for x in ('--url', u)]),
+    'ah_context_measure': ('Estimated always-on instruction/skill tokens plus measured session usage medians.',
+                           {}, [], lambda a: ['context', 'measure']),
     'ah_usage_report': ('Token usage recorded from harness sessions, per claimed task.',
                         {'days': {'type': 'integer', 'minimum': 1, 'maximum': 365}}, [],
                         lambda a: ['usage', 'report', '--days', str(a.get('days', 7))]),

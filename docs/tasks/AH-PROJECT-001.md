@@ -194,9 +194,10 @@ SHA rather than treating the implementation SHA as the repository's future tip.
     automatic handoff, secret guard with Git hooks, agent coordination view,
     host hardening audit, update report, deploy HTTP gate and recipe template,
     token usage per task, opt-in notifications and the `/ah-onboard` interview.
-    Remaining: restore proof for checkpoints into a disposable project, a
-    measured context benchmark, Codex/Gemini transcript usage import and
-    AgentHarbor self-update notice.
+    Context measurement per harness with measured session medians, Codex
+    usage import and installed-runtime update check are implemented.
+    Remaining: restore proof for checkpoints into a disposable project and
+    Gemini usage import (no stable local session format verified yet).
 
 ## Scope, safety and working rules
 
