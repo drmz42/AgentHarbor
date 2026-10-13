@@ -83,7 +83,11 @@ sidecars, incomplete initialization and stale reviews refuse restoration.
 Eleven focused tests include a real interrupted multi-page copy rolling back,
 retained recovery, inode/config preservation and successful reviewed rollback.
 303 native tests and 25 bounded networkless Python 3.12 restore/installer tests
-passed. Source-bound proof: `docs/evidence/checkpoint-restore-20261013.json`.
+passed. Fresh Playwright panel checks also passed after the cooperative-lock
+change: create/claim/complete, search/status filters, 67 distinct tasks across
+four pages, literal markup, mobile390px and44px buttons, connection clearing
+and disconnect. Own tab/server were closed; source-bound proof is
+`docs/evidence/web-panel-restore-integration-20261013.json`. Source-bound proof: `docs/evidence/checkpoint-restore-20261013.json`.
 No shared-host state restore, service change or stable release was performed.
 
 ## Implemented
