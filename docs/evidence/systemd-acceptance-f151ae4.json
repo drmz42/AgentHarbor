@@ -19,6 +19,6 @@
   "artifact_id": 11846246172,
   "artifact_sha256": "73b936d4a0d46537dd9d9cb02c398a715d6f8ed87a246a2f89c396a5b8dbc578",
   "report_sha256": "b19c5633a0ef5088b8a99fada46be9378bd969992fd6b71ae74b8901ed61a2c3",
-  "retrieved_with": "heroloop ops/agentharbor-actions-access.py --report (GET-only)",
+  "retrieved_with": "maintainer GET-only Actions helper --report",
   "scope": "GitHub-hosted ubuntu-24.04 disposable runner; real user systemd manager and cgroup v2"
 }

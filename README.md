@@ -47,8 +47,11 @@ For server/project discovery, start with `inventory scan --save` after init. The
 After installing the runtime ([installation](docs/installation.md)):
 
 ```text
-/plugin install agentharbor --marketplace drmz42/AgentHarbor
+/plugin marketplace add /absolute/path/to/AgentHarbor
+/plugin install agentharbor@agentharbor
 ```
+
+While the repository is private, add the marketplace from a local checkout as above. With GitHub access to the repository, `/plugin marketplace add drmz42/AgentHarbor` works too.
 
 Codex, Gemini CLI and other MCP clients use `agentharbor mcp serve`; see [harness integration](docs/harnesses.md).
 
@@ -56,21 +59,21 @@ Codex, Gemini CLI and other MCP clients use `agentharbor mcp serve`; see [harnes
 
 All commands emit JSON. Owners and locks coordinate cooperative workers sharing a Unix account; they are not authentication or security isolation. AgentHarbor does not run AI models or charge for model usage.
 
-Cleanup is report-only. The existing `resources` command remains an advisory host snapshot. Opt-in `guard run` creates a limited transient user service for its own command; systemd/kernel limits may terminate that enrolled workload on timeout or memory exhaustion. It does not stop unrelated processes, change existing services, install a daemon or enable lingering. Inventory does not recursively read user files, service configuration, logs, credentials or remote hosts. Service names and hardware metadata may still be private; review reports before sharing them.
+Cleanup discovery is report-only; opt-in guarded cleanup moves only owner-reviewed, fingerprint-bound reproducible artifacts into restorable private trash (see [cleanup](docs/cleanup.md)). The existing `resources` command remains an advisory host snapshot. Opt-in `guard run` creates a limited transient user service for its own command; systemd/kernel limits may terminate that enrolled workload on timeout or memory exhaustion. It does not stop unrelated processes, change existing services, install a daemon or enable lingering. Inventory does not recursively read user files, service configuration, logs, credentials or remote hosts. Service names and hardware metadata may still be private; review reports before sharing them.
 
 See [Resource Guard](docs/resource-guard.md) for setup, examples, failure handling and validation limits. Guard budgets cover jobs using the same state directory and Unix user; other workloads and users are outside that queue. Cooperative controls are not a malicious-code sandbox or a guarantee against all VPS overloads.
 
 Local task state is not synchronized between servers. Workspace creation locks unfinished work; automated release/removal is not implemented. A crashed operation may leave a `creating` or `needs-review` record and a protected worktree; review both, never delete automatically.
 
-Static documentation checks do not verify operational facts or measure token savings. Cleanup deletion, active restore, a persistent host-wide resource guardian and a GitHub release publisher remain planned. See [the roadmap](docs/roadmap.md).
+Static documentation checks do not verify operational facts or measure token savings. Constrained task-state restore is available ([recovery](docs/recovery.md)); configuration and external-state restore, a persistent host-wide resource guardian and a GitHub release publisher remain planned. See [the roadmap](docs/roadmap.md).
 
 ## Validation
 
 ```sh
-python3 -m unittest discover -s tests -v
+python3 -B -m unittest discover -s tests -v
 ```
 
-Tests use disposable repositories and project state. The GitHub Actions workflow runs them on Python 3.11 and 3.12.
+Tests use disposable repositories and project state. The GitHub Actions workflow runs them on Python 3.11, 3.12 and 3.13.
 
 Four real kernel stress scenarios passed in digest-pinned Docker fixtures; see [acceptance evidence](docs/evidence/README.md).
 

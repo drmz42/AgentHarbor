@@ -27,6 +27,6 @@
     "Partial staging and owner-modified recovery inputs require manual review.",
     "Directory locks coordinate cooperating tools; no sandbox against arbitrary editors.",
     "Schema migrations and active restore remain unimplemented.",
-    "Founder reported a failed Systemd workflow; exact remote run/logs are awaiting read-only access."
+    "The owner reported a failed Systemd workflow; exact remote run/logs are awaiting read-only access."
   ]
 }

@@ -3,7 +3,7 @@
   "subject_candidate": "329d10f6170668c7f47fb203dc63e95ed3e5871c",
   "workflow": "Systemd acceptance",
   "workflow_run_number": 1,
-  "provenance": "Founder copied the completed private Actions step log into this session on 2026-10-13; original artifact has not been retrieved by the agent.",
+  "provenance": "The owner copied the completed private Actions step log into this session on 2026-10-13; original artifact has not been retrieved by the agent.",
   "observed_summary": {
     "passed": true,
     "cases": 7,

@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.1.0-alpha.3 — Unreleased
+## 0.1.0-alpha.3 — 2026-10-13 (private pre-release)
+
+- CI hygiene: actions pinned to exact commits, Dependabot for workflow actions, CODEOWNERS, Tests on Python 3.11-3.13 with a timeout, Systemd acceptance also triggered by shell, template, plugin and panel UI changes. README updated for guarded cleanup, constrained restore and the plugin marketplace commands.
 
 - Added durable uninstall journals and explicit reviewed `recover-uninstall`, preserving unknown files and project state after interruption.
 

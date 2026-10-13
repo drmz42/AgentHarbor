@@ -1,7 +1,7 @@
 # AH-PROJECT-001 — Bring AgentHarbor to a usable v0.1.0
 
 Status: open. Priority: P1. Updated: 2026-10-13.
-Shared TODO task: `HL-TASK-20261013131805-96264E`.
+Lifecycle: the maintainers' private shared TODO task.
 This tracked document is the product implementation report; shared TODO owns task lifecycle.
 It is not a GitHub Issue or a completed release. Keep it current when scope,
 validation, dependencies or readiness change; record exact candidate commits.
@@ -16,7 +16,7 @@ resource limits. Include inventory and safe maintenance without exporting the
 operator's credentials, private configuration or real host/user data.
 
 Repository: https://github.com/drmz42/AgentHarbor . It is currently private.
-Runtime candidate version: `0.1.0-alpha.3`, still unreleased.
+Runtime version: `0.1.0-alpha.3`, tagged as a private pre-release (owner request, 2026-10-13); not the stable v0.1.0.
 Maintenance/checkpoint/periodic-inventory candidate: `aeee8ff6b6267c04e53593eb13b176564a1828bc`.
 Work-cycle/MCP/plugin integration is included in the commit updating this report; inspect Git for its exact SHA.
 The commit adding this task changes documentation only; inspect Git for its exact
@@ -213,13 +213,15 @@ No shared-host state restore, service change or stable release was performed.
 - Browser observations have exact source hashes in
   `docs/evidence/web-panel-acceptance-20261013.json`. They describe their observed
   candidate, not unrelated later source changes or production acceptance.
-- GitHub Tests runs Python 3.11/3.12; a separate disposable Systemd acceptance
+- GitHub Tests runs Python 3.11/3.12/3.13; a separate disposable Systemd acceptance
   workflow exercises complete guarded-job behavior. Latest private CI results
   have not been independently retrieved. A deploy key grants Git access only,
   not GitHub Actions/API access; unauthenticated private pages return 404.
-- Existing tag: `v0.1.0-alpha.2` at
-  `e01339cccbfc19300a5a73a58af4e06be7195230`. No alpha.3/stable tag or GitHub Release
-  has been created. A version string or pushed commit is not release acceptance.
+- Tags: `v0.1.0-alpha.2` at `e01339cccbfc19300a5a73a58af4e06be7195230`;
+  annotated `v0.1.0-alpha.3` on the commit that recorded this line (private
+  pre-release at the owner's request, after green Tests/Systemd/walkthrough on
+  `de3354f` and `8e0e5b9`). No stable tag or GitHub Release has been created.
+  A version string or pushed commit is not release acceptance.
 
 ## Remaining work, in recommended order
 
@@ -254,7 +256,7 @@ No shared-host state restore, service change or stable release was performed.
 9. Test a clean beginner walkthrough and experienced selective-module setup on a
    disposable Linux host. Document supported Python/systemd/cgroup versions,
    installation, rollback, recovery, limitations and optional prerequisites.
-10. Prepare the exact reviewed alpha.3 tag, changelog and subsequent v0.1.0 release
+10. Prepare the subsequent v0.1.0 release (alpha.3 is tagged)
     when acceptance is satisfied. Public visibility, public announcement and
     external publication remain separate owner decisions; no silent promotion.
 11. Owner additions 2026-10-13, beginner modules. Implemented: plain-language
@@ -269,10 +271,10 @@ No shared-host state restore, service change or stable release was performed.
 
 ## Scope, safety and working rules
 
-- AgentHarbor development is independent from the game repository. Focus commits
+- AgentHarbor development is independent from other maintainer repositories. Focus commits
   and preserve unrelated work. Nothing here authorizes production deployment,
   host privilege/access expansion, public network exposure or paid resources.
-- Develop/check in isolated VPS1 workspaces. Existing frozen environments/repos
+- Develop/check in isolated maintainer workspaces. Frozen environments/repos
   must not be contacted or changed; do not bypass a required validation gate.
 - No AgentHarbor daemon, proxy/firewall change or production activation has been
   installed on the shared VPS. Testing used synthetic disposable projects and
@@ -282,13 +284,9 @@ No shared-host state restore, service change or stable release was performed.
   or private host configuration belong in this repository or this task document.
 - Worktrees/evidence are retained with owner/dependency/review contracts. Do not
   infer disposability from temporary-looking paths, age or missing process state.
-- Shared TODO publication now uses a VPS1-only data route, with no VPS2 contact
-  or service/auth/config changes. Task `HL-TASK-20261013131805-96264E` was added
-  and published by the guarded transaction at exact commit
-  `6bd6b456ad79fb729ecc73f77005d9af9c60808b` (origin and published matched; shared
-  checkout untouched). Full scope is available to operators in the private working
-  repository at `design/agentharbor-product.md`. This AH-PROJECT-001 file is a
-  report, not a replacement for the canonical HL task or a GitHub Issue.
+- The canonical coordination task and full product scope live in the maintainers'
+  private task system and coordination repository. This AH-PROJECT-001 file is a
+  report, not a replacement for that task or a GitHub Issue.
 
 ## Acceptance for closing this umbrella task
 
@@ -337,7 +335,7 @@ staging, unknown schemas and edited recovery inputs remain protected/refused.
 Active restore and general schema migration remain separate unfinished work.
 
 225 native tests and 18 bounded networkless Python 3.12 upgrade checks passed.
-Source-bound proof: `docs/evidence/project-upgrades-20261013.json`. Founder
+Source-bound proof: `docs/evidence/project-upgrades-20261013.json`. The owner
 reported a Systemd workflow failure; exact run/log acceptance remains unresolved.
 
 ## Scheduling acceptance repair — 2026-10-13

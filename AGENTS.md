@@ -17,9 +17,8 @@
   approved helper to consume them internally; never copy token/key values into
   prompts, agent packets, output, logs, Git or other profiles. API write/publication,
   account/privilege changes, real-data deletion and paid actions need owner authority.
-- Maintainer coordination on HeroLoop is owned by the private working repository's
-  `docs/game/agentharbor-project.md` under its own `AGENTS.md`. That owner maps the
-  shared Codex/Claude task, approved read-only Actions route and host restrictions.
+- Maintainer coordination, the approved read-only Actions route and host
+  restrictions live in the maintainers' private coordination repository.
   This generic source repository contains no machine-specific credential locations.
 - Codex owns installer/recovery safety integration and source-bound acceptance.
   Claude's committed checkpoint restore contribution is preserved and integrated;
