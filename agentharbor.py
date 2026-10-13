@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """AgentHarbor alpha: local coordination, documentation and bounded discovery."""
 import argparse
+import hashlib
+import fcntl
 from contextlib import closing
 import json
 import os
@@ -58,13 +60,56 @@ def database(root):
     return connection
 
 
-def initialize(root):
+def onboarding_plan(root):
+    """Bind the review to template bytes and every affected existing file."""
+    if not root.is_dir():
+        raise ValueError('Project directory must already exist')
+    state = confined(root, '.agentharbor')
+    if state.exists():
+        raise ValueError('Project already has state; onboarding never resets it')
+    records = []
+    for src in sorted((SOURCE / 'templates').rglob('*')):
+        if not src.is_file():
+            continue
+        relative = str(src.relative_to(SOURCE / 'templates'))
+        dst = confined(root, relative)
+        for parent in dst.parents:
+            if parent == root:
+                break
+            if parent.exists() and not parent.is_dir():
+                raise ValueError('Template parent is not a directory: ' + str(parent.relative_to(root)))
+        existing_hash = None
+        if dst.exists():
+            if not dst.is_file() or dst.stat().st_size > 2 * 1024 * 1024:
+                raise ValueError('Existing template destination is not a bounded regular file: ' + relative)
+            existing_hash = hashlib.sha256(dst.read_bytes()).hexdigest()
+        records.append({'path': relative, 'action': 'preserve' if existing_hash else 'create',
+                        'existing_sha256': existing_hash,
+                        'template_sha256': hashlib.sha256(src.read_bytes()).hexdigest()})
+    encoded = json.dumps({'root': str(root), 'files': records}, sort_keys=True).encode()
+    return {'files': records, 'review': hashlib.sha256(encoded).hexdigest(),
+            'note': 'Existing files remain authoritative. Conflicting templates are private review candidates.'}
+
+
+def initialize(root, review=None):
+    # Serialize cooperating initializers without creating a lock in project sources.
+    descriptor = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return _initialize(root, review)
+    finally:
+        os.close(descriptor)
+
+
+def _initialize(root, review=None):
     if not root.is_dir():
         raise ValueError('Project directory must already exist')
     files = [p for p in (SOURCE / 'templates').rglob('*') if p.is_file()]
     destinations = [(p, confined(root, str(p.relative_to(SOURCE / 'templates')))) for p in files]
     collisions = [str(dst.relative_to(root)) for _, dst in destinations if dst.exists()]
-    if collisions or (root / '.agentharbor').exists() or (root / '.agentharbor').is_symlink():
+    if review is not None and onboarding_plan(root)['review'] != review:
+        raise ValueError('Onboarding preview is stale; preview again')
+    if (collisions and review is None) or (root / '.agentharbor').exists() or (root / '.agentharbor').is_symlink():
         raise ValueError('Init refuses existing files/state: ' + ', '.join(collisions))
     # Explicitly protect state from accidental Git publication without rewriting .gitignore.
     if (root / '.git').exists():
@@ -92,10 +137,13 @@ def initialize(root):
                                owner TEXT NOT NULL,release_when TEXT NOT NULL,recipe TEXT NOT NULL);
         ''')
     for src, dst in destinations:
+        if review is not None and dst.exists():
+            dst = confined(root, '.agentharbor/template-candidates/' + str(src.relative_to(SOURCE / 'templates')))
         dst.parent.mkdir(parents=True, exist_ok=True)
         with dst.open('x') as handle:
             handle.write(src.read_text())
-    return {'initialized': str(root), 'version': VERSION, 'templates': len(files)}
+    return {'initialized': str(root), 'version': VERSION, 'templates': len(files),
+            'preserved': collisions, 'manual_review_required': bool(collisions)}
 
 
 def tasks(root, args):
@@ -273,6 +321,9 @@ def parser():
     p.add_argument('--project', type=Path, default=Path.cwd())
     commands = p.add_subparsers(dest='command', required=True)
     commands.add_parser('init')
+    onboarding = commands.add_parser('onboard').add_subparsers(dest='action', required=True)
+    onboarding.add_parser('preview')
+    onboarding.add_parser('apply').add_argument('--review', required=True)
     commands.add_parser('doctor')
     inventory_command = commands.add_parser('inventory')
     inventory_command.add_argument('action', choices=('scan', 'preview', 'apply', 'status'), nargs='?', default='scan')
@@ -327,6 +378,8 @@ def main(argv=None):
     try:
         if args.command == 'init':
             result = initialize(root)
+        elif args.command == 'onboard':
+            result = onboarding_plan(root) if args.action == 'preview' else initialize(root, args.review)
         elif args.command == 'guard':
             result = resource_guard.execute(root, args)
         elif args.command == 'tasks':

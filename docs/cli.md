@@ -34,3 +34,6 @@ That paragraph describes the older advisory `resources` command. Resource Guard 
 Init can leave partial local state if a filesystem write fails. It deliberately refuses a retry that would overwrite that state; inspect the exact project paths and recover manually. State is not a backup. Copy it securely before a future schema upgrade; unknown schema versions are refused.
 
 Inventory lives under `.agentharbor/inventory/` and does not change the task schema. Its compact default differs from alpha.2 bare inventory; use `--full` for raw data. See [the inventory contract](inventory.md).
+
+`onboard preview` lists proposed template creation/preservation without writes.
+`onboard apply --review TOKEN` initializes once with existing files preserved; see [onboarding](onboarding.md).

@@ -62,3 +62,5 @@ A separate `Systemd acceptance` CI workflow exercised the complete guarded-job p
 ## License
 
 Apache-2.0; see LICENSE. Existing project-specific scripts and private data are not bundled. This alpha is a standalone implementation of the agreed contracts.
+
+Existing project with its own instructions? See [reviewed onboarding](docs/onboarding.md).
