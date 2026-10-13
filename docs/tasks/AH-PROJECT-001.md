@@ -22,6 +22,23 @@ Work-cycle/MCP/plugin integration is included in the commit updating this report
 The commit adding this task changes documentation only; inspect Git for its exact
 SHA rather than treating the implementation SHA as the repository's future tip.
 
+## Current cleanup and checkpoint safety increment
+
+The cleanup safety candidate is `a21deb0`; its dependency-checkpoint predecessor
+is `31033ac`. These are unreleased source candidates. Checkpoints now retain
+`task_dependencies` and `cleanup_log`, including outstanding external recovery
+obligations; external retained-copy/trash bytes are not checkpoint payloads.
+Cleanup review binds actual file contents and symlink targets within bounded
+inspection. Unknown process visibility blocks removal, including private paths;
+one disappearing descriptor no longer hides other descriptors of that process.
+Permanent purge requires a separately retained matching copy with independent
+file identities, fresh preservation checks, and explicit operator approval.
+A durable `purge-pending` record preserves recovery discovery on interruption.
+No host cleanup, service installation, credential change or release was performed.
+Focused regression proof: 15 cleanup tests and 10 checkpoint tests passed;
+full native suite before concurrent integration passed 276 tests. The combined
+candidate requires its own full suite and exact GitHub CI acceptance.
+
 ## Implemented
 
 - Standard-library Python CLI, Linux-first, Python 3.11+; Git for workspaces.
