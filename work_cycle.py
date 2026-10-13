@@ -1,0 +1,271 @@
+"""Work cycle: task intent, specs, review evidence, incidents and handoff packets.
+
+All tables are additive schema-v1 metadata created on first use; no migration.
+"""
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import time
+import tempfile
+import stat
+import hashlib
+
+import host_inventory
+
+TEXT_LIMIT = 2000
+SLUG = re.compile(r'[^a-z0-9]+')
+INCIDENT_SECTIONS = ('Impact', 'Timeline', 'Root cause', 'Detection', 'Fix', 'Prevention')
+
+
+def bounded(value, name, limit=TEXT_LIMIT, required=True):
+    value = (value or '').strip()
+    if required and not value:
+        raise ValueError(name + ' must be nonempty')
+    if len(value) > limit:
+        raise ValueError(name + ' exceeds %d characters' % limit)
+    return value
+
+
+def tables(db):
+    db.execute('CREATE TABLE IF NOT EXISTS task_details(id TEXT PRIMARY KEY,why TEXT NOT NULL,success TEXT NOT NULL)')
+    db.execute('''CREATE TABLE IF NOT EXISTS task_reviews(seq INTEGER PRIMARY KEY,id TEXT NOT NULL,owner TEXT NOT NULL,
+                  reviewer TEXT NOT NULL,checks TEXT NOT NULL,summary TEXT NOT NULL,created INTEGER NOT NULL)''')
+    db.execute('''CREATE TABLE IF NOT EXISTS incidents(path TEXT PRIMARY KEY,title TEXT NOT NULL,owner TEXT NOT NULL,
+                  status TEXT NOT NULL,follow_up TEXT NOT NULL,created INTEGER NOT NULL,closed INTEGER)''')
+
+
+def has_table(db, name):
+    return db.execute('SELECT 1 FROM sqlite_master WHERE name=?', (name,)).fetchone() is not None
+
+
+def config(root):
+    value = json.loads(project_file(root, '.agentharbor/config.json').read_text())
+    if not isinstance(value, dict) or not isinstance(value.get('cycle', {}), dict):
+        raise ValueError('Invalid work-cycle configuration; review before continuing')
+    return value.get('cycle', {})
+
+
+def project_file(root, relative, limit=20000):
+    from agentharbor import confined
+    path = confined(root, relative)
+    if not path.is_file() or path.stat().st_size > limit:
+        raise ValueError('Missing or oversized work-cycle input')
+    return path
+
+
+def record_intent(db, task_id, why, success):
+    """Called inside the task-add transaction; empty intent stores nothing."""
+    why = bounded(why, 'Why', required=False)
+    success = bounded(success, 'Success', required=False)
+    if why or success:
+        tables(db)
+        db.execute('INSERT INTO task_details VALUES (?,?,?)', (task_id, why, success))
+
+
+def reviewed(db, task_id):
+    return has_table(db, 'task_reviews') and db.execute(
+        'SELECT 1 FROM task_reviews WHERE id=? LIMIT 1', (task_id,)).fetchone() is not None
+
+
+def require_review(root, db, task_id):
+    if config(root).get('require_review') and not reviewed(db, task_id):
+        raise ValueError('Record review evidence first: cycle review ID --owner OWNER --checks TEXT --summary TEXT')
+
+
+def details(db, task_id):
+    row = db.execute('SELECT * FROM tasks WHERE id=?', (task_id,)).fetchone()
+    if row is None:
+        raise ValueError('Unknown task ID')
+    result = dict(row)
+    intent = has_table(db, 'task_details') and db.execute(
+        'SELECT why,success FROM task_details WHERE id=?', (task_id,)).fetchone()
+    result.update(dict(intent) if intent else {'why': '', 'success': ''})
+    result['reviews'] = [dict(r) for r in db.execute(
+        'SELECT reviewer,checks,summary,created FROM task_reviews WHERE id=? ORDER BY seq DESC LIMIT 10',
+        (task_id,))] if has_table(db, 'task_reviews') else []
+    return result
+
+
+def slug(text):
+    return SLUG.sub('-', text.lower()).strip('-')[:60] or 'incident'
+
+
+def write_new(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open('x') as handle:
+        handle.write(text)
+
+
+def execute(root, args, database, confined):
+    db = database(root)
+    try:
+        if args.action == 'show':
+            return details(db, args.id)
+        if args.action == 'incidents':
+            if not has_table(db, 'incidents'):
+                return []
+            return [dict(r) for r in db.execute('SELECT * FROM incidents ORDER BY created DESC LIMIT 100')]
+        owner = bounded(args.owner, 'Owner', 200)
+        with db:
+            db.execute('BEGIN IMMEDIATE')
+            tables(db)
+            if args.action == 'review':
+                task = db.execute('SELECT * FROM tasks WHERE id=?', (args.id,)).fetchone()
+                if task is None:
+                    raise ValueError('Unknown task ID')
+                if task['status'] != 'doing' or task['owner'] != owner:
+                    raise ValueError('Only the recorded owner can record review evidence for a claimed task')
+                reviewer = bounded(args.reviewer or 'self', 'Reviewer', 200)
+                db.execute('INSERT INTO task_reviews(id,owner,reviewer,checks,summary,created) VALUES (?,?,?,?,?,?)',
+                           (args.id, owner, reviewer, bounded(args.checks, 'Checks'),
+                            bounded(args.summary, 'Summary'), int(time.time())))
+                db.execute('INSERT INTO events(id,action,owner,created) VALUES (?,?,?,?)',
+                           (args.id, 'review', owner, int(time.time())))
+                return details(db, args.id)
+            if args.action == 'spec':
+                task = details(db, args.id)
+                if task['status'] != 'doing' or task['owner'] != owner:
+                    raise ValueError('Only the recorded owner can create a spec for a claimed task')
+                relative = 'docs/agentharbor/specs/%s.md' % args.id
+                template = confined(root, 'docs/agentharbor/spec-template.md')
+                if template.exists():
+                    project_file(root, 'docs/agentharbor/spec-template.md')
+                body = template.read_text() if template.is_file() else '# Spec\n'
+                body = body.replace('TITLE', task['title']).replace('TASK_ID', args.id)
+                write_new(confined(root, relative), body)
+                return {'created': relative, 'task': args.id, 'owner': owner}
+            if args.action == 'incident-open':
+                title = bounded(args.title, 'Title', 200)
+                day = datetime.now(timezone.utc).strftime('%Y-%m-%d')
+                relative = 'docs/agentharbor/incidents/%s-%s.md' % (day, slug(title))
+                template = confined(root, 'docs/agentharbor/incidents/TEMPLATE.md')
+                if template.exists():
+                    project_file(root, 'docs/agentharbor/incidents/TEMPLATE.md')
+                body = template.read_text() if template.is_file() else '# TITLE\n\nStatus: open\n'
+                write_new(confined(root, relative), body.replace('TITLE', title))
+                db.execute('INSERT INTO incidents VALUES (?,?,?,?,?,?,NULL)',
+                           (relative, title, owner, 'open', '', int(time.time())))
+                return {'created': relative, 'status': 'open'}
+            # incident-close: the loop back to intent is mandatory.
+            row = db.execute('SELECT * FROM incidents WHERE path=?', (args.path,)).fetchone()
+            if row is None or row['status'] != 'open':
+                raise ValueError('Unknown or already closed incident')
+            if row['owner'] != owner:
+                raise ValueError('Only the recorded owner can close an incident')
+            path = project_file(root, args.path)
+            text = path.read_text()
+            missing = [s for s in INCIDENT_SECTIONS
+                       if not re.search(r'^## %s\n+(?!(?:not recorded|TODO)\.?\s*$)\S' % re.escape(s), text, re.M | re.I)]
+            if missing:
+                raise ValueError('Fill incident sections first: ' + ', '.join(missing))
+            if args.follow_up:
+                if db.execute('SELECT 1 FROM tasks WHERE id=?', (args.follow_up,)).fetchone() is None:
+                    raise ValueError('Follow-up task does not exist')
+                follow_up = args.follow_up
+            else:
+                decisions = project_file(root, 'docs/agentharbor/decisions.md')
+                if not decisions.is_file() or Path(args.path).name not in decisions.read_text():
+                    raise ValueError('Close with --follow-up TASK_ID or a decisions.md entry naming the incident file')
+                follow_up = 'decisions.md'
+            path.write_text(re.sub(r'^Status: open$', 'Status: closed', text, count=1, flags=re.M))
+            db.execute("UPDATE incidents SET status='closed',follow_up=?,closed=? WHERE path=?",
+                       (follow_up, int(time.time()), args.path))
+            return {'closed': args.path, 'follow_up': follow_up}
+    finally:
+        db.close()
+
+
+def git_facts(path):
+    def run(*args):
+        try:
+            return host_inventory.command('git', '-c', 'core.fsmonitor=false', '-c',
+                                          'core.untrackedCache=false', '-C', str(path), *args)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return ''
+    # Porcelain lines start with a status column that may be a space; never strip them.
+    status = [line for line in run('status', '--porcelain=v1', '--untracked-files=normal').splitlines() if line]
+    return {'head': run('rev-parse', 'HEAD').strip(), 'branch': run('rev-parse', '--abbrev-ref', 'HEAD').strip(),
+            'changed': [line[3:] for line in status[:50]], 'changed_truncated': len(status) > 50}
+
+
+def write_handoff(root, packet):
+    """Private packet under .agentharbor/handoffs; one file per session/owner key."""
+    from agentharbor import confined
+    directory = confined(root, '.agentharbor/handoffs')
+    directory.mkdir(mode=0o700, exist_ok=True)
+    info = directory.stat()
+    if info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise ValueError('Handoff directory must be private and user-owned')
+    identity = packet.get('session') or packet.get('owner') or 'manual'
+    key = slug(identity)[:28] + '-' + hashlib.sha256(identity.encode()).hexdigest()[:12]
+    target = directory / (key + '.json')
+    if not target.exists() and not target.is_symlink():
+        for index, _ in enumerate(directory.iterdir()):
+            if index >= 999:
+                raise ValueError('Handoff directory is full; owner-reviewed retention needed')
+    if target.exists() or target.is_symlink():
+        existing = read_packet(target)
+        if existing.get('kind') not in ('manual', 'automatic'):
+            raise ValueError('Unknown handoff file; preserved')
+    payload = json.dumps(packet, ensure_ascii=False, indent=2) + '\n'
+    if len(payload.encode()) > 20000:
+        raise ValueError('Handoff exceeds 20000-byte budget')
+    fd, name = tempfile.mkstemp(prefix='.handoff-', dir=directory)
+    temporary = Path(name)
+    try:
+        with os.fdopen(fd, 'w') as handle:
+            handle.write(payload); handle.flush(); os.fsync(handle.fileno())
+        os.replace(temporary, target)
+    finally:
+        if temporary.exists(): temporary.unlink()
+    return str(target.relative_to(root))
+
+
+def latest_handoff(root):
+    from agentharbor import confined
+    directory = confined(root, '.agentharbor/handoffs')
+    if not directory.exists():
+        return None
+    if not directory.is_dir() or directory.stat().st_uid != os.getuid() or directory.stat().st_mode & 0o077:
+        raise ValueError('Unsafe handoff directory')
+    files = []
+    for index, path in enumerate(directory.iterdir()):
+        if index >= 1000:
+            raise ValueError('Handoff directory exceeds entry budget')
+        if path.suffix == '.json':
+            read_packet(path)
+            files.append(path)
+    files = sorted(files,
+                   key=lambda p: p.stat().st_mtime, reverse=True)[:1]
+    for path in files:
+        try:
+            return read_packet(path)
+        except ValueError:
+            return None
+    return None
+
+
+def read_packet(path):
+    info = path.lstat()
+    if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+            or info.st_mode & 0o077 or info.st_nlink != 1 or info.st_size > 20000):
+        raise ValueError('Unsafe or oversized handoff file; preserved')
+    value = json.loads(path.read_bytes())
+    if not isinstance(value, dict):
+        raise ValueError('Invalid handoff packet')
+    return value
+
+
+def handoff(root, args, database):
+    if args.action == 'latest':
+        return latest_handoff(root) or {'handoff': None}
+    packet = {'kind': 'manual', 'created': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+              'owner': bounded(args.owner, 'Owner', 200), 'task': bounded(args.task, 'Task', 100, False),
+              'summary': bounded(args.summary, 'Summary'), 'next': bounded(args.next, 'Next action'),
+              'blockers': bounded(args.blockers, 'Blockers', required=False),
+              'git': git_facts(Path(args.path).resolve() if args.path else root)}
+    database(root).close()
+    return {'written': write_handoff(root, packet), 'packet': packet}

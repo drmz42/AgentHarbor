@@ -10,7 +10,7 @@ Tasks, workspaces, documentation and safe maintenance for AI coding agents on sh
 - An opt-in loopback web task board with a private project token and no host-service changes.
 - Locked, isolated Git worktrees, atomic edit-scope reservations, owner-recorded retention and reviewed unlock-only release.
 - Artifact registration with reproducibility recipes or preservation conditions.
-- Project instruction, map, registry, handoff and six demand-loaded skill templates.
+- Project instruction, map, registry, handoff and seven demand-loaded skill templates.
 - Configurable documentation character budgets, byte/word counts, local link and skill metadata checks.
 - Bounded local host, service/timer, mount/device, package/tool, explicit-project and optional container inventory.
 - Private inventory snapshots and reviewed atomic registry updates, preserving annotations and partial observations.
@@ -18,6 +18,8 @@ Tasks, workspaces, documentation and safe maintenance for AI coding agents on sh
 - Private online task/config checkpoints with hashes and isolated verification.
 - Bounded artifact sizing and Git/workspace/process-use discovery, with preservation by default.
 - Advisory resource policy and preservation reports.
+- Work cycle: task intent (why/success), specs, review evidence before done, incident reviews that close only with a follow-up, and handoff packets. See [the work cycle](docs/work-cycle.md).
+- Local stdio MCP server, a Claude Code plugin (hooks, commands, skills) and a destructive-command/edit-scope guard. See [harness integration](docs/harnesses.md).
 - Opt-in Resource Guard: a shared per-user FIFO admission queue, configurable reserves and budgets, CPU/RAM/PID/runtime limits, and an in-unit check before executing the requested command.
 
 ## Quick start
@@ -39,6 +41,16 @@ Use the returned task ID with `tasks claim ID --owner YOUR_NAME`, then `tasks do
 
 For server/project discovery, start with `inventory scan --save` after init. Then review the saved snapshot with `inventory preview` and apply its exact token when authorized. See [inventory coverage and privacy](docs/inventory.md). No real server snapshots or application data are included in this repository.
 
+## Claude Code plugin
+
+After installing the runtime ([installation](docs/installation.md)):
+
+```text
+/plugin install agentharbor --marketplace drmz42/AgentHarbor
+```
+
+Codex, Gemini CLI and other MCP clients use `agentharbor mcp serve`; see [harness integration](docs/harnesses.md).
+
 ## Boundaries
 
 All commands emit JSON. Owners and locks coordinate cooperative workers sharing a Unix account; they are not authentication or security isolation. AgentHarbor does not run AI models or charge for model usage.
@@ -49,7 +61,7 @@ See [Resource Guard](docs/resource-guard.md) for setup, examples, failure handli
 
 Local task state is not synchronized between servers. Workspace creation locks unfinished work; automated release/removal is not implemented. A crashed operation may leave a `creating` or `needs-review` record and a protected worktree; review both, never delete automatically.
 
-Static documentation checks do not verify operational facts or measure token savings. No web panel, cleanup apply mode, persistent resource guardian service or GitHub release publisher is included yet. See [the roadmap](docs/roadmap.md).
+Static documentation checks do not verify operational facts or measure token savings. Cleanup deletion, active restore, a persistent host-wide resource guardian and a GitHub release publisher remain planned. See [the roadmap](docs/roadmap.md).
 
 ## Validation
 

@@ -1,0 +1,25 @@
+{
+  "kind": "harness-plugin-and-work-cycle-acceptance",
+  "recorded_at": "2026-10-13T13:48:07.315303+00:00",
+  "source_sha256": {
+    "work_cycle.py": "f11d59508ad2d26d70d49609afb467339f305f6cfde9639ce31339c732a75df2",
+    "harness_hooks.py": "eafa9af1287ce5838a18a514f41a4a5675efc84e887c8cf350b7f58040c90c22",
+    "mcp_server.py": "558d64c8011e00bbd0fdaf1133b9bf4f35df106fdc2837073d9ada602641ed2c",
+    "agentharbor.py": "f32092ba1dd590801bb648182c3d807394608f331a4c79224e99222035b1f17d",
+    "plugins/claude-code/hooks/hooks.json": "2804d41599996eccab8ff568f68927bec1aea57d617667b632e99fdbab750a7b",
+    "plugins/claude-code/.mcp.json": "f9667cca6e0b34f3282bfd0e957fca1e2cdd7ce89c6efc59d0b75511bb80fe72",
+    "plugins/claude-code/bin/agentharbor-plugin": "0d32ea824161a897ab31a29d49da2b2ff8c012506299830f1cd8f974597e2cef"
+  },
+  "checks": {
+    "unit_tests": 144,
+    "claude_plugin_validate": "passed",
+    "marketplace_validate": "passed",
+    "projected_always_on_tokens": 663,
+    "headless_session_context": true,
+    "mcp_tool_call": "ah_tasks_list",
+    "bypass_mode_hard_reset_denied": true,
+    "uncommitted_file_preserved": true,
+    "session_end_handoff_written": true
+  },
+  "scope": "disposable git project and temporary runtime prefix; no operational project data"
+}

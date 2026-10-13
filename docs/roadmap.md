@@ -13,6 +13,7 @@ Working local task transactions, locked worktrees, artifact metadata, instructio
 - Inventory follow-up: disposable scheduled-run acceptance, review UI and more adapters. Alpha.3 adds a bounded observation cache and reviewed user timer generation; activation remains explicit and facts are never applied automatically.
 - Reviewed active-state restore and supported migrations. Private online task/config checkpoints and isolated reopen verification are implemented; external runtime/worktree/Guard data needs separate recovery contracts.
 - Resource guardian acceptance: real cgroup CPU/OOM/PID/runtime stress tests on a disposable host, robust ambiguous-launch recovery, and an optional continuously monitored multi-user service. Alpha.2 introduces per-user admission and verified transient limits; it does not install the host service. Limits apply only to enrolled workloads.
+- Harness adapters: alpha.3 adds the work cycle, a local MCP server and a Claude Code plugin with guard hooks. Next: Git-hook equivalents for harnesses without hooks, an onboarding interview and a measured context benchmark.
 - Factual registry drift checks with timestamps/evidence, skill integrity and scoped validation evidence reuse.
 - Portable installation/recovery checks on a clean disposable Linux environment.
 

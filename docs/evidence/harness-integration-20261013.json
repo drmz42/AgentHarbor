@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "date": "2026-10-13",
+  "scope": "local merged work cycle/MCP/hooks/installed runtime fixtures; no model provider calls or VPS activation",
+  "imported_patch": "be0cab3a16de35263cf3fafd90fc27aec652514c",
+  "base_candidate": "aeee8ff6b6267c04e53593eb13b176564a1828bc",
+  "source_sha256": {
+    "agentharbor.py": "3a3aa3747210ae76b7f1c4b55688fb49dece3568f2a472102cf8948a46b4c3f2",
+    "harness_hooks.py": "cb5b56d6b7cd89832524016a0db1c5281c0d5c4a5cce7b7ed1535b87249141fa",
+    "host_inventory.py": "015a73e553a3221e27373897d339294dfb35d78541cc371bf0e632d692dddc5c",
+    "install.py": "5eed6c5aa6430510c5d5794e4a32c2befe01cc9819f04eb99f8f1d6bd8572e4a",
+    "inventory_schedule.py": "27ee93b7dee2625b0d1cdc0f0b4731efa17a6e31f501a66fb57795220ad3a60e",
+    "maintenance.py": "2766b51b434d480dd6460bbd554587f1bd80620127da7d644a1b133b991c3534",
+    "mcp_server.py": "e4dc7219fc9b7917c4b068e057c8d527ba6be9f04460a39c95a9b9d44721f460",
+    "plugins/claude-code/.claude-plugin/plugin.json": "7ed36a378d3210590971ad4610c17f78d74164b583430d17ac10fdb49219c89c",
+    "plugins/claude-code/.mcp.json": "f9667cca6e0b34f3282bfd0e957fca1e2cdd7ce89c6efc59d0b75511bb80fe72",
+    "plugins/claude-code/bin/agentharbor-plugin": "0d32ea824161a897ab31a29d49da2b2ff8c012506299830f1cd8f974597e2cef",
+    "plugins/claude-code/commands/ah-doctor.md": "f460733d01d7c4c31e3cfe6b086f38f6f7714ed70d1dda69978ad8dd5f677269",
+    "plugins/claude-code/commands/ah-handoff.md": "43d0e8b62c6f96e389a0637f290588bb0afc6adfdb878838d00a5fecb7fc07a9",
+    "plugins/claude-code/commands/ah-incident.md": "954fdddddba03fd4f0a4340369dcd6c879093c29d7b307fb818a9648f05b9235",
+    "plugins/claude-code/commands/ah-review.md": "3bbcc0bf03ffc2c0fc70deb26d704902ddfa89e5f3258741ce7506fe9d2f413d",
+    "plugins/claude-code/commands/ah-spec.md": "f3f370405b26f191551a730c6a959b177d8e6558d84fb95b5a27956c9a0bae05",
+    "plugins/claude-code/commands/ah-task.md": "76f5fd517ba70bffbb4b9875e6f427aa60ac86739b34f1dede8f8869f066f2a4",
+    "plugins/claude-code/hooks/hooks.json": "2804d41599996eccab8ff568f68927bec1aea57d617667b632e99fdbab750a7b",
+    "plugins/claude-code/skills/agentharbor-cycle/SKILL.md": "abab0d9a16b886d2a79b18b4af0e91ae6abd0255780537fd6f23748efad90050",
+    "plugins/claude-code/skills/agentharbor-docs/SKILL.md": "80b78f2296c752706c5947ad730d0c77c9dc0eed3690cb7f358f152d52638984",
+    "plugins/claude-code/skills/agentharbor-inventory/SKILL.md": "541cbfe9ea1cdfa87e6bf85160122ed12a7dd9b2f7c468e1a632f136d465480f",
+    "plugins/claude-code/skills/agentharbor-maintenance/SKILL.md": "bfa5c7a47a9657a972c419bb6a9ab84d0f8c55f81fff57c589d8ffb135c8d65f",
+    "plugins/claude-code/skills/agentharbor-resources/SKILL.md": "30c49a21385f97c21cb42ccb2ae018a4862817959acd064bc05d488d0cca528c",
+    "plugins/claude-code/skills/agentharbor-tasks/SKILL.md": "dc36860b965659987b3b7a02d82cd6c861a78f15a9334fa24c1d66b44bbc7448",
+    "plugins/claude-code/skills/agentharbor-workspaces/SKILL.md": "ef9a94469dfe9bab89b63b8b2c6ed485b0c584569f16de2f193312dec65ee34f",
+    "project_backup.py": "31079a0136648fde2874764dff7316ac05cea434668f8afa300db7b80baa7e4c",
+    "resource_guard.py": "e6055eece3317a6ab695daa104d64fe0876d32cb00254164b0eb2275acbf4199",
+    "tests/test_agentharbor.py": "d1ac493451c3201316298303e520a04f773b18f48f1e6a9546d2a954d9582c02",
+    "tests/test_edit_scopes.py": "18fded64c2d08afc97897e29f877bad432b8f26f83c750533036c85db4fbbdb5",
+    "tests/test_harness_hooks.py": "6541969691756b817647695cc30ae87111c19ede355c1c46d16e37a0ffa8d162",
+    "tests/test_host_inventory.py": "b352892e8b515a7c68cb4fedbc8db3a8a26508b63a36135c6e2abb1eebee467c",
+    "tests/test_install.py": "b9b64dbd660b879a6ade9c770b2fdca7ecbebb18cebb1401af1b8512c632ac82",
+    "tests/test_install_recovery.py": "62ec5a26aa474494a24ce9c77561d6753453457ea736378c129b5b25bf2f453f",
+    "tests/test_inventory_schedule.py": "99fc846efe44c684c85c8e6d0e4dfa7340c9f310940b5c8eaa55a845b358db59",
+    "tests/test_maintenance.py": "b3cea583073d5021c6d0d678b7f2b43cd85e9b3756cf58ad32830f78fbfb5163",
+    "tests/test_mcp_server.py": "2e1dd4e3861b3588a3c520be24595e7ca752b39e83892d7e4fd5c6ac21ae0a89",
+    "tests/test_onboarding.py": "d2d39f96ba1841a23fa4e830c5b39d755952aa07f742e7fdf21ce4869572ecec",
+    "tests/test_plugin_package.py": "c285a9c03411bcea7d46d7cf2530622e57f3f13af8abfd7eb007cf568ce8bbd8",
+    "tests/test_project_backup.py": "31fdc49b7eef98a29282b02c921422f27dea9d433792c2472e2cc9e2ad74a479",
+    "tests/test_resource_guard.py": "177e0b962b34d3fb5ee952898d9ef147377909dbccde732e3118940d325f03b6",
+    "tests/test_systemd_acceptance.py": "a2ef6215e3b94a6c71240e6e52fdc3eb2bdf16fff08926dad0085a971087a9fc",
+    "tests/test_systemd_report.py": "81a32db63cc8d445e09060d7d554becfede0ef6e925b52e685602c0f9b4fec96",
+    "tests/test_task_pages.py": "a29282a34f279f0d96cfc450a7a9f4b0fd02f7f310759d391391d21e17b9881f",
+    "tests/test_web_panel.py": "139dacb1ad8e06394391b4c5d4260c9209cf2efbda0f7959e102e6a5e77f3548",
+    "tests/test_work_cycle.py": "4138547adc6a1dead212aa4e36aa416e2ca62fb6ffc5e9de0a6aece33b68d2df",
+    "tests/test_workspace_lifecycle.py": "c210bc4b154431c1b80c5e15e6614cb3c83613f319508b0a4ca7a225b9545726",
+    "tests/test_workspace_recovery.py": "ec5fc617d35aaba89dea98d4918b2fbaa9cf82801e8bcefe0daed7e634a5ed95",
+    "web_panel.py": "78ec564d90b4c6df897348536fa835964ff970a24b226ebc263f98a4c2b1ef81",
+    "work_cycle.py": "65d8270c356b7c991b4337b8de81cb3c4bf8d70ed8e64436450c3d34695ff6bf",
+    "workspace_lifecycle.py": "7664f9e7161104cd95779f65b644f23e550c1550f0cda1d05909b0c83188f3a1"
+  },
+  "native": {
+    "python": "3.14.4",
+    "tests": 182,
+    "passed": true
+  },
+  "portable": {
+    "python": "3.12",
+    "targeted_checks": 39,
+    "passed": true,
+    "final_work_cycle_followup": {
+      "tests": 15,
+      "passed": true
+    },
+    "limits": {
+      "network": "none",
+      "cpu": 0.5,
+      "memory_mib": 256,
+      "pids": 64,
+      "source": "read-only"
+    }
+  },
+  "fresh_templates": {
+    "files": 16,
+    "skills": 7,
+    "budget_check_passed": true,
+    "token_savings_measured": false
+  },
+  "current_claude_client": {
+    "confirmed": false,
+    "validator": "account wrapper reports runtime unavailable; no account/profile changes or model calls"
+  },
+  "historical_headless_evidence": "harness-plugin-20261013.json is source-bound to the imported earlier patch, not current integration",
+  "latest_private_ci_confirmed": false
+}

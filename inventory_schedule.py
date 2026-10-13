@@ -23,7 +23,8 @@ def plan(root, minutes, state_dir=None):
     state_dir = (state_dir or Path.home() / '.local/state/agentharbor/guard').resolve()
     fingerprints = {}
     for name in ('agentharbor.py', 'host_inventory.py', 'resource_guard.py', 'inventory_schedule.py',
-                 'workspace_lifecycle.py', 'web_panel.py', 'maintenance.py', 'project_backup.py'):
+                 'workspace_lifecycle.py', 'web_panel.py', 'maintenance.py', 'project_backup.py',
+                 'work_cycle.py', 'harness_hooks.py', 'mcp_server.py'):
         path = source / name
         if path.is_symlink() or not path.is_file() or path.stat().st_size > inventory.MAX_BYTES:
             raise ValueError('Unsafe or unavailable executable source')

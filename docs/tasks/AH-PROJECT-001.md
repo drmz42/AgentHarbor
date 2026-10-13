@@ -17,8 +17,8 @@ operator's credentials, private configuration or real host/user data.
 
 Repository: https://github.com/drmz42/AgentHarbor . It is currently private.
 Runtime candidate version: `0.1.0-alpha.3`, still unreleased.
-Checkpoint implementation: `8e2d069cfd9fb824e3e0f4a793a853ef6bf5707f`.
-Periodic observation and timer generation are included in the commit updating this report; inspect Git for its exact SHA.
+Maintenance/checkpoint/periodic-inventory candidate: `aeee8ff6b6267c04e53593eb13b176564a1828bc`.
+Work-cycle/MCP/plugin integration is included in the commit updating this report; inspect Git for its exact SHA.
 The commit adding this task changes documentation only; inspect Git for its exact
 SHA rather than treating the implementation SHA as the repository's future tip.
 
@@ -42,8 +42,8 @@ SHA rather than treating the implementation SHA as the repository's future tip.
 - Artifact passports: retain with owner/release condition or a reproducibility
   recipe stored as metadata. Cleanup now discovers bounded sizes, mount/symlink/sensitive markers, Git/workspace protection and positive process cwd/fd use. It never authorizes deletion.
 - Compact AGENTS starter; project map, service/artifact/decision/handoff/inventory
-  owners; six demand-loaded skills for tasks, workspaces, maintenance, docs,
-  resource jobs and inventory. Templates contain no original VPS/project data.
+  owners; seven demand-loaded skills for tasks, workspaces, maintenance, docs,
+  resource jobs, inventory and the work cycle. Templates contain no original VPS/project data.
 - Documentation character budgets, byte/word counts, local links, required files
   and skill frontmatter checks. Token savings and factual freshness are not
   automatically measured; project owners supply actual authority and facts.
@@ -71,6 +71,15 @@ SHA rather than treating the implementation SHA as the repository's future tip.
   Exact Host/origin validation, Bearer authentication, no cookies/query tokens,
   bounded JSON, no-store/CSP/framing protection and literal title rendering.
   No command runner, cleanup, deployment, public proxy or daemon routes.
+- Work cycle (owner request 2026-10-13): task why/success in additive metadata,
+  spec and incident templates, owner-recorded review evidence with an opt-in
+  done gate, incident closure only with a follow-up task or decision entry, and
+  private handoff packets. See docs/work-cycle.md.
+- Harness adapters: local stdio MCP server over the same CLI transactions and a
+  Claude Code plugin/marketplace with SessionStart context, PreToolUse
+  destructive-command and edit-scope guard, project policy rules and automatic
+  PreCompact/SessionEnd handoffs. Release/recovery/apply/Guard jobs are not
+  exposed as tools. See docs/harnesses.md.
 
 - Exact-reviewed orphan executable-update recovery verifies the complete staged
   payload before adopting it; prior releases, unknown files and runtime data survive.
@@ -81,6 +90,20 @@ SHA rather than treating the implementation SHA as the repository's future tip.
 
 ## Validation and evidence
 
+- Merged work-cycle/harness increment: 182 native tests passed. 39 targeted Python
+  3.12 checks passed in a bounded networkless container; after final spec-owner
+  and handoff-identity changes, all 15 work-cycle checks passed again there.
+  Seven installed skills and 16 instruction/document files passed fresh-project
+  budgets. Source-bound evidence: `docs/evidence/harness-integration-20261013.json`.
+- Integration fixes preserve backup intent/review/incident metadata, refuse
+  invalid completion configuration and foreign spec/incident owners, protect
+  handoffs from unknown/link/oversized data and failed replacement, and bound
+  MCP input/output with initialization before any tool mutation. Relative edits
+  obey scope checks; bundled skills match current templates.
+- Current real Claude client/plugin-validator acceptance is unconfirmed: the local
+  validator wrapper reports Claude is not installed for this account. No account
+  switch, installation, model call or marketplace publication was performed.
+
 - This maintenance/checkpoint/scheduling increment: 140 native unit tests passed.
   32 targeted installation/checkpoint/maintenance/scheduling tests and five orphan
   recovery tests passed in a bounded networkless Python 3.12 container. User unit
@@ -90,6 +113,12 @@ SHA rather than treating the implementation SHA as the repository's future tip.
 - The disposable Systemd CI harness now includes a real timer -> Guard -> private
   observation case, with exact fixture cleanup and preservation on uncertainty.
   The latest CI result remains pending; generated unit syntax is not runtime acceptance.
+- Prepared work-cycle/harness patch on the older pagination base: 144 tests were reported passing by its author. Integration acceptance is recorded separately. `claude plugin
+  validate` passed for the plugin and marketplace; projected always-on cost is
+  about 660 tokens. A disposable headless Claude Code run with an installed
+  runtime received session context, called `ah_tasks_list`, had `git reset
+  --hard` denied by the hook in bypass-permission mode with the uncommitted file
+  preserved, and wrote a SessionEnd handoff.
 
 - Task-board pagination increment: 115 local tests passed; browser next/previous,
   state/search filtering and mobile width checks passed on 137 synthetic tasks.
@@ -160,6 +189,13 @@ SHA rather than treating the implementation SHA as the repository's future tip.
 10. Prepare the exact reviewed alpha.3 tag, changelog and subsequent v0.1.0 release
     when acceptance is satisfied. Public visibility, public announcement and
     external publication remain separate owner decisions; no silent promotion.
+11. Owner additions 2026-10-13, beginner modules: plain-language `doctor` with
+    next commands; secret guard for commits and agent output; backups with
+    restore proof; exact-SHA deploy recipe with HTTP gates and rollback;
+    read-only host hardening audit; agent coordination view; token/cost meter;
+    opt-in notifications; onboarding interview; self-update/dependency report.
+    Git-hook equivalents of the guard for harnesses without hooks. Work cycle,
+    MCP server, Claude Code plugin and automatic handoff are implemented above.
 
 ## Scope, safety and working rules
 

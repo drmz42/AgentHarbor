@@ -21,6 +21,7 @@ import workspace_lifecycle
 import web_panel
 import maintenance
 import project_backup
+import work_cycle
 
 VERSION = '0.1.0-alpha.3'
 SOURCE = Path(__file__).resolve().parent
@@ -169,6 +170,7 @@ def tasks(root, args):
                 task_id = 'AH-' + uuid.uuid4().hex[:12].upper()
                 db.execute('INSERT INTO tasks VALUES (?,?,?,?,?)',
                            (task_id, args.title.strip(), 'open', None, int(time.time())))
+                work_cycle.record_intent(db, task_id, getattr(args, 'why', ''), getattr(args, 'success', ''))
                 owner = None
             else:
                 task_id = args.id
@@ -185,6 +187,7 @@ def tasks(root, args):
                 else:
                     if row['status'] != 'doing' or row['owner'] != owner:
                         raise ValueError('Only the recorded owner can complete a claimed task')
+                    work_cycle.require_review(root, db, task_id)
                     db.execute("UPDATE tasks SET status='done' WHERE id=?", (task_id,))
             db.execute('INSERT INTO events(id,action,owner,created) VALUES (?,?,?,?)',
                        (task_id, args.action, owner, int(time.time())))
@@ -374,6 +377,7 @@ def parser():
     docs.add_parser('check')
     t = commands.add_parser('tasks').add_subparsers(dest='action', required=True)
     add = t.add_parser('add'); add.add_argument('--title', required=True)
+    add.add_argument('--why', default=''); add.add_argument('--success', default='')
     for action in ('list', 'history'):
         q = t.add_parser(action); q.add_argument('--limit', type=int, choices=range(1, 101), default=20)
         q.add_argument('--all', action='store_true')
@@ -421,12 +425,42 @@ def parser():
     cleanup.add_parser('preview')
     discovery = cleanup.add_parser('discover')
     discovery.add_argument('--limit', type=int, choices=range(1, 101), default=20)
+    c = commands.add_parser('cycle').add_subparsers(dest='action', required=True)
+    c.add_parser('show').add_argument('id')
+    c.add_parser('incidents')
+    review = c.add_parser('review'); review.add_argument('id')
+    for name in ('owner', 'checks', 'summary'):
+        review.add_argument('--' + name, required=True)
+    review.add_argument('--reviewer', default='self')
+    spec = c.add_parser('spec'); spec.add_argument('id'); spec.add_argument('--owner', required=True)
+    incident = c.add_parser('incident-open')
+    incident.add_argument('--title', required=True); incident.add_argument('--owner', required=True)
+    close = c.add_parser('incident-close')
+    close.add_argument('--path', required=True); close.add_argument('--owner', required=True)
+    close.add_argument('--follow-up', default='')
+    h = commands.add_parser('handoff').add_subparsers(dest='action', required=True)
+    h.add_parser('latest')
+    note = h.add_parser('write')
+    for name in ('owner', 'summary', 'next'):
+        note.add_argument('--' + name, required=True)
+    for name in ('task', 'blockers', 'path'):
+        note.add_argument('--' + name, default='')
+    commands.add_parser('hook').add_argument('event', nargs='?', default='')
+    commands.add_parser('mcp').add_subparsers(dest='action', required=True).add_parser('serve')
     return p
 
 
 def main(argv=None):
     args = parser().parse_args(argv)
+    if args.command == 'hook':
+        import harness_hooks  # reads hook JSON from stdin; always exits 0
+        return harness_hooks.main()
     root = args.project.resolve()
+    if args.command == 'mcp':
+        import harness_hooks, mcp_server
+        if not (root / '.agentharbor').is_dir():
+            root = harness_hooks.project_root(str(root)) or root
+        return mcp_server.serve(root)
     try:
         if args.command == 'init':
             result = initialize(root)
@@ -446,6 +480,10 @@ def main(argv=None):
             result = maintenance.discover(root, args, confined, database)
         elif args.command in ('artifacts', 'cleanup'):
             result = artifacts(root, args)
+        elif args.command == 'cycle':
+            result = work_cycle.execute(root, args, database, confined)
+        elif args.command == 'handoff':
+            result = work_cycle.handoff(root, args, database)
         elif args.command == 'docs':
             result = documentation(root)
         elif args.command == 'inventory':

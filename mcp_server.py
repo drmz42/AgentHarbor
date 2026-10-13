@@ -1,0 +1,245 @@
+"""Local stdio MCP server exposing AgentHarbor CLI contracts as typed tools.
+
+Every tool runs the same CLI transaction a human would, as a subprocess with a
+fixed argument vector (no shell). Reviewed release, recovery, inventory apply
+and Resource Guard jobs are intentionally not exposed: they stay human CLI steps.
+"""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import os
+import selectors
+import time
+
+PROTOCOLS = ('2025-06-18', '2025-03-26', '2024-11-05')
+SOURCE = Path(__file__).resolve().parent
+TIMEOUT = 60
+MAX_INPUT = 1024 * 1024
+MAX_OUTPUT = 60000
+
+
+def s(description):
+    return {'type': 'string', 'description': description}
+
+
+OWNER = s('Agent or person name recorded as owner')
+LIFECYCLE = {name: s(description) for name, description in (
+    ('path', 'Absolute workspace path'), ('owner', 'Recorded workspace owner'), ('reason', 'Why it is kept'),
+    ('dependency', 'What it waits on'), ('release_when', 'Release condition'), ('review_on', 'Review date YYYY-MM-DD'))}
+
+# name: (description, properties, required, argv builder)
+TOOLS = {
+    'ah_doctor': ('AgentHarbor version and project initialization state.', {}, [], lambda a: ['doctor']),
+    'ah_tasks_list': ('List tasks (open/doing by default).',
+                      {'limit': {'type': 'integer', 'minimum': 1, 'maximum': 100}, 'all': {'type': 'boolean'}}, [],
+                      lambda a: ['tasks', 'list', '--limit', str(a.get('limit', 20))] + (['--all'] if a.get('all') else [])),
+    'ah_task_show': ('Show one task with intent (why/success) and review evidence.', {'id': s('Task ID')}, ['id'],
+                     lambda a: ['cycle', 'show', a['id']]),
+    'ah_task_add': ('Add a task. State why it matters and how success is checked.',
+                    {'title': s('Short task title'), 'why': s('Why this task exists'),
+                     'success': s('Observable success criterion')}, ['title'],
+                    lambda a: ['tasks', 'add', '--title', a['title'], '--why', a.get('why', ''),
+                               '--success', a.get('success', '')]),
+    'ah_task_claim': ('Claim an open task before working on it.', {'id': s('Task ID'), 'owner': OWNER}, ['id', 'owner'],
+                      lambda a: ['tasks', 'claim', a['id'], '--owner', a['owner']]),
+    'ah_task_review': ('Record review evidence (checks run, self or peer review) before done.',
+                       {'id': s('Task ID'), 'owner': OWNER, 'checks': s('Checks run and their result'),
+                        'summary': s('What changed and residual risk'), 'reviewer': s('Reviewer; default self')},
+                       ['id', 'owner', 'checks', 'summary'],
+                       lambda a: ['cycle', 'review', a['id'], '--owner', a['owner'], '--checks', a['checks'],
+                                  '--summary', a['summary'], '--reviewer', a.get('reviewer', 'self')]),
+    'ah_task_done': ('Complete a claimed task after its acceptance checks passed.',
+                     {'id': s('Task ID'), 'owner': OWNER}, ['id', 'owner'],
+                     lambda a: ['tasks', 'done', a['id'], '--owner', a['owner']]),
+    'ah_task_history': ('Recent task events.', {'limit': {'type': 'integer', 'minimum': 1, 'maximum': 100}}, [],
+                        lambda a: ['tasks', 'history', '--limit', str(a.get('limit', 20))]),
+    'ah_spec_create': ('Create docs/agentharbor/specs/ID.md from the spec template for a large or risky task.',
+                       {'id': s('Task ID'), 'owner': OWNER}, ['id', 'owner'],
+                       lambda a: ['cycle', 'spec', a['id'], '--owner', a['owner']]),
+    'ah_incident_open': ('Open an incident review file from the template.', {'title': s('Incident title'), 'owner': OWNER},
+                         ['title', 'owner'], lambda a: ['cycle', 'incident-open', '--title', a['title'], '--owner', a['owner']]),
+    'ah_incident_close': ('Close a filled incident; needs a follow-up task ID or a decisions.md entry naming it.',
+                          {'path': s('Incident path relative to the project'), 'owner': OWNER,
+                           'follow_up': s('Follow-up task ID (optional if decisions.md names the incident)')},
+                          ['path', 'owner'],
+                          lambda a: ['cycle', 'incident-close', '--path', a['path'], '--owner', a['owner']]
+                          + (['--follow-up', a['follow_up']] if a.get('follow_up') else [])),
+    'ah_workspace_list': ('List recorded workspaces.', {}, [], lambda a: ['workspace', 'list']),
+    'ah_workspace_create': ('Create a locked isolated Git worktree for this agent.',
+                            {'path': s('New absolute path'), 'owner': OWNER, 'base': s('Base ref; default HEAD')},
+                            ['path', 'owner'],
+                            lambda a: ['workspace', 'create', '--path', a['path'], '--owner', a['owner'],
+                                       '--base', a.get('base', 'HEAD')]),
+    'ah_workspace_status': ('Workspace lifecycle and reserved scopes.', {'path': s('Absolute workspace path')}, ['path'],
+                            lambda a: ['workspace', 'status', '--path', a['path']]),
+    'ah_workspace_preflight': ('Reserve edit paths in a workspace before editing; overlaps fail atomically.',
+                               {'path': s('Absolute workspace path'), 'owner': OWNER,
+                                'base_ref': s('refs/heads/NAME or refs/remotes/...'),
+                                'targets': {'type': 'array', 'items': {'type': 'string'}, 'minItems': 1, 'maxItems': 20}},
+                               ['path', 'owner', 'base_ref', 'targets'],
+                               lambda a: ['workspace', 'preflight', '--path', a['path'], '--owner', a['owner'],
+                                          '--base-ref', a['base_ref']] + [x for t in a['targets'] for x in ('--target', t)]),
+    'ah_workspace_retain': ('Keep unfinished work with an owner contract.', LIFECYCLE, list(LIFECYCLE),
+                            lambda a: lifecycle('retain', a)),
+    'ah_workspace_ready': ('Mark a clean workspace ready for reviewed release.', LIFECYCLE, list(LIFECYCLE),
+                           lambda a: lifecycle('ready', a)),
+    'ah_handoff_write': ('Write a handoff packet for the next session.',
+                         {'owner': OWNER, 'summary': s('Done and verified so far'), 'next': s('First next action'),
+                          'task': s('Task ID'), 'blockers': s('Blockers'), 'path': s('Workspace path for Git facts')},
+                         ['owner', 'summary', 'next'],
+                         lambda a: ['handoff', 'write', '--owner', a['owner'], '--summary', a['summary'],
+                                    '--next', a['next'], '--task', a.get('task', ''), '--blockers', a.get('blockers', '')]
+                         + (['--path', a['path']] if a.get('path') else [])),
+    'ah_handoff_latest': ('Read the latest handoff packet.', {}, [], lambda a: ['handoff', 'latest']),
+    'ah_docs_check': ('Check instruction/skill budgets and local links.', {}, [], lambda a: ['docs', 'check']),
+    'ah_resources': ('Advisory memory/load snapshot against project thresholds.', {}, [], lambda a: ['resources']),
+}
+
+
+def lifecycle(action, a):
+    return ['workspace', action, '--path', a['path'], '--owner', a['owner'], '--reason', a['reason'],
+            '--dependency', a['dependency'], '--release-when', a['release_when'], '--review-on', a['review_on']]
+
+
+def validate(name, arguments):
+    _, properties, required, _ = TOOLS[name]
+    if not isinstance(arguments, dict):
+        raise ValueError('Arguments must be an object')
+    for key in required:
+        if key not in arguments:
+            raise ValueError('Missing argument: ' + key)
+    for key, value in arguments.items():
+        spec = properties.get(key)
+        if spec is None:
+            raise ValueError('Unknown argument: ' + key)
+        kind = spec['type']
+        if kind == 'string' and (not isinstance(value, str) or len(value) > 4000 or '\x00' in value):
+            raise ValueError('Invalid string: ' + key)
+        if kind == 'integer' and (not isinstance(value, int) or isinstance(value, bool)
+                                  or not spec['minimum'] <= value <= spec['maximum']):
+            raise ValueError('Invalid integer: ' + key)
+        if kind == 'boolean' and not isinstance(value, bool):
+            raise ValueError('Invalid boolean: ' + key)
+        if kind == 'array' and (not isinstance(value, list) or not 1 <= len(value) <= 20
+                                or not all(isinstance(v, str) and v and len(v) <= 500 and '\x00' not in v for v in value)):
+            raise ValueError('Invalid list: ' + key)
+    # Positional values must never be parsed as options.
+    for key in ('id',):
+        if key in arguments and arguments[key].startswith('-'):
+            raise ValueError('Invalid ' + key)
+
+
+def call(project, name, arguments):
+    validate(name, arguments)
+    argv = [sys.executable, '-B', str(SOURCE / 'agentharbor.py'), '--project', str(project), *TOOLS[name][3](arguments)]
+    process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+    selector = selectors.DefaultSelector()
+    selector.register(process.stdout, selectors.EVENT_READ)
+    output = bytearray(); deadline = time.monotonic() + TIMEOUT
+    try:
+        while selector.get_map():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError('Tool outcome unconfirmed after timeout; inspect state before retry')
+            for key, _ in selector.select(min(remaining, 0.2)):
+                data = os.read(key.fileobj.fileno(), 8192)
+                if not data:
+                    selector.unregister(key.fileobj); continue
+                output.extend(data)
+                if len(output) > MAX_OUTPUT:
+                    raise ValueError('Tool output exceeded budget; inspect state before retry')
+        code = process.wait(timeout=max(0.1, deadline - time.monotonic()))
+        text = output.decode().strip() or json.dumps({'error': 'no output', 'exit_code': code})
+        return {'content': [{'type': 'text', 'text': text}], 'isError': code != 0}
+    except (TimeoutError, subprocess.TimeoutExpired, ValueError) as exc:
+        return {'content': [{'type': 'text', 'text': json.dumps({'error': str(exc), 'outcome_unconfirmed': True})}], 'isError': True}
+    finally:
+        selector.close(); process.stdout.close()
+        if process.poll() is None:
+            process.kill(); process.wait(timeout=5)
+
+
+def describe():
+    return [{'name': name, 'description': description,
+             'inputSchema': {'type': 'object', 'properties': properties, 'required': required,
+                             'additionalProperties': False}}
+            for name, (description, properties, required, _) in TOOLS.items()]
+
+
+def handle(project, message):
+    if (message.get('jsonrpc') != '2.0' or not isinstance(message.get('method'), str)
+            or ('id' in message and (not isinstance(message['id'], (str, int)) or isinstance(message['id'], bool)))):
+        return {'jsonrpc': '2.0', 'id': None, 'error': {'code': -32600, 'message': 'Invalid request'}}
+    method, ident = message.get('method'), message.get('id')
+    if ident is None:
+        return None  # notification
+    params = message.get('params', {})
+    if not isinstance(params, dict):
+        return {'jsonrpc': '2.0', 'id': ident, 'error': {'code': -32602, 'message': 'Invalid parameters'}}
+    if method == 'initialize':
+        requested = params.get('protocolVersion')
+        result = {'protocolVersion': requested if requested in PROTOCOLS else PROTOCOLS[0],
+                  'capabilities': {'tools': {'listChanged': False}},
+                  'serverInfo': {'name': 'agentharbor', 'version': version()},
+                  'instructions': 'Coordinate through AgentHarbor: claim a task, reserve edit scope, '
+                                  'record review evidence, then complete. Write a handoff before stopping.'}
+    elif method == 'ping':
+        result = {}
+    elif method == 'tools/list':
+        result = {'tools': describe()}
+    elif method == 'tools/call':
+        name = params.get('name')
+        if not isinstance(name, str) or name not in TOOLS:
+            return {'jsonrpc': '2.0', 'id': ident, 'error': {'code': -32602, 'message': 'Unknown tool'}}
+        try:
+            result = call(project, name, params.get('arguments', {}))
+        except (OSError, ValueError) as exc:
+            result = {'content': [{'type': 'text', 'text': json.dumps({'error': str(exc)})}], 'isError': True}
+    else:
+        return {'jsonrpc': '2.0', 'id': ident, 'error': {'code': -32601, 'message': 'Method not found'}}
+    return {'jsonrpc': '2.0', 'id': ident, 'result': result}
+
+
+def version():
+    import agentharbor
+    return agentharbor.VERSION
+
+
+def serve(project, stdin=sys.stdin, stdout=sys.stdout):
+    phase = 'new'
+    while True:
+        line = stdin.readline(MAX_INPUT + 1)
+        if not line:
+            break
+        if len(line) > MAX_INPUT:
+            while line and not line.endswith('\n'):
+                line = stdin.readline(MAX_INPUT + 1)
+            reply = {'jsonrpc': '2.0', 'id': None, 'error': {'code': -32600, 'message': 'Message too large'}}
+        else:
+            try:
+                message = json.loads(line)
+                if (isinstance(message, dict) and phase != 'ready'
+                        and message.get('method') not in ('initialize', 'ping', 'notifications/initialized')
+                        and message.get('id') is not None):
+                    reply = {'jsonrpc': '2.0', 'id': message.get('id'), 'error': {'code': -32002, 'message': 'Initialization required'}}
+                else:
+                    reply = handle(project, message) if isinstance(message, dict) else {
+                        'jsonrpc': '2.0', 'id': None, 'error': {'code': -32600, 'message': 'Invalid request'}}
+                if isinstance(message, dict) and message.get('jsonrpc') == '2.0':
+                    method = message.get('method')
+                    if method == 'initialize' and reply and 'result' in reply:
+                        if phase != 'new':
+                            reply = {'jsonrpc': '2.0', 'id': message['id'], 'error': {'code': -32600, 'message': 'Already initialized'}}
+                        else:
+                            phase = 'initializing'
+                    elif method == 'notifications/initialized' and 'id' not in message and phase == 'initializing':
+                        phase = 'ready'
+                    elif phase != 'ready' and method != 'ping' and reply and 'result' in reply:
+                        reply = {'jsonrpc': '2.0', 'id': message.get('id'), 'error': {'code': -32002, 'message': 'Initialization required'}}
+            except ValueError:
+                reply = {'jsonrpc': '2.0', 'id': None, 'error': {'code': -32700, 'message': 'Parse error'}}
+        if reply is not None:
+            stdout.write(json.dumps(reply, ensure_ascii=False) + '\n')
+            stdout.flush()
+    return 0

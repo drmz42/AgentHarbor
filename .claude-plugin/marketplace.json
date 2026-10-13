@@ -1,0 +1,15 @@
+{
+  "name": "agentharbor",
+  "owner": {
+    "name": "AgentHarbor"
+  },
+  "description": "AgentHarbor: safe multi-agent coordination for shared Linux hosts.",
+  "plugins": [
+    {
+      "name": "agentharbor",
+      "source": "./plugins/claude-code",
+      "description": "AgentHarbor hooks, MCP tools, commands and skills for Claude Code.",
+      "version": "0.1.0-alpha.3"
+    }
+  ]
+}

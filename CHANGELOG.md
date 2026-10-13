@@ -8,6 +8,11 @@
 
 - Added exact-reviewed orphan update recovery that verifies the complete staged source payload before manifest adoption. Unknown, modified, incomplete or linked data is preserved and refused.
 - Added bounded registered-artifact discovery with partial size/age metrics, sensitive/mount/symlink markers, Git/workspace protection and positive cwd/fd observations. No deletion eligibility is inferred.
+- Added the work cycle: optional task intent (why/success) in additive schema-v1 metadata, spec and incident templates, owner-recorded review evidence with an opt-in done gate, incident closure that requires a follow-up task or decision entry, and private handoff packets.
+
+- Added a local stdio MCP server exposing task, cycle, workspace, handoff and check commands as validated tools; reviewed release/recovery, inventory apply and Guard jobs stay human CLI steps.
+
+- Added a Claude Code plugin and marketplace manifest: hooks for session context, destructive-command and edit-scope guarding with project policy rules, and automatic handoffs on compaction/session end; six commands and the bundled skills. The plugin runs the installed runtime and never blocks a session when it is missing.
 
 - Added a paged task board with next/previous navigation, state filters and Unicode literal-title search. Signed filter-bound cursors support queues beyond 100 tasks without timestamp-tie gaps; legacy list APIs remain compatible. Pages explicitly expose live-read semantics.
 

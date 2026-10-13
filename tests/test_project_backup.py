@@ -42,6 +42,21 @@ class BackupTests(unittest.TestCase):
         self.assertEqual((path/'state.sqlite3').read_bytes(),original)
         self.assertEqual(b.verify(path)['rows']['tasks'],1)
 
+    def test_checkpoint_preserves_work_cycle_intent_reviews_and_incidents(self):
+        args=ah.parser().parse_args(['tasks','add','--title','Cycle task','--why','Preserve intent','--success','Reopens'])
+        task=ah.tasks(self.root,args)
+        ah.tasks(self.root,ah.parser().parse_args(['tasks','claim',task['id'],'--owner','fixture']))
+        import work_cycle
+        for command in (['cycle','review',task['id'],'--owner','fixture','--checks','passed','--summary','reviewed'],
+                        ['cycle','incident-open','--title','Test incident','--owner','fixture']):
+            work_cycle.execute(self.root,ah.parser().parse_args(command),ah.database,ah.confined)
+        result=self.create();path=Path(result['created'])
+        verified=b.verify(path)
+        self.assertEqual({table:verified['rows'][table] for table in ('task_details','task_reviews','incidents')},
+                         {'task_details':1,'task_reviews':1,'incidents':1})
+        with closing(sqlite3.connect(path/'state.sqlite3')) as db:
+            self.assertEqual(db.execute('SELECT why FROM task_details WHERE id=?',(task['id'],)).fetchone()[0],'Preserve intent')
+
     def test_tampering_symlinks_and_unknown_files_refused_without_source_mutation(self):
         result=self.create();path=Path(result['created'])
         state=(self.root/'.agentharbor/state.sqlite3').read_bytes()

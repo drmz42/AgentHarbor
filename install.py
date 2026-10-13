@@ -13,7 +13,7 @@ import tempfile
 SOURCE = Path(__file__).resolve().parent
 MAX_FILE = 2 * 1024 * 1024
 MAX_FILES = 200
-MODULES = ('agentharbor.py', 'resource_guard.py', 'host_inventory.py', 'workspace_lifecycle.py', 'web_panel.py', 'web_ui.html', 'maintenance.py', 'project_backup.py', 'inventory_schedule.py', 'LICENSE')
+MODULES = ('agentharbor.py', 'resource_guard.py', 'host_inventory.py', 'workspace_lifecycle.py', 'web_panel.py', 'web_ui.html', 'maintenance.py', 'project_backup.py', 'inventory_schedule.py', 'work_cycle.py', 'harness_hooks.py', 'mcp_server.py', 'LICENSE')
 REQUIRED_LEGACY_MODULES = ('agentharbor.py', 'resource_guard.py', 'host_inventory.py', 'LICENSE')
 
 

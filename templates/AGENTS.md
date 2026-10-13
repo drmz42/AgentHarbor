@@ -16,7 +16,7 @@ This starter must be adapted to the project owner's rules. It grants no access o
 - Use isolated worktrees for parallel source work. Locks coordinate cooperative workers; they are not a security sandbox.
 - Before editing, reserve explicit paths with workspace `preflight` through the same coordinator project as other agents. Conflicts and stale bases require review.
 - Record workspace `retain` or `ready` with owner, dependency, release condition and review date before handoff. Reviewed release only unlocks; it grants no deletion authority.
-- Claim tasks through the CLI. Complete only work whose acceptance checks passed.
+- Claim tasks through the CLI. Give new tasks a `why` and a `success` check; large or risky work gets a spec first. Record review evidence, then complete only work whose acceptance checks passed. Failures get an incident review that ends in a follow-up task or decision; see the cycle skill.
 - Register outputs with a reproducibility recipe or a concrete owner and release condition.
 - Never infer deletion permission from age, size, a stopped process or metadata alone.
 - Keep credentials, private configuration and user data out of Git, logs and task text.

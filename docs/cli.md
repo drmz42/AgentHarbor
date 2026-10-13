@@ -16,6 +16,11 @@ Invoke `python3 agentharbor.py --project PROJECT COMMAND`. Project selection pre
 | `artifacts register --path RELATIVE --policy retain --reason TEXT --owner NAME --release-when TEXT` | Registers a preservation contract inside the selected project |
 | `artifacts register --path RELATIVE --policy reproducible --reason TEXT --owner NAME --recipe TEXT` | Records an explicit recipe as metadata; never executes it |
 | `artifacts list`, `cleanup preview` | Returns at most 100 registered policies; no sizing or deletion eligibility assessment |
+| `tasks add --title TEXT [--why TEXT] [--success TEXT]` | Optional intent stored in additive `task_details`; see [work cycle](work-cycle.md) |
+| `cycle show ID`, `cycle review`, `cycle spec`, `cycle incident-open`, `cycle incident-close`, `cycle incidents` | Intent, review evidence, specs and incident reviews; see [work cycle](work-cycle.md) |
+| `handoff write`, `handoff latest` | Private handoff packets under `.agentharbor/handoffs/` |
+| `hook` | Harness hook event on stdin, decision JSON on stdout; always exits 0; see [harness integration](harnesses.md) |
+| `mcp serve` | Local stdio MCP server over the same CLI transactions |
 | `docs check` | Checks bundled documentation paths, budgets, local file links and skill frontmatter |
 | `inventory [scan] [--project-root PATH] [--containers] [--save] [--full]` | Bounded local metadata adapters; compact default, optional private snapshot or raw JSON |
 | `inventory preview --snapshot PATH [--limit N] [--full]` | Read-only complete-update token, changes and explicit omitted count |
