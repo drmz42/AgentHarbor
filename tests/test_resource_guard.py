@@ -1,0 +1,203 @@
+import concurrent.futures
+from contextlib import closing
+import json
+import os
+from pathlib import Path
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import agentharbor as ah
+import resource_guard as guard
+
+
+class GuardTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.base = Path(self.temp.name)
+        self.state = self.base / 'guard'
+        guard.initialize(self.state)
+        self.policy = dict(guard.DEFAULT_POLICY)
+        self.metrics = {'effective_cpus': 2, 'memory_total_mib': 4096,
+                        'memory_available_mib': 2048, 'load_1m': 0.1}
+        self.request = {'cpu_percent': 50, 'memory_mib': 256, 'pids': 128, 'runtime_seconds': 30}
+
+    def ticket(self, db, job_id='a', state='queued'):
+        with db:
+            db.execute('INSERT INTO jobs(id,unit,state,cpu_percent,memory_mib,pid,identity,created,reason) VALUES (?,?,?,?,?,?,?,?,?)',
+                       (job_id, 'agentharbor-' + 'a'*32 + '.service', state, 50, 256, os.getpid(),
+                        guard.process_identity(os.getpid()), 0, ''))
+
+    def args(self, *options):
+        return ah.parser().parse_args(['--project', str(self.base), 'guard', '--state-dir', str(self.state),
+                                      'run', *options, '--', sys.executable, '-c', 'print("fixture")'])
+
+    def fixture_cgroup(self):
+        proc = self.base / 'proc'; mount = self.base / 'cgroup'
+        (proc / 'self').mkdir(parents=True)
+        (proc / 'self/cgroup').write_text('0::/tenant/job\n')
+        (proc / 'meminfo').write_text('MemTotal: 4194304 kB\nMemAvailable: 3145728 kB\n')
+        leaf = mount / 'tenant/job'; leaf.mkdir(parents=True)
+        for path in (leaf, leaf.parent):
+            (path / 'cpu.max').write_text('50000 100000\n')
+            (path / 'memory.max').write_text(str(512 * 1048576))
+            (path / 'memory.current').write_text(str(400 * 1048576))
+        (leaf / 'memory.swap.max').write_text('0')
+        (leaf / 'pids.max').write_text('128')
+        return proc, mount, leaf
+
+    def test_policy_validation_rejects_nonfinite_and_invalid(self):
+        for change in ({'max_jobs': 0}, {'reserve_memory_mib': -1}, {'cpu_budget_percent': 101},
+                       {'max_load_per_cpu': float('nan')}, {'max_jobs': True}):
+            with self.assertRaises(ValueError):
+                guard.validate_policy(self.policy | change)
+
+    def test_reserve_and_aggregate_memory_budget(self):
+        self.assertIsNone(guard.decision(self.policy, self.metrics, [], self.request))
+        self.assertEqual(guard.decision(self.policy, self.metrics | {'memory_available_mib': 700}, [], self.request), 'memory-headroom')
+        self.assertEqual(guard.decision(self.policy, self.metrics | {'memory_total_mib': 900}, [self.request], self.request), 'memory-budget')
+
+    def test_cpu_budget_parallel_limit_and_pressure(self):
+        self.assertEqual(guard.decision(self.policy, self.metrics, [self.request]*2, self.request), 'parallel-limit')
+        self.assertEqual(guard.decision(self.policy, self.metrics | {'load_1m': 5}, [], self.request), 'load-pressure')
+        self.assertEqual(guard.decision(self.policy, self.metrics | {'effective_cpus': 0.5}, [], self.request), 'cpu-budget')
+        self.assertEqual(guard.decision(self.policy, {}, [], self.request), 'metrics-unavailable')
+
+    def test_ancestor_cgroup_limits_reduce_host_capacity(self):
+        proc, mount, _ = self.fixture_cgroup()
+        with patch.object(guard.os, 'sched_getaffinity', return_value={0, 1, 2, 3}), \
+             patch.object(guard.os, 'getloadavg', return_value=(0, 0, 0)):
+            result = guard.sample(proc, mount)
+        self.assertEqual(result['effective_cpus'], 0.5)
+        self.assertEqual(result['memory_total_mib'], 512)
+        self.assertEqual(result['memory_available_mib'], 112)
+
+    def test_payload_gate_refuses_missing_or_weaker_limits(self):
+        proc, mount, leaf = self.fixture_cgroup()
+        guard.verified_limits(50, 512, 128, proc, mount)
+        for name, bad in [('cpu.max', 'max 100000'), ('memory.max', 'max'),
+                          ('memory.swap.max', '1'), ('pids.max', '129')]:
+            original = (leaf / name).read_text()
+            (leaf / name).write_text(bad)
+            with self.assertRaises(ValueError):
+                guard.verified_limits(50, 512, 128, proc, mount)
+            (leaf / name).write_text(original)
+        (leaf / 'cpu.max').unlink()
+        with self.assertRaises(OSError):
+            guard.verified_limits(50, 512, 128, proc, mount)
+
+    def test_private_state_and_symlink_protection(self):
+        self.assertEqual(self.state.stat().st_mode & 0o777, 0o700)
+        self.state.chmod(0o755)
+        with self.assertRaises(ValueError):
+            guard.connect(self.state)
+        self.state.chmod(0o700)
+        link = self.base / 'alias'; link.symlink_to(self.state)
+        with self.assertRaises(ValueError):
+            guard.connect(link)
+
+    def test_command_requests_limits_and_preserves_literal_arguments(self):
+        command = guard.launch_command(self.base, 'agentharbor-fixture.service', self.request,
+                                       ['program', '$LITERAL', 'two words'])
+        for value in ('--user', '--wait', '--expand-environment=no', '--property=CPUQuota=50%',
+                      '--property=MemoryMax=256M', '--property=MemorySwapMax=0',
+                      '--property=TasksMax=128', '--property=RuntimeMaxSec=30', '--gate'):
+            self.assertIn(value, command)
+        self.assertEqual(command[-3:], ['program', '$LITERAL', 'two words'])
+
+    def test_missing_backend_never_launches_command_or_queues(self):
+        with patch.object(guard, 'backend_check', side_effect=ValueError('unsupported')), \
+             patch.object(guard.subprocess, 'run') as launch:
+            with self.assertRaises(ValueError):
+                guard.run(self.base, self.state, self.args())
+            launch.assert_not_called()
+        db, _ = guard.connect(self.state)
+        with closing(db):
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM jobs').fetchone()[0], 0)
+
+    def test_pressure_timeout_does_not_start_payload(self):
+        with patch.object(guard, 'backend_check'), patch.object(guard, 'sample', return_value={}), \
+             patch.object(guard.subprocess, 'run') as launch:
+            result = guard.run(self.base, self.state, self.args())
+            self.assertEqual(result['state'], 'cancelled')
+            self.assertEqual(result['reason'], 'metrics-unavailable')
+            launch.assert_not_called()
+
+    def test_fixture_backend_completion_and_unknown_outcome(self):
+        for finished in (True, False):
+            with patch.object(guard, 'backend_check'), patch.object(guard, 'sample', return_value=self.metrics), \
+                 patch.object(guard, 'unit_finished', return_value=finished), \
+                 patch.object(guard.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0)):
+                result = guard.run(self.base, self.state, self.args())
+            self.assertEqual(result['state'], 'finished' if finished else 'needs-review')
+            self.assertEqual(result['exit_code'], 0 if finished else 75)
+
+    def test_interrupted_launch_preserves_reservation(self):
+        with patch.object(guard, 'backend_check'), patch.object(guard, 'sample', return_value=self.metrics), \
+             patch.object(guard.subprocess, 'run', side_effect=OSError('fixture launch interrupted')):
+            with self.assertRaises(OSError):
+                guard.run(self.base, self.state, self.args())
+        db, _ = guard.connect(self.state)
+        with closing(db):
+            self.assertEqual(db.execute('SELECT state FROM jobs').fetchone()[0], 'needs-review')
+
+    def test_concurrent_admission_is_serialized_and_fifo(self):
+        db, _ = guard.connect(self.state)
+        with closing(db):
+            self.ticket(db, 'first'); self.ticket(db, 'second')
+        script = '''import sys,json,resource_guard as g
+from contextlib import closing
+db,p=g.connect(sys.argv[1]);p['max_jobs']=1
+with closing(db):
+ print(json.dumps(g.admit(db,p,sys.argv[2],json.loads(sys.argv[3]),json.loads(sys.argv[4]))))
+'''
+        def attempt(job):
+            return subprocess.check_output([sys.executable, '-c', script, str(self.state), job,
+                                             json.dumps(self.metrics), json.dumps(self.request)],
+                                            cwd=ah.SOURCE, text=True, timeout=10).strip()
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(attempt, ['first', 'second']))
+        self.assertEqual(results[0], 'null')
+        self.assertIn(results[1], ('"parallel-limit"', '"queue-order"'))
+        db, _ = guard.connect(self.state)
+        with closing(db):
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM jobs WHERE state='launching'").fetchone()[0], 1)
+
+    def test_dead_waiters_cancel_but_held_launches_survive(self):
+        db, _ = guard.connect(self.state)
+        with closing(db), db:
+            self.ticket(db, 'waiting'); self.ticket(db, 'held', state='launching')
+            with patch.object(guard, 'process_identity', side_effect=FileNotFoundError):
+                guard.reap_waiters(db)
+            self.assertEqual(db.execute("SELECT state FROM jobs WHERE id='waiting'").fetchone()[0], 'cancelled')
+            self.assertEqual(db.execute("SELECT state FROM jobs WHERE id='held'").fetchone()[0], 'launching')
+
+    def test_reconcile_cannot_release_a_live_runner(self):
+        db, _ = guard.connect(self.state)
+        with closing(db):
+            self.ticket(db, 'live', state='launching')
+        args = ah.parser().parse_args(['guard', '--state-dir', str(self.state), 'reconcile', 'live'])
+        with patch.object(guard, 'unit_finished', return_value=True) as check:
+            with self.assertRaises(ValueError):
+                guard.execute(self.base, args)
+            check.assert_not_called()
+
+    def test_collected_unknown_unit_is_not_reconciled_as_safe(self):
+        response = subprocess.CompletedProcess([], 0, 'LoadState=not-found\nActiveState=inactive\n', '')
+        with patch.object(guard.subprocess, 'run', return_value=response):
+            self.assertTrue(guard.unit_finished('unit', allow_missing=True))
+            self.assertFalse(guard.unit_finished('unit', allow_missing=False))
+
+    def test_zero_limit_is_rejected_instead_of_using_default(self):
+        with patch.object(guard, 'backend_check'):
+            with self.assertRaises(ValueError):
+                guard.run(self.base, self.state, self.args('--memory-mib', '0'))
+
+
+if __name__ == '__main__':
+    unittest.main()

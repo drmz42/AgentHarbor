@@ -12,8 +12,9 @@ import subprocess
 import sys
 import time
 import uuid
+import resource_guard
 
-VERSION = '0.1.0-alpha.1'
+VERSION = '0.1.0-alpha.2'
 SOURCE = Path(__file__).resolve().parent
 
 
@@ -274,6 +275,17 @@ def parser():
     commands.add_parser('doctor')
     commands.add_parser('inventory')
     commands.add_parser('resources')
+    guard = commands.add_parser('guard')
+    guard.add_argument('--state-dir', type=Path)
+    actions = guard.add_subparsers(dest='action', required=True)
+    for action in ('init', 'status'):
+        actions.add_parser(action)
+    reconcile = actions.add_parser('reconcile'); reconcile.add_argument('id')
+    run = actions.add_parser('run')
+    for name in ('cpu-percent', 'memory-mib', 'pids', 'runtime-seconds'):
+        run.add_argument('--' + name, type=int)
+    run.add_argument('--wait-seconds', type=int, default=0)
+    run.add_argument('job_command', nargs=argparse.REMAINDER)
     docs = commands.add_parser('docs').add_subparsers(dest='action', required=True)
     docs.add_parser('check')
     t = commands.add_parser('tasks').add_subparsers(dest='action', required=True)
@@ -306,6 +318,8 @@ def main(argv=None):
     try:
         if args.command == 'init':
             result = initialize(root)
+        elif args.command == 'guard':
+            result = resource_guard.execute(root, args)
         elif args.command == 'tasks':
             result = tasks(root, args)
         elif args.command == 'workspace':
@@ -332,6 +346,8 @@ def main(argv=None):
             result = {'version': VERSION, 'python': sys.version.split()[0],
                       'git_available': bool(shutil.which('git')), 'initialized': (root / '.agentharbor').is_dir()}
         output(result)
+        if args.command == 'guard' and args.action == 'run':
+            return result['exit_code'] if 0 <= result['exit_code'] <= 255 else 1
         return 1 if args.command == 'docs' and not result['ok'] else 0
     except (ValueError, OSError, sqlite3.Error, subprocess.SubprocessError, KeyError) as exc:
         # Never dump command output: it may contain private repository configuration.

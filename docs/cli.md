@@ -1,6 +1,6 @@
 # CLI contracts
 
-Invoke `python3 agentharbor.py --project PROJECT COMMAND`. Project selection precedes the command. Commands return JSON; errors return exit code 1. Use `--help` for argument syntax.
+Invoke `python3 agentharbor.py --project PROJECT COMMAND`. Project selection precedes the command. Commands return JSON; ordinary errors return exit code 1. Guard jobs stream their own output to stderr and propagate completion status or exit 75 when deferred/unconfirmed. Use `--help` for argument syntax.
 
 | Command | Behavior |
 | --- | --- |
@@ -19,7 +19,13 @@ Invoke `python3 agentharbor.py --project PROJECT COMMAND`. Project selection pre
 | `docs check` | Checks bundled documentation paths, budgets, local file links and skill frontmatter |
 | `inventory` | Reads local hardware and up to 200 systemd service names/states with a 10-second command timeout |
 | `resources` | Applies configurable minimum available host memory and load-per-host-CPU thresholds to an advisory snapshot |
+| `guard [--state-dir PATH] init` | Creates private per-user queue and policy; no service installation |
+| `guard [--state-dir PATH] status` | Shows up to 100 recent jobs and admission policy |
+| `guard [--state-dir PATH] run [LIMITS] [--wait-seconds N] -- COMMAND ARGS` | Queues and launches an opted-in command in a verified, limited transient user service |
+| `guard [--state-dir PATH] reconcile ID` | Releases a held reservation only after runner-exit and exact inactive-unit proof |
 
 Budgets and resource thresholds live in `.agentharbor/config.json`. Defaults are examples, not recommended capacity guarantees. The memory reserve must be tuned to the actual workloads. Container quotas, per-job estimates and CPU affinity are not accounted for yet.
+
+That paragraph describes the older advisory `resources` command. Resource Guard has a separate per-user `policy.json` and ancestor-cgroup-aware admission; see [its contract](resource-guard.md).
 
 Init can leave partial local state if a filesystem write fails. It deliberately refuses a retry that would overwrite that state; inspect the exact project paths and recover manually. State is not a backup. Copy it securely before a future schema upgrade; unknown schema versions are refused.

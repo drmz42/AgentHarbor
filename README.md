@@ -2,17 +2,18 @@
 
 Tasks, workspaces, documentation and safe maintenance for AI coding agents on shared servers.
 
-**Version: 0.1.0-alpha.1.** This is a development foundation, not a complete VPS management platform. Python 3.11+ and Git are required; Linux is the initial target. No third-party Python packages, root privileges, daemon installation or network exposure are required.
+**Version: 0.1.0-alpha.2.** This is a development foundation, not a complete VPS management platform. Python 3.11+ and Git are required; Linux is the initial target. No third-party Python packages, root privileges, daemon installation or network exposure are required. Optional guarded jobs additionally require systemd 254+, a reachable user manager and functioning cgroup v2 CPU/memory/PID controllers.
 
 ## What works
 
 - Local SQLite task transactions, stable IDs, exclusive cooperative claims, completion and event history.
 - Locked, isolated Git worktree creation and workspace discovery.
 - Artifact registration with reproducibility recipes or preservation conditions.
-- Project instruction, map, registry, handoff and three demand-loaded skill templates.
+- Project instruction, map, registry, handoff and four demand-loaded skill templates.
 - Configurable documentation character budgets, byte/word counts, local link and skill metadata checks.
 - Bounded read-only Linux memory, load, disk and systemd-service inventory.
 - Advisory resource policy and preservation reports.
+- Opt-in Resource Guard: a shared per-user FIFO admission queue, configurable reserves and budgets, CPU/RAM/PID/runtime limits, and an in-unit check before executing the requested command.
 
 ## Quick start
 
@@ -35,11 +36,13 @@ Use the returned task ID with `tasks claim ID --owner YOUR_NAME`, then `tasks do
 
 All commands emit JSON. Owners and locks coordinate cooperative workers sharing a Unix account; they are not authentication or security isolation. AgentHarbor does not run AI models or charge for model usage.
 
-Cleanup is report-only. Resource decisions are advisory host snapshots, not enforced CPU/RAM limits, admission control or cgroup-aware guarantees. No process is stopped. Inventory does not recursively read user files, service configuration, logs, credentials or remote hosts. Service names and hardware metadata may still be private; review reports before sharing them.
+Cleanup is report-only. The existing `resources` command remains an advisory host snapshot. Opt-in `guard run` creates a limited transient user service for its own command; systemd/kernel limits may terminate that enrolled workload on timeout or memory exhaustion. It does not stop unrelated processes, change existing services, install a daemon or enable lingering. Inventory does not recursively read user files, service configuration, logs, credentials or remote hosts. Service names and hardware metadata may still be private; review reports before sharing them.
+
+See [Resource Guard](docs/resource-guard.md) for setup, examples, failure handling and validation limits. Guard budgets cover jobs using the same state directory and Unix user; other workloads and users are outside that queue. Cooperative controls are not a malicious-code sandbox or a guarantee against all VPS overloads.
 
 Local task state is not synchronized between servers. Workspace creation locks unfinished work; automated release/removal is not implemented. A crashed operation may leave a `creating` or `needs-review` record and a protected worktree; review both, never delete automatically.
 
-Static documentation checks do not verify operational facts or measure token savings. No web panel, cleanup apply mode, resource guardian service or GitHub release publisher is included yet. See [the roadmap](docs/roadmap.md).
+Static documentation checks do not verify operational facts or measure token savings. No web panel, cleanup apply mode, persistent resource guardian service or GitHub release publisher is included yet. See [the roadmap](docs/roadmap.md).
 
 ## Validation
 
