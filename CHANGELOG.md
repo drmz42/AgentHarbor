@@ -1,13 +1,14 @@
 # Changelog
 
-## 0.1.0-alpha.2 — Unreleased
+## 0.1.0-alpha.2 — 2026-10-13
 
 - Added opt-in Resource Guard with per-user FIFO admission, memory reserve, aggregate CPU/memory budgets and concurrency limits.
 - Added systemd user-service CPU/memory/PID/runtime properties and a cgroup verification gate before payload execution.
 - Added ancestor cgroup capacity checks, conservative interrupted-launch holds and exact-unit reconciliation.
 - Added fourth skill and Resource Guard setup/failure contracts. No daemon or existing service changes.
-- Added opt-in real Docker cgroup CPU/PID/OOM/gate acceptance runner and checksum-bound passing evidence. Full systemd user-manager integration acceptance remains pending.
-- Added a separate read-only-repository Systemd acceptance workflow, opt-in complete CLI integration scenario, and conservative fixture cleanup checks. No passing full-systemd evidence is claimed until its report is reviewed.
+- Added opt-in real Docker cgroup CPU/PID/OOM/gate acceptance runner and checksum-bound passing evidence.
+- Added a separate read-only-repository Systemd acceptance workflow, opt-in complete CLI integration scenario, and conservative fixture cleanup checks.
+- Preserved the owner-provided successful seven-case systemd CI log for candidate 329d10f. Original detailed CI report archival remains pending; no host-wide daemon acceptance is implied.
 
 ## 0.1.0-alpha.1 — Unreleased
 

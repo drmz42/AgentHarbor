@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "subject_candidate": "329d10f6170668c7f47fb203dc63e95ed3e5871c",
+  "workflow": "Systemd acceptance",
+  "workflow_run_number": 1,
+  "provenance": "Founder copied the completed private Actions step log into this session on 2026-10-13; original artifact has not been retrieved by the agent.",
+  "observed_summary": {
+    "passed": true,
+    "cases": 7,
+    "evidence_basename": "agentharbor-systemd.json"
+  },
+  "python_version_from_log": "3.12.15",
+  "source_hashes": {
+    "resource_guard.py": "e6055eece3317a6ab695daa104d64fe0876d32cb00254164b0eb2275acbf4199",
+    "agentharbor.py": "54864cf233dc438836fc0c81cdd65d44b814e95a19620bb75a18dbc4fa0e5f91",
+    "tests/systemd_acceptance.py": "a93fd31ea4b00ae4e184f63936b31f98bbd796ec891f541f262cbdb545dc363c"
+  },
+  "scope": "Full guard CLI acceptance on the disposable user-systemd runner; scenario assertions cover literal arguments, CPU throttling, PID refusal, OOM journal evidence, runtime expiry, serialized admission/defer and interrupted-runner preservation.",
+  "original_artifact": {
+    "name": "systemd-acceptance-329d10f6170668c7f47fb203dc63e95ed3e5871c",
+    "archived_in_repository": false,
+    "retention_days": 14
+  },
+  "limitations": [
+    "This is an observed CI log summary, not the original seven-case JSON report.",
+    "Detailed measured systemd results and original-artifact hashes have not been independently verified.",
+    "No VPS daemon installation or host-wide protection acceptance is implied."
+  ]
+}

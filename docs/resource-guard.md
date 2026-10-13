@@ -47,7 +47,7 @@ Disposable tests verify FIFO/concurrent admission, budgets, ancestor cgroup acco
 
 Real kernel acceptance on 2026-10-13 passed four scenarios in unprivileged, network-disabled, read-only-source Docker containers: a weaker-limit gate refused its payload; CPU quota allowed 0.751 CPU seconds in 3.001 wall seconds with 30 throttled periods; a 16-task cap refused the 16th additional thread; and a 64 MiB cap produced confirmed container OOM with exit 137. See [checksum-bound evidence](evidence/README.md).
 
-This proves the gate and kernel controls used by the module. It does **not** exercise the systemd launcher, user-manager delegation, full `guard run` flow, `RuntimeMaxSec`, group OOM handling or interruption recovery under a real user manager. Those end-to-end checks remain required before treating AgentHarbor as an accepted VPS protection service. No host unit, daemon or existing service was changed for this test.
+The Docker evidence proves the gate and kernel controls used by the module; it does not itself exercise the systemd launcher or user-manager lifecycle. Separately, the owner supplied a successful seven-case systemd CI log for candidate `329d10f`; see [the observed CI summary](evidence/systemd-ci-summary-20261013.json). It confirms the integration scenario completed on the disposable runner. The detailed original CI artifact is not yet archived. Neither scope implies a continuously installed host-wide VPS protection service. No application VPS unit or existing service was changed.
 
 ## Reproduce kernel acceptance
 
@@ -86,4 +86,4 @@ For an independently prepared **disposable** Linux host with its user manager al
 python3 tests/systemd_acceptance.py --disposable-host --output /existing/directory/new-report.json
 ```
 
-This command deliberately creates transient user services, induces OOM inside its own limited unit, kills its exact interrupted CLI fixture and may stop its own remaining units. It must not be run on a shared application VPS without that host's operational gates and authorization. The flag is explicit acknowledgement, not evidence that a host is disposable. No successful full-systemd report is recorded in this repository yet.
+This command deliberately creates transient user services, induces OOM inside its own limited unit, kills its exact interrupted CLI fixture and may stop its own remaining units. It must not be run on a shared application VPS without that host's operational gates and authorization. The flag is explicit acknowledgement, not evidence that a host is disposable. The successful CI log summary is recorded; the original full-systemd JSON report still needs archival and compatibility checking.

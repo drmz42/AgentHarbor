@@ -52,9 +52,9 @@ python3 -m unittest discover -s tests -v
 
 Tests use disposable repositories and project state. The GitHub Actions workflow runs them on Python 3.11 and 3.12.
 
-Four real kernel stress scenarios also passed in digest-pinned Docker fixtures; see [acceptance evidence](docs/evidence/README.md). This is partial Resource Guard acceptance: the systemd launcher and full guarded-job lifecycle still need a real user-manager integration test.
+Four real kernel stress scenarios passed in digest-pinned Docker fixtures; see [acceptance evidence](docs/evidence/README.md).
 
-A separate `Systemd acceptance` CI workflow exercises that complete path on a disposable Ubuntu runner and retains its JSON report for review. Its successful result is not yet recorded in the evidence registry. No application VPS service changes are needed for that workflow.
+A separate `Systemd acceptance` CI workflow exercised the complete guarded-job path on a disposable Ubuntu runner. The owner supplied its successful log summary: all seven cases passed for candidate `329d10f`. That observed summary is preserved in the evidence registry; the original detailed JSON artifact is not yet archived in Git. No application VPS service was changed.
 
 ## License
 
