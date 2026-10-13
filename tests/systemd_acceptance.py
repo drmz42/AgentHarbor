@@ -1,0 +1,212 @@
+"""Opt-in full guard acceptance on a disposable Linux host with a user manager."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+SOURCE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SOURCE))
+import resource_guard as guard
+from kernel_acceptance import CPU, PIDS
+
+
+def command(root, state, body, *options):
+    return [sys.executable, str(SOURCE / 'agentharbor.py'), '--project', str(root),
+            'guard', '--state-dir', str(state), 'run', '--cpu-percent', '25',
+            '--memory-mib', '64', '--pids', '16', '--runtime-seconds', '15',
+            *options, '--', sys.executable, '-c', body]
+
+
+def receipt(result, expect_success=True):
+    parsed = json.loads(result.stdout)
+    if expect_success:
+        assert result.returncode == 0 and parsed['state'] == 'finished', parsed
+    return parsed
+
+
+def run(root, state, body, *options, expect_success=True):
+    result = subprocess.run(command(root, state, body, *options), text=True,
+                            capture_output=True, timeout=40)
+    return receipt(result, expect_success), result
+
+
+def status(state):
+    from contextlib import closing
+    db, _ = guard.connect(state)
+    with closing(db):
+        return [dict(row) for row in db.execute('SELECT * FROM jobs ORDER BY seq')]
+
+
+def await_file(path, timeout=15):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if path.is_file():
+            return json.loads(path.read_text())
+        time.sleep(0.1)
+    raise AssertionError('Fixture payload did not create its marker')
+
+
+def marker_body(start, end, delay=2):
+    return ('import json,time;from pathlib import Path;'
+            f'Path({str(start)!r}).write_text(json.dumps({{"start":time.monotonic()}}));'
+            f'time.sleep({delay});'
+            f'Path({str(end)!r}).write_text(json.dumps({{"end":time.monotonic()}}))')
+
+
+def cleanup_units(rows):
+    # Only identities obtained from this test's private queue; never a wildcard stop.
+    for row in rows:
+        unit = row['unit']
+        if not re.fullmatch(r'agentharbor-[a-f0-9]{32}\.service', unit):
+            raise AssertionError('Unexpected fixture unit identity')
+        result = subprocess.run(['systemctl', '--user', 'show', unit, '--property=LoadState',
+                                 '--property=ActiveState'], text=True, capture_output=True, timeout=5)
+        fields = dict(line.split('=', 1) for line in result.stdout.splitlines() if '=' in line)
+        if fields.get('LoadState') == 'not-found':
+            continue
+        if result.returncode != 0:
+            raise AssertionError('Cannot inspect fixture unit; preservation required')
+        if fields.get('ActiveState') not in ('inactive', 'failed'):
+            subprocess.run(['systemctl', '--user', 'stop', unit], check=True, timeout=10,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def acceptance(root, state, report):
+    guard.backend_check()
+    guard.initialize(state)
+    policy = dict(guard.DEFAULT_POLICY, max_jobs=1, reserve_memory_mib=128, max_load_per_cpu=1000)
+    (state / 'policy.json').write_text(json.dumps(policy) + '\n')
+    report['policy'] = policy
+    report['capacity'] = guard.sample()
+    if report['capacity']['memory_available_mib'] < 256:
+        raise AssertionError('Disposable host needs at least 256 MiB available')
+    cases = report['cases']
+
+    # The actual CLI and inner gate execute in a real transient user unit.
+    payload = ('import json,sys;from pathlib import Path;'
+               f'Path({str(root / "literal.json")!r}).write_text(json.dumps(sys.argv[1:]))')
+    args = command(root, state, payload) + ['$LITERAL', 'two words']
+    result = subprocess.run(args, text=True, capture_output=True, timeout=40)
+    normal = receipt(result)
+    assert json.loads((root / 'literal.json').read_text()) == ['$LITERAL', 'two words']
+    cases.append({'case': 'guard-run-and-literal-arguments', 'passed': True, 'unit': normal['unit']})
+
+    for name, body in [('cpu', CPU), ('pids', PIDS)]:
+        body = body.replace("sys.path.insert(0,'/source')", f'sys.path.insert(0,{str(SOURCE)!r})')
+        _, result = run(root, state, body)
+        # stdout from enrolled jobs intentionally streams to CLI stderr.
+        metrics = next(json.loads(line) for line in result.stderr.splitlines() if line.startswith('{'))
+        cases.append({'case': name, 'passed': True, 'metrics': metrics})
+
+    marker = root / 'oom-start.json'
+    body = ('from pathlib import Path;'
+            f'Path({str(marker)!r}).write_text("{{}}");'
+            'blocks=[]\nwhile True: blocks.append(bytearray(1024*1024))')
+    oom, result = run(root, state, body, expect_success=False)
+    assert marker.exists() and result.returncode != 0 and oom['state'] == 'finished'
+    journal = subprocess.run(['journalctl', '--user-unit=' + oom['unit'], '--no-pager', '-n', '50',
+                              '--output=json'], text=True, capture_output=True, timeout=10)
+    messages = [json.loads(line).get('MESSAGE', '') for line in journal.stdout.splitlines() if line.startswith('{')]
+    assert journal.returncode == 0 and any('oom' in message.lower() for message in messages), 'Missing exact-unit OOM evidence'
+    cases.append({'case': 'memory-oom', 'passed': True, 'unit': oom['unit'], 'oom_journal_confirmed': True})
+
+    marker = root / 'timeout-start.json'
+    body = ('import time;from pathlib import Path;'
+            f'Path({str(marker)!r}).write_text("{{}}");time.sleep(30)')
+    started = time.monotonic()
+    timed, result = run(root, state, body, '--runtime-seconds', '2', expect_success=False)
+    elapsed = time.monotonic() - started
+    assert marker.exists() and result.returncode != 0 and timed['state'] == 'finished' and 1.5 <= elapsed < 12
+    cases.append({'case': 'runtime-limit', 'passed': True, 'elapsed_seconds': round(elapsed, 3)})
+
+    first_start, first_end = root / 'first-start.json', root / 'first-end.json'
+    second_start, second_end = root / 'second-start.json', root / 'second-end.json'
+    first = subprocess.Popen(command(root, state, marker_body(first_start, first_end)),
+                             text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        await_file(first_start)
+        deferred, result = run(root, state, 'print("must not run")', expect_success=False)
+        assert result.returncode == 75 and deferred['state'] == 'cancelled' and deferred['reason'] == 'parallel-limit'
+        second = subprocess.Popen(command(root, state, marker_body(second_start, second_end), '--wait-seconds', '15'),
+                                  text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            out1, err1 = first.communicate(timeout=30)
+            out2, err2 = second.communicate(timeout=30)
+            receipt(subprocess.CompletedProcess([], first.returncode, out1, err1))
+            receipt(subprocess.CompletedProcess([], second.returncode, out2, err2))
+            assert await_file(second_start)['start'] >= await_file(first_end)['end']
+            cases.append({'case': 'serialized-admission-and-defer', 'passed': True})
+        finally:
+            if second.poll() is None:
+                second.kill(); second.communicate(timeout=5)
+    finally:
+        if first.poll() is None:
+            first.kill(); first.communicate(timeout=5)
+
+    # Kill only the exact CLI fixture we created. The enrolled unit remains bounded.
+    start, end = root / 'interrupted-start.json', root / 'interrupted-end.json'
+    interrupted = subprocess.Popen(command(root, state, marker_body(start, end), '--runtime-seconds', '5'),
+                                   text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        await_file(start)
+        interrupted.kill(); interrupted.wait(timeout=5)
+        held, result = run(root, state, 'print("must not run")', expect_success=False)
+        assert result.returncode == 75 and held['reason'] == 'parallel-limit'
+        await_file(end)
+        interrupted.communicate(timeout=10)
+        cases.append({'case': 'interrupted-runner-preserves-reservation', 'passed': True})
+    finally:
+        if interrupted.poll() is None:
+            interrupted.kill(); interrupted.communicate(timeout=5)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--disposable-host', action='store_true', required=True,
+                        help='Explicit acknowledgement: this creates and may stop its own user units')
+    parser.add_argument('--output', type=Path, required=True)
+    args = parser.parse_args(argv)
+    if args.output.exists():
+        parser.error('Refusing to overwrite evidence')
+    if not args.output.parent.is_dir():
+        parser.error('Evidence parent directory must already exist')
+    report = {'schema_version': 1, 'scope': 'real systemd user manager and guard CLI', 'cases': [],
+              'python': sys.version.split()[0], 'guard_sha256': hashlib.sha256((SOURCE / 'resource_guard.py').read_bytes()).hexdigest(),
+              'cli_sha256': hashlib.sha256((SOURCE / 'agentharbor.py').read_bytes()).hexdigest(),
+              'runner_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+              'candidate': os.environ.get('GITHUB_SHA', 'local-unpinned'), 'passed': False}
+    try:
+        root = Path(tempfile.mkdtemp(prefix='agentharbor-systemd-')); state = root / 'guard'
+        try:
+            acceptance(root, state, report)
+            report['passed'] = True
+        finally:
+            safe = False
+            try:
+                if (state / 'queue.sqlite3').is_file():
+                    cleanup_units(status(state))
+                safe = True
+            finally:
+                report['fixture_retained'] = not safe
+                if safe:
+                    shutil.rmtree(root)
+    except (OSError, ValueError, AssertionError, StopIteration, subprocess.SubprocessError) as exc:
+        report['passed'] = False
+        report['failure_type'] = type(exc).__name__
+        print('Systemd acceptance failed: ' + type(exc).__name__, file=sys.stderr)
+    finally:
+        with args.output.open('x') as handle:
+            json.dump(report, handle, indent=2); handle.write('\n')
+    print(json.dumps({'passed': report['passed'], 'cases': len(report['cases']), 'evidence': str(args.output)}))
+    return 0 if report['passed'] else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

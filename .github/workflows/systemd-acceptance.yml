@@ -1,0 +1,39 @@
+name: Systemd acceptance
+on:
+  push:
+    branches: [main]
+    paths:
+      - agentharbor.py
+      - resource_guard.py
+      - tests/systemd_acceptance.py
+      - tests/kernel_acceptance.py
+      - .github/workflows/systemd-acceptance.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare disposable runner user manager and run acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          agentharbor_test_uid=$(id -u)
+          sudo systemctl start "user@${agentharbor_test_uid}.service"
+          export XDG_RUNTIME_DIR="/run/user/${agentharbor_test_uid}"
+          export DBUS_SESSION_BUS_ADDRESS="unix:path=${XDG_RUNTIME_DIR}/bus"
+          python tests/systemd_acceptance.py --disposable-host --output "${RUNNER_TEMP}/agentharbor-systemd.json"
+      - name: Retain bounded acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: systemd-acceptance-${{ github.sha }}
+          path: ${{ runner.temp }}/agentharbor-systemd.json
+          if-no-files-found: error
+          retention-days: 14

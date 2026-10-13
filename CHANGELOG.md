@@ -7,6 +7,7 @@
 - Added ancestor cgroup capacity checks, conservative interrupted-launch holds and exact-unit reconciliation.
 - Added fourth skill and Resource Guard setup/failure contracts. No daemon or existing service changes.
 - Added opt-in real Docker cgroup CPU/PID/OOM/gate acceptance runner and checksum-bound passing evidence. Full systemd user-manager integration acceptance remains pending.
+- Added a separate read-only-repository Systemd acceptance workflow, opt-in complete CLI integration scenario, and conservative fixture cleanup checks. No passing full-systemd evidence is claimed until its report is reviewed.
 
 ## 0.1.0-alpha.1 — Unreleased
 

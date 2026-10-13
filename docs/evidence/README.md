@@ -9,3 +9,5 @@ Git owns the reviewed evidence files in this directory. Evidence identifies a su
 The report is bound to `resource_guard.py` and `tests/kernel_acceptance.py` by SHA-256. Verify both before reusing it. A newer Git SHA alone does not invalidate unchanged guard code, but changes to the guard, checker or environment require new evidence. The test image is a reproducible dependency identified by digest; it is not user data or a recovery point.
 
 All temporary containers were identity-checked and removed. The public Python image remains a locally cached reproducible dependency; this task does not remove shared Docker images.
+
+Full-systemd CI reports are initially diagnostic artifacts in GitHub Actions, retained for 14 days. The owning workflow and discovery route are documented in [Resource Guard](../resource-guard.md). After verifying the exact candidate and source hashes, copy accepted reports here without altering their contents. No such passing report has been recorded yet; source and kernel tests do not fill that gap.

@@ -54,6 +54,8 @@ Tests use disposable repositories and project state. The GitHub Actions workflow
 
 Four real kernel stress scenarios also passed in digest-pinned Docker fixtures; see [acceptance evidence](docs/evidence/README.md). This is partial Resource Guard acceptance: the systemd launcher and full guarded-job lifecycle still need a real user-manager integration test.
 
+A separate `Systemd acceptance` CI workflow exercises that complete path on a disposable Ubuntu runner and retains its JSON report for review. Its successful result is not yet recorded in the evidence registry. No application VPS service changes are needed for that workflow.
+
 ## License
 
 Apache-2.0; see LICENSE. Existing project-specific scripts and private data are not bundled. This alpha is a standalone implementation of the agreed contracts.

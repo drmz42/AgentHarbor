@@ -63,3 +63,19 @@ python3 tests/kernel_acceptance.py \
 Each fixture has 0.25 CPU, 64 MiB memory, no swap and a 16-task cap. Individual Docker operations have timeouts. The runner checks its exact container ID and producer label before stopping/removing only its fixtures. It refuses to overwrite evidence. Failures preserve a bounded report and exit nonzero. The intentional OOM affects the bounded disposable container, not arbitrary host workloads.
 
 Primary contracts: [systemd-run source documentation](https://github.com/systemd/systemd/blob/main/man/systemd-run.xml), [Linux cgroup v2 documentation](https://www.kernel.org/doc/html/latest/admin-guide/cgroup-v2.html).
+
+## Full systemd acceptance
+
+The separate [Systemd acceptance workflow](../.github/workflows/systemd-acceptance.yml) runs on a disposable GitHub-hosted Ubuntu 24.04 runner. It starts that runner's existing user manager, uses a private test queue and synthetic project directory, and runs the real `guard run` CLI. It never connects to application hosts, requires no repository secrets, has repository read permissions only, and installs no persistent service on an application VPS.
+
+The scenario checks literal arguments, actual CPU throttling, PID refusal, exact-unit journal-confirmed OOM, runtime expiry, serialized admission/defer and interruption preservation. Jobs are limited to 25 percent of one CPU, 64 MiB, 16 tasks and a short runtime. Cleanup inspects only exact fixture unit identities recorded in its private queue, stops only those units if still active, and retains the fixture if cleanup cannot be verified.
+
+The workflow uploads a bounded JSON report as `systemd-acceptance-<candidate SHA>` with 14-day retention. Download and review it from GitHub Actions, verify candidate/guard/CLI/runner hashes, and preserve accepted results under `docs/evidence/` before relying on them after artifact expiry. A green unit-test workflow alone is not systemd acceptance. Failure reports explicitly identify failed acceptance and preserve completed-case evidence; they must not be relabelled as passing.
+
+For an independently prepared **disposable** Linux host with its user manager already available:
+
+```sh
+python3 tests/systemd_acceptance.py --disposable-host --output /existing/directory/new-report.json
+```
+
+This command deliberately creates transient user services, induces OOM inside its own limited unit, kills its exact interrupted CLI fixture and may stop its own remaining units. It must not be run on a shared application VPS without that host's operational gates and authorization. The flag is explicit acknowledgement, not evidence that a host is disposable. No successful full-systemd report is recorded in this repository yet.
