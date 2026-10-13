@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "source_candidate": "3df53df91dfb197094e7629272831e93eb86090c",
+  "native_tests": {
+    "python": "3.14",
+    "count": 250,
+    "result": "PASS"
+  },
+  "focused_guard_tests": 22,
+  "kernel": {
+    "result": "PASS",
+    "cases": [
+      {
+        "case": "gate",
+        "passed": true,
+        "metrics": {
+          "refused_exit_code": 78,
+          "payload_executed": false
+        }
+      },
+      {
+        "case": "cpu",
+        "passed": true,
+        "metrics": {
+          "cpu_seconds": 0.756,
+          "wall_seconds": 3.06,
+          "throttled_periods": 31
+        }
+      },
+      {
+        "case": "pids",
+        "passed": true,
+        "metrics": {
+          "started_threads": 15,
+          "kernel_pid_limit_hits": 1
+        }
+      },
+      {
+        "case": "oom",
+        "passed": true,
+        "metrics": {
+          "exit_code": 137,
+          "container_oom_killed": true
+        }
+      }
+    ],
+    "image": "python@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1",
+    "recorded_execution_candidate": "6b097ebbd2fedef5efddd8c0a1c0352f5efda7b2",
+    "guard_sha256": "88cb3c27d6aa258c9ea0581eb19cf8e36f458cf672eb15592e0dfe3b9d77e778",
+    "runner_sha256": "3cca8ccca3e4f07c82c8d2ff5abef87f7f6d5b1fe50952bd6f9601ef3c712489",
+    "matching_relevant_fingerprints_after_rebase": true
+  },
+  "ci_before_fix": {
+    "run_id": 38460302737,
+    "candidate": "5dd3de3510ce33e0ead030f07e9bc4acb1ed94e7",
+    "guard_cases_passed": 7,
+    "failed_case": "timer-guarded-private-observation",
+    "scheduled_service_exit": 75,
+    "queue_reason": "metrics-unavailable",
+    "report_sha256": "f9b3354b2020c45fe13dceed41a00653f8d5d59f32df7d369e5eb0259e9861ba"
+  },
+  "limitations": [
+    "Real Systemd CI for the combined controller fix is pending.",
+    "Admission requires readable local/parent inactive-controller proof; the payload gate still requires real enforced limits.",
+    "No VPS daemon or game activation occurred."
+  ]
+}

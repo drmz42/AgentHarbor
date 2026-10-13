@@ -271,3 +271,15 @@ Active restore and general schema migration remain separate unfinished work.
 225 native tests and 18 bounded networkless Python 3.12 upgrade checks passed.
 Source-bound proof: `docs/evidence/project-upgrades-20261013.json`. Founder
 reported a Systemd workflow failure; exact run/log acceptance remains unresolved.
+
+## Scheduling acceptance repair — 2026-10-13
+
+Read-only Actions access confirmed seven Guard scenarios passed but scheduled
+observation failed with `metrics-unavailable` / service exit 75. Claude's
+`f151ae4` controller fix was integrated with Codex's readable parent/local
+inactivity proof, refusal checks and both regression sets in `3df53df`.
+250 native tests, 22 focused Guard checks and four real bounded kernel scenarios
+passed (matching Guard/checker fingerprints across the source rebase). Original
+private reports remain in the operator evidence store; safe source-bound
+summary: `docs/evidence/controller-admission-20261013.json`. Exact fixed
+Systemd CI remains pending; no stable release or host activation is claimed.
