@@ -17,6 +17,19 @@ import cleanup_guard
 
 class CleanupGuardTests(unittest.TestCase):
     def setUp(self):
+        # Model a fully inspectable test scope, not the shared CI host. Unknown
+        # visibility is injected separately and must still refuse cleanup.
+        scan = cleanup_guard.processes_using
+        class TestProcesses:
+            def iterdir(self):
+                me = os.getpid()
+                children = Path('/proc/self/task/%d/children' % me).read_text().split()
+                return iter([Path('/proc') / str(me), *[Path('/proc') / pid for pid in children]])
+        def scoped_scan(path, proc=None):
+            return scan(path, TestProcesses() if proc is None else proc)
+        process_scope = patch.object(cleanup_guard, 'processes_using', scoped_scan)
+        process_scope.start()
+        self.addCleanup(process_scope.stop)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.base = Path(self.temp.name)
