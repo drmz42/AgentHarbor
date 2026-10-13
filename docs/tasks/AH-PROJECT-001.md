@@ -1,7 +1,8 @@
 # AH-PROJECT-001 — Bring AgentHarbor to a usable v0.1.0
 
 Status: open. Priority: P1. Updated: 2026-10-13.
-This tracked document is the project's current umbrella task and handoff.
+Shared TODO task: `HL-TASK-20261013131805-96264E`.
+This tracked document is the product implementation report; shared TODO owns task lifecycle.
 It is not a GitHub Issue or a completed release. Keep it current when scope,
 validation, dependencies or readiness change; record exact candidate commits.
 
@@ -154,9 +155,13 @@ SHA rather than treating the implementation SHA as the repository's future tip.
   or private host configuration belong in this repository or this task document.
 - Worktrees/evidence are retained with owner/dependency/review contracts. Do not
   infer disposability from temporary-looking paths, age or missing process state.
-- The original shared TODO publication currently depends on a frozen-target site
-  probe, so this task is tracked here instead. It is not a shared TODO transaction
-  receipt or a GitHub Issue. Move/link it only through an authorized safe route.
+- Shared TODO publication now uses a VPS1-only data route, with no VPS2 contact
+  or service/auth/config changes. Task `HL-TASK-20261013131805-96264E` was added
+  and published by the guarded transaction at exact commit
+  `6bd6b456ad79fb729ecc73f77005d9af9c60808b` (origin and published matched; shared
+  checkout untouched). Full scope is available to operators in the private working
+  repository at `design/agentharbor-product.md`. This AH-PROJECT-001 file is a
+  report, not a replacement for the canonical HL task or a GitHub Issue.
 
 ## Acceptance for closing this umbrella task
 
