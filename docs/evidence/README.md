@@ -7,11 +7,24 @@ Git owns the reviewed evidence files in this directory. Evidence identifies a su
 | [kernel-acceptance-20261013.json](kernel-acceptance-20261013.json) | Resource Guard from candidate `739cfd319a08e03d1c83ac1fa44d3ffc2ba188a9`; real CPU/PID/OOM and payload-gate tests in Docker cgroup v2 | Retain with the tested source and runner; discover through this index. Superseding evidence is appended, not silently overwritten. No credentials, hostnames, private configuration or command output dumps are included. |
 | [systemd-ci-summary-20261013.json](systemd-ci-summary-20261013.json) | Owner-provided successful `Systemd acceptance #1` step log for candidate `329d10f6170668c7f47fb203dc63e95ed3e5871c`, Python 3.12.15, seven passing cases | Retain with the matching guard, CLI and scenario source. This is an observed log summary, not the original detailed report; preserve that report separately when retrieved. |
 
+| [project-doctor-20261013.json](project-doctor-20261013.json) | Bounded read-only local project diagnostics and native/portable preservation tests | Retain with subject source hashes; diagnostic output is not deployment or backup proof. |
+| [init-recovery-20261013.json](init-recovery-20261013.json) | Journaled missing-template recovery after core initialization | Retain interruption fixtures and matching source; incomplete core and unjournaled states remain outside scope. |
+| [project-upgrades-20261013.json](project-upgrades-20261013.json) | Reviewed owned-template/default upgrades and staged forward recovery | Retain matching source and fixture checks; no database migration or active restore proof. |
+| [controller-admission-20261013.json](controller-admission-20261013.json) | Inactive-controller local/parent sampling proof and targeted kernel/regression checks | Historical candidate evidence; latest exact Systemd confirmation is indexed below. |
+| [uninstall-recovery-20261013.json](uninstall-recovery-20261013.json) | Durable original-manifest journal and explicit reviewed interrupted uninstall recovery; 292 native and 28 Python 3.12 installer/recovery checks | Retain with exact installer/test hashes. Uses synthetic prefixes; no shared host uninstall or stable release. |
+| [uninstall-recovery-ci-20261013.json](uninstall-recovery-ci-20261013.json) | Exact `8aea982` Tests, nine-case Systemd and Python 3.11-3.13 beginner walkthrough confirmation | Safe summary and original-report checksum. Original authenticated artifact is retained privately by its operator, outside Git; no reconstructed metrics. |
+
 The report is bound to `resource_guard.py` and `tests/kernel_acceptance.py` by SHA-256. Verify both before reusing it. A newer Git SHA alone does not invalidate unchanged guard code, but changes to the guard, checker or environment require new evidence. The test image is a reproducible dependency identified by digest; it is not user data or a recovery point.
 
 All temporary containers were identity-checked and removed. The public Python image remains a locally cached reproducible dependency; this task does not remove shared Docker images.
 
-Full-systemd CI reports are initially diagnostic artifacts in GitHub Actions, retained for 14 days. The owning workflow and discovery route are documented in [Resource Guard](../resource-guard.md). After verifying the exact candidate and source hashes, copy accepted reports here without altering their contents. The successful owner-provided log summary is retained here; the original full report is not yet archived. Do not reconstruct its detailed measurements from the short log.
+Full-systemd CI reports are initially diagnostic artifacts in GitHub Actions, retained for 14 days. The owning workflow and discovery route are documented in [Resource Guard](../resource-guard.md). After verifying the exact candidate and source hashes, retain original reports
+unchanged in the operator-owned private evidence store. Keep only source-safe
+summaries, source fingerprints and original-report checksums here; raw operational
+reports can contain host facts and do not belong in Git. Early owner-provided log
+summaries remain historical observations. The original accepted installer recovery
+report is archived privately as documented in its indexed CI summary. Do not
+reconstruct detailed measurements from short logs.
 
 `web-panel-acceptance-20261013.json` records direct browser task-flow and
 layout observations on a disposable loopback project, bound to the CLI, panel

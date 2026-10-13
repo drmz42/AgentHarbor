@@ -43,7 +43,9 @@ retention contract to finish recording preservation. Do not bypass the gate with
 raw Git unlocks or direct SQLite edits.
 
 Other workspace and Guard recovery work remains open: incomplete core init,
-interrupted uninstall, failed workspace creation and broader Guard runner recovery.
+failed workspace creation and broader Guard runner recovery. Journaled installer
+uninstall has its own [reviewed recovery contract](installation.md#recover-an-interrupted-uninstall);
+legacy unjournaled partial installations remain refused.
 The workspace command does not repair these states. The installed updater has
 a separate staged-update contract; journaled template initialization is below. Older
 clients still lack this recovery action; keep a reviewed current client available.
