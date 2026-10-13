@@ -465,6 +465,17 @@ def parser():
     cleanup.add_parser('preview')
     discovery = cleanup.add_parser('discover')
     discovery.add_argument('--limit', type=int, choices=range(1, 101), default=20)
+    cleanup.add_parser('trash')
+    for action in ('preview-delete', 'delete'):
+        item = cleanup.add_parser(action)
+        item.add_argument('--path', required=True); item.add_argument('--owner', required=True)
+        if action == 'delete':
+            item.add_argument('--review', required=True)
+    for action in ('restore', 'preview-purge', 'purge'):
+        item = cleanup.add_parser(action)
+        item.add_argument('--id', type=int, required=True); item.add_argument('--owner', required=True)
+        if action == 'purge':
+            item.add_argument('--review', required=True)
     c = commands.add_parser('cycle').add_subparsers(dest='action', required=True)
     c.add_parser('show').add_argument('id')
     c.add_parser('incidents')
@@ -557,6 +568,9 @@ def main(argv=None):
             result = tasks(root, args)
         elif args.command == 'workspace':
             result = workspace(root, args)
+        elif args.command == 'cleanup' and args.action not in ('preview', 'discover'):
+            import cleanup_guard
+            result = cleanup_guard.execute(root, args, confined, database)
         elif args.command == 'cleanup' and args.action == 'discover':
             result = maintenance.discover(root, args, confined, database)
         elif args.command in ('artifacts', 'cleanup'):

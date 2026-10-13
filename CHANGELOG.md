@@ -2,6 +2,8 @@
 
 ## 0.1.0-alpha.3 — Unreleased
 
+- Added opt-in guarded cleanup: owner-reviewed, fingerprint-bound removal of registered reproducible artifacts into restorable private trash with a 24-hour hold before a separately reviewed purge. Refuses Git-tracked, workspace-overlapping, sensitive, in-use, cross-mount, changed or uninspectable artifacts.
+
 - Fixed Guard capacity sampling for timer-started jobs: cgroup levels without an enabled controller impose no limit, so scheduled observations are admitted (Systemd acceptance green again).
 
 - Added task dependencies (claim refused until prerequisites are done) and owner-recorded release of abandoned claims, also as MCP tools.

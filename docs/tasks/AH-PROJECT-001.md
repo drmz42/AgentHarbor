@@ -290,3 +290,13 @@ Systemd acceptance run 38461478936 for f151ae4 passed all eight cases including
 the timer case (`docs/evidence/systemd-acceptance-f151ae4.json`). Tasks gained
 dependencies (claim refused until prerequisites are done) and owner release of
 abandoned claims, also as MCP tools.
+
+## Continuation 2026-10-13 — guarded cleanup
+
+Item 3: opt-in reviewed removal now exists (`docs/cleanup.md`). Only registered
+reproducible artifacts, owner-only, fingerprint-bound review, every
+Git/workspace/process/mount/sensitive-name check re-run at apply, atomic move
+into private trash, restore, and purge only after 24 hours with its own review.
+Shared hosts: other users' uninspectable processes block removal unless a
+parent directory denies them access. Seven preservation fixtures; 259 tests.
+
