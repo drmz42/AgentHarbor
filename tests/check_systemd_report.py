@@ -5,10 +5,14 @@ import json
 import math
 from pathlib import Path
 import re
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import inventory_schedule as schedule
 
 SOURCE = Path(__file__).resolve().parents[1]
 CASES = {'guard-run-and-literal-arguments', 'cpu', 'pids', 'memory-oom', 'runtime-limit',
-         'serialized-admission-and-defer', 'interrupted-runner-preserves-reservation'}
+         'serialized-admission-and-defer', 'interrupted-runner-preserves-reservation',
+         'timer-guarded-private-observation'}
 
 
 def validate(report, candidate):
@@ -19,9 +23,12 @@ def validate(report, candidate):
     if report.get('scope') != 'real systemd user manager and guard CLI':
         raise ValueError('Incorrect acceptance scope')
     for file, field in [('resource_guard.py', 'guard_sha256'), ('agentharbor.py', 'cli_sha256'),
-                        ('tests/systemd_acceptance.py', 'runner_sha256')]:
+                        ('tests/systemd_acceptance.py', 'runner_sha256'),
+                        ('inventory_schedule.py', 'schedule_sha256'), ('host_inventory.py', 'inventory_sha256')]:
         if hashlib.sha256((SOURCE / file).read_bytes()).hexdigest() != report.get(field):
             raise ValueError('Source mismatch: ' + file)
+    if report.get('executable_sha256') != schedule.executable_fingerprints(SOURCE):
+        raise ValueError('Executable dependency source mismatch')
     rows = report.get('cases', [])
     if not isinstance(rows, list) or len(rows) != len(CASES):
         raise ValueError('Incomplete case coverage')
@@ -42,6 +49,11 @@ def validate(report, candidate):
         raise ValueError('OOM evidence not confirmed')
     if not 1.5 <= cases['runtime-limit']['elapsed_seconds'] < 12:
         raise ValueError('Runtime limit not confirmed')
+    scheduled = cases['timer-guarded-private-observation']
+    if report.get('scheduled_cleanup_complete') is not True or scheduled.get('registry_unchanged') is not True:
+        raise ValueError('Scheduled observation preservation/cleanup not confirmed')
+    if not re.fullmatch(r'agentharbor-inventory-[a-f0-9]{24}\.timer', scheduled.get('timer', '')) or not re.fullmatch(r'agentharbor-[a-f0-9]{32}\.service', scheduled.get('unit', '')) or not re.fullmatch('[a-f0-9]{64}', scheduled.get('snapshot_id', '')):
+        raise ValueError('Scheduled observation identities are invalid')
     return {'compatible': True, 'candidate': candidate, 'cases': len(cases),
             'provenance': 'Must separately verify the private Actions run and original artifact.'}
 

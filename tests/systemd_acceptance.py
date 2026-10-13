@@ -83,6 +83,7 @@ def cleanup_units(rows):
 
 
 def acceptance(root, state, report):
+    report['current_case'] = 'backend-preflight'
     guard.backend_check()
     guard.initialize(state)
     policy = dict(guard.DEFAULT_POLICY, max_jobs=1, reserve_memory_mib=128, max_load_per_cpu=1000)
@@ -96,6 +97,7 @@ def acceptance(root, state, report):
     # The actual CLI and inner gate execute in a real transient user unit.
     payload = ('import json,sys;from pathlib import Path;'
                f'Path({str(root / "literal.json")!r}).write_text(json.dumps(sys.argv[1:]))')
+    report['current_case'] = 'guard-run-and-literal-arguments'
     args = command(root, state, payload) + ['$LITERAL', 'two words']
     result = subprocess.run(args, text=True, capture_output=True, timeout=40)
     normal = receipt(result)
@@ -103,12 +105,14 @@ def acceptance(root, state, report):
     cases.append({'case': 'guard-run-and-literal-arguments', 'passed': True, 'unit': normal['unit']})
 
     for name, body in [('cpu', CPU), ('pids', PIDS)]:
+        report['current_case'] = name
         body = body.replace("sys.path.insert(0,'/source')", f'sys.path.insert(0,{str(SOURCE)!r})')
         _, result = run(root, state, body)
         # stdout from enrolled jobs intentionally streams to CLI stderr.
         metrics = next(json.loads(line) for line in result.stderr.splitlines() if line.startswith('{'))
         cases.append({'case': name, 'passed': True, 'metrics': metrics})
 
+    report['current_case'] = 'memory-oom'
     marker = root / 'oom-start.json'
     body = ('from pathlib import Path;'
             f'Path({str(marker)!r}).write_text("{{}}");'
@@ -121,6 +125,7 @@ def acceptance(root, state, report):
     assert journal.returncode == 0 and any('oom' in message.lower() for message in messages), 'Missing exact-unit OOM evidence'
     cases.append({'case': 'memory-oom', 'passed': True, 'unit': oom['unit'], 'oom_journal_confirmed': True})
 
+    report['current_case'] = 'runtime-limit'
     marker = root / 'timeout-start.json'
     body = ('import time;from pathlib import Path;'
             f'Path({str(marker)!r}).write_text("{{}}");time.sleep(30)')
@@ -130,6 +135,7 @@ def acceptance(root, state, report):
     assert marker.exists() and result.returncode != 0 and timed['state'] == 'finished' and 1.5 <= elapsed < 12
     cases.append({'case': 'runtime-limit', 'passed': True, 'elapsed_seconds': round(elapsed, 3)})
 
+    report['current_case'] = 'serialized-admission-and-defer'
     first_start, first_end = root / 'first-start.json', root / 'first-end.json'
     second_start, second_end = root / 'second-start.json', root / 'second-end.json'
     first = subprocess.Popen(command(root, state, marker_body(first_start, first_end)),
@@ -155,6 +161,7 @@ def acceptance(root, state, report):
             first.kill(); first.communicate(timeout=5)
 
     # Kill only the exact CLI fixture we created. The enrolled unit remains bounded.
+    report['current_case'] = 'interrupted-runner-preserves-reservation'
     start, end = root / 'interrupted-start.json', root / 'interrupted-end.json'
     interrupted = subprocess.Popen(command(root, state, marker_body(start, end), '--runtime-seconds', '5'),
                                    text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -174,6 +181,7 @@ def acceptance(root, state, report):
 
 
 def scheduled_acceptance(root, report):
+    report['current_case'] = 'timer-guarded-private-observation'
     report['scheduled_cleanup_complete'] = False
     project = root / 'scheduled-project'
     project.mkdir()
@@ -197,7 +205,8 @@ def scheduled_acceptance(root, report):
                        check=True, capture_output=True, timeout=15)
         subprocess.run(['systemctl', '--user', 'start', timer], check=True, capture_output=True, timeout=10)
         path = project / '.agentharbor/inventory/observation.json'
-        cached = await_file(path, timeout=160)
+        # Up to 60s initial delay + 60s accuracy + 120s service budget.
+        cached = await_file(path, timeout=250)
         observed = inventory.observation(cached)
         deadline = time.monotonic() + 15
         rows = status(state)
@@ -209,6 +218,30 @@ def scheduled_acceptance(root, report):
         report['cases'].append({'case': 'timer-guarded-private-observation', 'passed': True,
                                 'timer': timer, 'unit': rows[0]['unit'],
                                 'snapshot_id': observed['snapshot_id'], 'registry_unchanged': True})
+    except (OSError, ValueError, AssertionError, StopIteration, subprocess.SubprocessError) as exc:
+        report['scheduled_failure'] = {'error_type': type(exc).__name__}
+        try:
+            result = subprocess.run(['systemctl', '--user', 'show', service,
+                                     '--property=ActiveState', '--property=Result', '--property=ExecMainStatus'],
+                                    text=True, capture_output=True, timeout=5)
+            report['scheduled_failure']['service'] = dict(line.split('=', 1) for line in result.stdout.splitlines() if '=' in line)
+            report['scheduled_failure']['queue'] = [{key: row.get(key) for key in ('state', 'reason', 'exit_code')}
+                                                     for row in status(state)[:10]]
+            journal = subprocess.run(['journalctl', '--user-unit=' + service, '--no-pager', '-n', '15', '--output=json'],
+                                     text=True, capture_output=True, timeout=5)
+            errors = []
+            for line in journal.stdout.splitlines():
+                try:
+                    message = json.loads(line).get('MESSAGE', '')
+                    value = json.loads(message)
+                    if isinstance(value, dict) and value.get('command') in ('guard', 'inventory') and re.fullmatch('[A-Za-z]{1,40}', str(value.get('error', ''))):
+                        errors.append({'command': value['command'], 'error': value['error']})
+                except (ValueError, TypeError):
+                    continue
+            report['scheduled_failure']['cli_errors'] = errors[:10]
+        except (OSError, ValueError, subprocess.SubprocessError):
+            report['scheduled_failure']['diagnostics'] = 'unavailable'
+        raise
     finally:
         # Exact fixture identities only; failure preserves the fixture for review.
         subprocess.run(['systemctl', '--user', 'stop', timer, service], check=True,
@@ -237,12 +270,16 @@ def main(argv=None):
               'runner_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
               'schedule_sha256': hashlib.sha256((SOURCE / 'inventory_schedule.py').read_bytes()).hexdigest(),
               'inventory_sha256': hashlib.sha256((SOURCE / 'host_inventory.py').read_bytes()).hexdigest(),
+              'executable_sha256': schedule.executable_fingerprints(SOURCE),
               'candidate': os.environ.get('GITHUB_SHA', 'local-unpinned'), 'passed': False}
     try:
         root = Path(tempfile.mkdtemp(prefix='agentharbor-systemd-')); state = root / 'guard'
         try:
             acceptance(root, state, report)
             report['passed'] = True
+        except (OSError, ValueError, AssertionError, StopIteration, subprocess.SubprocessError):
+            report['failure_case'] = report.get('current_case', 'bootstrap')
+            raise
         finally:
             safe = False
             try:
@@ -258,6 +295,7 @@ def main(argv=None):
     except (OSError, ValueError, AssertionError, StopIteration, subprocess.SubprocessError) as exc:
         report['passed'] = False
         report['failure_type'] = type(exc).__name__
+        report.setdefault('failure_case', report.get('current_case', 'bootstrap'))
         print('Systemd acceptance failed: ' + type(exc).__name__, file=sys.stderr)
     finally:
         with args.output.open('x') as handle:

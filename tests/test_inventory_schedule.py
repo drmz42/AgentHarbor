@@ -96,3 +96,18 @@ class ObservationScheduleTests(unittest.TestCase):
             with self.assertRaises(ValueError): schedule.argument(value)
         for minutes in (0, 4, 1441):
             with self.assertRaises(ValueError): schedule.plan(self.root, minutes)
+
+    def test_new_runtime_module_changes_review_identity(self):
+        source = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder:
+            isolated = Path(folder)
+            for file in source.glob('*.py'):
+                (isolated / file.name).write_bytes(file.read_bytes())
+            before = schedule.executable_fingerprints(isolated)
+            (isolated / 'new_module.py').write_text('# new runtime dependency')
+            after = schedule.executable_fingerprints(isolated)
+            self.assertNotEqual(before, after)
+            self.assertIn('new_module.py', after)
+            (isolated / 'new_module.py').unlink()
+            (isolated / 'new_module.py').symlink_to(source / 'agentharbor.py')
+            with self.assertRaises(ValueError): schedule.executable_fingerprints(isolated)

@@ -3,12 +3,7 @@ on:
   push:
     branches: [main]
     paths:
-      - agentharbor.py
-      - resource_guard.py
-      - host_inventory.py
-      - inventory_schedule.py
-      - tests/systemd_acceptance.py
-      - tests/kernel_acceptance.py
+      - '**.py'
       - .github/workflows/systemd-acceptance.yml
   workflow_dispatch:
 permissions:

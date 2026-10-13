@@ -45,6 +45,20 @@ class SystemdHarnessTests(unittest.TestCase):
             acceptance.cleanup_units([{'unit': unit}])
         self.assertEqual(command.call_args_list[1].args[0], ['systemctl', '--user', 'stop', unit])
 
+    def test_failed_acceptance_report_records_exact_case(self):
+        def fail(root, state, report):
+            report['current_case'] = 'timer-guarded-private-observation'
+            raise AssertionError('Synthetic failure')
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / 'report.json'
+            with patch.object(acceptance, 'acceptance', fail):
+                self.assertEqual(acceptance.main(['--disposable-host', '--output', str(file)]), 1)
+            report = json.loads(file.read_text())
+            self.assertFalse(report['passed'])
+            self.assertEqual(report['failure_case'], 'timer-guarded-private-observation')
+            self.assertEqual(report['failure_type'], 'AssertionError')
+            self.assertFalse(report['fixture_retained'])
+
 
 if __name__ == '__main__':
     unittest.main()

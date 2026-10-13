@@ -1,5 +1,6 @@
 """Generate reviewed private user units; never install or activate a timer."""
 import os
+import hashlib
 from pathlib import Path
 import stat
 import sys
@@ -14,6 +15,18 @@ def argument(value):
     return '"' + value.replace('\\', '\\\\').replace('"', '\\"').replace('%', '%%') + '"'
 
 
+def executable_fingerprints(source):
+    paths = sorted(source.glob('*.py'))
+    if not paths or len(paths) > 100:
+        raise ValueError('Executable input count exceeds the reviewed budget')
+    fingerprints = {}
+    for path in paths:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > inventory.MAX_BYTES:
+            raise ValueError('Unsafe or unavailable executable source')
+        fingerprints[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return fingerprints
+
+
 def plan(root, minutes, state_dir=None):
     if not 5 <= minutes <= 1440:
         raise ValueError('Interval must be 5..1440 minutes')
@@ -21,14 +34,7 @@ def plan(root, minutes, state_dir=None):
     cli = source / 'agentharbor.py'
     python = Path(sys.executable).resolve()
     state_dir = (state_dir or Path.home() / '.local/state/agentharbor/guard').resolve()
-    fingerprints = {}
-    for name in ('agentharbor.py', 'host_inventory.py', 'resource_guard.py', 'inventory_schedule.py',
-                 'workspace_lifecycle.py', 'web_panel.py', 'maintenance.py', 'project_backup.py',
-                 'work_cycle.py', 'harness_hooks.py', 'mcp_server.py'):
-        path = source / name
-        if path.is_symlink() or not path.is_file() or path.stat().st_size > inventory.MAX_BYTES:
-            raise ValueError('Unsafe or unavailable executable source')
-        fingerprints[name] = inventory.digest(path.read_text())
+    fingerprints = executable_fingerprints(source)
     identity = inventory.digest({'project': str(root), 'source': str(source),
                                  'python': str(python), 'files': fingerprints, 'minutes': minutes,
                                  'guard_state_dir': str(state_dir)})
