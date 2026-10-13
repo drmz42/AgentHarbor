@@ -408,3 +408,16 @@ another process holds the database, and keep an automatic pre-restore
 checkpoint for rollback (tested round trip). Gemini CLI usage import verified
 against real local chats. 270 native tests.
 
+
+## Combined recovery acceptance — 2026-10-13
+
+Exact candidate `de3354f0a6175a3c2df6d848c72104ca9a3c8046` passed Tests
+`38475855556`, Systemd `38475855523` (all nine scenarios with complete fixture
+cleanup and registry preservation), and Beginner walkthrough `38475855781`.
+Original artifact `11854640469` is privately archived with report SHA256
+`9dc5be371048649d9c066beec0ed3f49a1548173cfba2eda5ecadb2136bf0352`;
+the exact-candidate compatibility checker passed. Source-safe provenance:
+`docs/evidence/combined-recovery-ci-20261013.json`.
+These are scoped technical checks, not general migration, external-state restore,
+universal host protection or stable/public release approval. Keep the umbrella
+open until the owner accepts the documented v0.1 scope and release decision.

@@ -20,6 +20,8 @@ Git owns the reviewed evidence files in this directory. Evidence identifies a su
 
 | [web-panel-restore-integration-20261013.json](web-panel-restore-integration-20261013.json) | Fresh panel flow and 67-task pagination after cooperative database-lock integration | Matching CLI/panel/UI hashes; mobile390px without overflow and44px buttons. Own tab/server closed; synthetic private state retained. |
 
+| [combined-recovery-ci-20261013.json](combined-recovery-ci-20261013.json) | Exact combined recovery candidate `de3354f`: Tests, nine-case Systemd and beginner walkthrough passed | Original report privately archived, checksum and source fingerprints retained here. No stable/public release or shared-host restore. |
+
 The report is bound to `resource_guard.py` and `tests/kernel_acceptance.py` by SHA-256. Verify both before reusing it. A newer Git SHA alone does not invalidate unchanged guard code, but changes to the guard, checker or environment require new evidence. The test image is a reproducible dependency identified by digest; it is not user data or a recovery point.
 
 All temporary containers were identity-checked and removed. The public Python image remains a locally cached reproducible dependency; this task does not remove shared Docker images.
