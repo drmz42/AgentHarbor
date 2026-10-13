@@ -19,6 +19,7 @@ import host_inventory
 import workspace_lifecycle
 import web_panel
 import maintenance
+import project_backup
 
 VERSION = '0.1.0-alpha.3'
 SOURCE = Path(__file__).resolve().parent
@@ -332,6 +333,12 @@ def parser():
     onboarding.add_parser('preview')
     onboarding.add_parser('apply').add_argument('--review', required=True)
     commands.add_parser('doctor')
+    backups = commands.add_parser('backup').add_subparsers(dest='action', required=True)
+    backups.add_parser('list')
+    backups.add_parser('verify').add_argument('id')
+    checkpoint = backups.add_parser('create')
+    for name in ('owner', 'reason', 'release-when', 'review-on'):
+        checkpoint.add_argument('--' + name, required=True)
     web = commands.add_parser('web').add_subparsers(dest='action', required=True)
     web.add_parser('init')
     serve = web.add_parser('serve')
@@ -419,6 +426,8 @@ def main(argv=None):
             result = initialize(root)
         elif args.command == 'onboard':
             result = onboarding_plan(root) if args.action == 'preview' else initialize(root, args.review)
+        elif args.command == 'backup':
+            result = project_backup.execute(root, args, confined, database)
         elif args.command == 'web':
             result = web_panel.execute(root, args, confined, database, tasks)
         elif args.command == 'guard':

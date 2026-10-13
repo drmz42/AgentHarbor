@@ -2,6 +2,8 @@
 
 ## 0.1.0-alpha.3 — Unreleased
 
+- Added private online task/config checkpoints with exact hashes, retention receipts and isolated database reopen verification. Existing recovery points are preserved; active restore and external state collection are not enabled.
+
 - Added exact-reviewed orphan update recovery that verifies the complete staged source payload before manifest adoption. Unknown, modified, incomplete or linked data is preserved and refused.
 - Added bounded registered-artifact discovery with partial size/age metrics, sensitive/mount/symlink markers, Git/workspace protection and positive cwd/fd observations. No deletion eligibility is inferred.
 

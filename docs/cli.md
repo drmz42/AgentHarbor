@@ -59,3 +59,8 @@ interrupted. Both require owner, path and complete retention fields; see
 `cleanup discover [--limit N]` reports bounded registered-path metadata, Git/workspace
 protection and visible cwd/fd use. All paths remain ineligible for deletion; see
 [maintenance](maintenance.md).
+
+`backup create --owner OWNER --reason TEXT --release-when TEXT --review-on DATE`
+creates a private online database/config checkpoint and proves an isolated reopen.
+`backup list` and `backup verify ID` inspect retained checkpoints; active restore
+is not enabled. See [project backups](backups.md).

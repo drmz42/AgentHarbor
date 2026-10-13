@@ -1,0 +1,80 @@
+from contextlib import closing
+from datetime import date,timedelta
+import json
+from pathlib import Path
+import sqlite3
+import tempfile
+import unittest
+from unittest.mock import patch
+import agentharbor as ah
+import project_backup as b
+
+
+class BackupTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
+        self.root=Path(self.temp.name);ah.initialize(self.root)
+        args=ah.parser().parse_args(['tasks','add','--title','Preserve task'])
+        self.task=ah.tasks(self.root,args)
+        (self.root/'.agentharbor/web-token').write_text('not collected')
+        (self.root/'.agentharbor/web-token').chmod(0o600)
+
+    def create(self):
+        args=ah.parser().parse_args(['backup','create','--owner','fixture','--reason','Before upgrade',
+                                    '--release-when','Owner approves after recovery review',
+                                    '--review-on',(date.today()+timedelta(days=7)).isoformat()])
+        return b.execute(self.root,args,ah.confined,ah.database)
+
+    def test_private_checkpoint_reopens_exact_task_and_excludes_external_token_files(self):
+        result=self.create();path=Path(result['created'])
+        self.assertTrue(result['verified']);self.assertFalse(result['active_restore_supported'])
+        self.assertEqual({p.name for p in path.iterdir()},{'state.sqlite3','config.json','receipt.json'})
+        self.assertEqual(path.stat().st_mode&0o777,0o700)
+        for p in path.iterdir():self.assertEqual(p.stat().st_mode&0o777,0o600)
+        with closing(sqlite3.connect(path/'state.sqlite3')) as db:
+            self.assertEqual(db.execute('SELECT title FROM tasks WHERE id=?',(self.task['id'],)).fetchone()[0],'Preserve task')
+        self.assertTrue(b.verify(path)['isolated_reopen'])
+
+    def test_later_live_changes_do_not_modify_checkpoint(self):
+        result=self.create();path=Path(result['created'])
+        original=(path/'state.sqlite3').read_bytes()
+        args=ah.parser().parse_args(['tasks','add','--title','Later task']);ah.tasks(self.root,args)
+        self.assertEqual((path/'state.sqlite3').read_bytes(),original)
+        self.assertEqual(b.verify(path)['rows']['tasks'],1)
+
+    def test_tampering_symlinks_and_unknown_files_refused_without_source_mutation(self):
+        result=self.create();path=Path(result['created'])
+        state=(self.root/'.agentharbor/state.sqlite3').read_bytes()
+        config=path/'config.json';config.write_text('{}')
+        with self.assertRaises(ValueError):b.verify(path)
+        config.unlink();config.symlink_to(self.root/'.agentharbor/config.json')
+        with self.assertRaises(ValueError):b.verify(path)
+        self.assertEqual((self.root/'.agentharbor/state.sqlite3').read_bytes(),state)
+
+    def test_config_change_during_capture_refuses_partial_checkpoint(self):
+        real=b.config_bytes;calls=0
+        def changed(*args):
+            nonlocal calls
+            calls+=1
+            return real(*args)+(b' ' if calls>1 else b'')
+        with patch.object(b,'config_bytes',side_effect=changed):
+            with self.assertRaises(ValueError):self.create()
+        self.assertEqual(list((self.root/'.agentharbor/backups').iterdir()),[])
+        self.assertTrue((self.root/'.agentharbor/state.sqlite3').is_file())
+
+    def test_unsupported_schema_and_oversized_database_preserved(self):
+        state=self.root/'.agentharbor/state.sqlite3'
+        with closing(sqlite3.connect(state)) as db,db:db.execute('PRAGMA user_version=2')
+        with self.assertRaises(ValueError):self.create()
+        with closing(sqlite3.connect(state)) as db,db:db.execute('PRAGMA user_version=1')
+        with patch.object(b,'MAX_DATABASE',1):
+            with self.assertRaises(ValueError):self.create()
+        self.assertTrue(state.is_file())
+
+    def test_listing_and_bad_checkpoint_ids_are_bounded(self):
+        result=self.create()
+        args=ah.parser().parse_args(['backup','list'])
+        listed=b.execute(self.root,args,ah.confined,ah.database)
+        self.assertEqual(listed['checkpoints'][0]['id'],Path(result['created']).name)
+        args=ah.parser().parse_args(['backup','verify','../outside'])
+        with self.assertRaises(ValueError):b.execute(self.root,args,ah.confined,ah.database)
