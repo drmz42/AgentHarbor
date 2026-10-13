@@ -254,3 +254,18 @@ preservation fixtures passed. Older unjournaled or incomplete core init,
 unknown schemas and SQLite journal states remain refused for manual review.
 207 native tests and all 14 recovery checks on bounded networkless Python 3.12
 passed. Source-bound evidence: `docs/evidence/init-recovery-20261013.json`.
+
+## Continuation 2026-10-13 — reviewed project upgrades
+
+Reviewed template/default upgrades now distinguish managed unchanged files
+from owner edits, retain and read back originals before switching, fill only
+missing configuration defaults and preserve database bytes. Complete staged
+interrupted upgrades support fresh reviewed forward recovery, including an
+interruption after the baseline switch. Eighteen focused preservation, stale
+review, interruption, private history and idempotence checks passed. Partial
+staging, unknown schemas and edited recovery inputs remain protected/refused.
+Active restore and general schema migration remain separate unfinished work.
+
+225 native tests and 18 bounded networkless Python 3.12 upgrade checks passed.
+Source-bound proof: `docs/evidence/project-upgrades-20261013.json`. Founder
+reported a Systemd workflow failure; exact run/log acceptance remains unresolved.

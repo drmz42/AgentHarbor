@@ -2,6 +2,8 @@
 
 ## 0.1.0-alpha.3 — Unreleased
 
+- Added reviewed existing-project template/default upgrades, private preserved originals and forward recovery of complete staged interrupted upgrades. Owner edits remain merge candidates; databases and existing configuration values are preserved.
+
 - Added reviewed recovery for interrupted journaled initialization/onboarding. Only missing recorded templates are created; runtime state and existing owner files stay intact. Unknown or changed inputs are preserved and refused.
 
 - Expanded doctor with bounded read-only disk, RAM/swap, Git and project-state findings, safe investigation commands and explicit unknown states. No repair, remote probes or secret output.

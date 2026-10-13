@@ -73,3 +73,10 @@ is not enabled. See [project backups](backups.md).
 `inventory observe` updates one private replaceable observation without modifying
 the reviewed registry. `inventory-schedule preview|apply --minutes N [--review TOKEN]`
 reviews/generates guarded user units without activation. See [periodic inventory](inventory-schedule.md).
+
+`upgrade preview|apply` accepts `--owner`, `--reason` and an exact apply
+`--review TOKEN`. It updates unchanged managed templates with private retained
+originals, prepares candidates for owner changes and fills missing config defaults.
+`upgrade preview-recover|recover ID` completes a verified staged interrupted
+upgrade. Database/schema/restore/host operations are excluded. See
+[project upgrades](project-upgrades.md).

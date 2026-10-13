@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "base_commit": "764b8d3ed3be007a8e5f3d9b35a12105ea9e6b52",
+  "source_sha256": {
+    "agentharbor.py": "1b4cd92fda75cdeda5c2458ac7905c8879391ff5aaef52bfa716c701f6354f14",
+    "install.py": "4d8d019558503ce2c4079c9a81219540a30971906d279f45a5ce76200f1b2396",
+    "template_upgrade.py": "4c3fc44d13fc85fa26efc21e33eceff329a46c53216202763432e2338c9d996a",
+    "init_recovery.py": "42b9bd1d75bb67887490560013b79e9cbf5bda0026db649747bdebba9e79acb4",
+    "tests/test_template_upgrade.py": "cf27db28c894bec387bb6a8f9ef08af4180d73cefbc0f0f54bf6fd11e98dc720"
+  },
+  "native": {
+    "python": "3.14",
+    "tests": 225,
+    "result": "PASS"
+  },
+  "portable": {
+    "image": "python:3.12-slim",
+    "network": "none",
+    "cpu": 0.5,
+    "memory_mib": 256,
+    "pids": 64,
+    "upgrade_tests": 18,
+    "result": "PASS"
+  },
+  "scope": "Synthetic reviewed project template/default upgrades with retained originals and exact-staged forward recovery. No host activation or database writes.",
+  "limitations": [
+    "Partial staging and owner-modified recovery inputs require manual review.",
+    "Directory locks coordinate cooperating tools; no sandbox against arbitrary editors.",
+    "Schema migrations and active restore remain unimplemented.",
+    "Founder reported a failed Systemd workflow; exact remote run/logs are awaiting read-only access."
+  ]
+}

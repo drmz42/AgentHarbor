@@ -23,6 +23,7 @@ import maintenance
 import project_backup
 import project_doctor
 import init_recovery
+import template_upgrade
 import work_cycle
 
 VERSION = '0.1.0-alpha.3'
@@ -99,6 +100,12 @@ def onboarding_plan(root):
             'note': 'Existing files remain authoritative. Conflicting templates are private review candidates.'}
 
 
+def default_config():
+    return {'schema_version': 1, 'version': VERSION,
+            'budgets': {'AGENTS.md': 8000, 'skill': 3000, 'doc': 12000},
+            'resources': {'min_available_mib': 512, 'max_load_per_cpu': 1.0}}
+
+
 def initialize(root, review=None):
     # Serialize cooperating initializers without creating a lock in project sources.
     descriptor = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
@@ -128,9 +135,7 @@ def _initialize(root, review=None):
                 handle.write('\n/.agentharbor/\n')
     state = root / '.agentharbor'
     state.mkdir(mode=0o700)
-    config = {'schema_version': 1, 'version': VERSION,
-              'budgets': {'AGENTS.md': 8000, 'skill': 3000, 'doc': 12000},
-              'resources': {'min_available_mib': 512, 'max_load_per_cpu': 1.0}}
+    config = default_config()
     (state / 'config.json').write_text(json.dumps(config, indent=2) + '\n')
     with closing(sqlite3.connect(state / 'state.sqlite3')) as db, db:
         db.executescript('''
@@ -346,6 +351,15 @@ def parser():
         recovery.add_argument('--reason', required=True)
         if action == 'recover':
             recovery.add_argument('--review', required=True)
+    upgrade = commands.add_parser('upgrade').add_subparsers(dest='action', required=True)
+    for action in ('preview', 'apply', 'preview-recover', 'recover'):
+        q = upgrade.add_parser(action)
+        if action in ('preview-recover', 'recover'):
+            q.add_argument('id')
+        q.add_argument('--owner', required=True)
+        q.add_argument('--reason', required=True)
+        if action in ('apply', 'recover'):
+            q.add_argument('--review', required=True)
     commands.add_parser('doctor')
     backups = commands.add_parser('backup').add_subparsers(dest='action', required=True)
     backups.add_parser('list')
@@ -479,6 +493,8 @@ def main(argv=None):
                 result = init_recovery.execute(root, args, SOURCE, confined)
             else:
                 result = onboarding_plan(root) if args.action == 'preview' else initialize(root, args.review)
+        elif args.command == 'upgrade':
+            result = template_upgrade.execute(root, args, SOURCE, confined, default_config())
         elif args.command == 'backup':
             result = project_backup.execute(root, args, confined, database)
         elif args.command == 'web':
