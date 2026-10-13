@@ -119,11 +119,28 @@ def normalize(prefix):
             raise ValueError('Installation prefix symlinks are refused')
     if prefix == SOURCE or prefix in SOURCE.parents or SOURCE in prefix.parents:
         raise ValueError('Installation must be separate from its source checkout')
+    if not prefix.parent.exists() and missing_parents(prefix):
+        return prefix  # created by apply inside the user's home; see missing_parents
     if not prefix.parent.is_dir() or prefix.parent.stat().st_uid != os.getuid():
         raise ValueError('Prefix parent must exist and belong to the current user')
     if prefix.exists() and (not prefix.is_dir() or prefix.stat().st_uid != os.getuid()):
         raise ValueError('Prefix must be a user-owned directory')
     return prefix
+
+
+def missing_parents(prefix):
+    """Missing parent directories a fresh account lacks (e.g. ~/.local/share), only inside its home."""
+    home = Path(os.path.abspath(Path.home()))
+    if home not in prefix.parents:
+        return []
+    missing, cursor = [], prefix.parent
+    while not cursor.exists():
+        missing.append(cursor)
+        cursor = cursor.parent
+    if cursor.is_symlink() or not cursor.is_dir() or cursor.stat().st_uid != os.getuid() or \
+            (cursor != home and home not in cursor.parents):
+        return []
+    return list(reversed(missing))
 
 
 def verify_orphan(prefix, identity, files):
@@ -184,6 +201,9 @@ def plan(prefix, operation):
               'managed_files': len(manifest['files']) if operation == 'uninstall' else len(files) + 1,
               'project_data': 'untouched', 'old_releases': 'retained until uninstall'}
     result['review'] = digest(json.dumps(result, sort_keys=True).encode())
+    created = [str(path) for path in missing_parents(prefix)]
+    if created:
+        result['creates_parent_directories'] = created  # private 0700, inside the home directory
     return result
 
 
@@ -233,6 +253,12 @@ def atomic_manifest(prefix, manifest):
 
 def apply(prefix, operation, review):
     prefix = normalize(prefix)
+    parents = missing_parents(prefix) if operation == 'install' else []
+    if parents:
+        if plan(prefix, operation)['review'] != review:
+            raise ValueError('Stale installation review; preview again')
+        for directory in parents:
+            directory.mkdir(mode=0o700)
     descriptor = os.open(prefix.parent, os.O_RDONLY | os.O_DIRECTORY)
     try:
         fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)

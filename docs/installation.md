@@ -93,3 +93,28 @@ foreign access. Preview writes nothing. Apply rechecks under the cooperative loc
 and switches only the manifest; the old release, unknown prefix files and project
 data remain. Ordinary update never automatically adopts an orphan. An incomplete
 or different release requires manual preservation/review, not forced deletion.
+
+## Supported platforms
+
+| Component | Requirement | Verified |
+| --- | --- | --- |
+| Core CLI, tasks, workspaces, cycle, MCP, hooks, reports | Linux, Python 3.11+, Git 2.30+ | Python 3.11, 3.12, 3.13 (CI walkthrough), 3.14 (local); Debian/Ubuntu |
+| Resource Guard, host watch, scheduled inventory | systemd 254+ user manager, cgroup v2 with cpu/memory/pids controllers | Ubuntu 24.04 GitHub runner (Systemd acceptance) |
+| Claude Code plugin | Claude Code with plugin support and an installed runtime | `claude plugin validate` and headless sessions |
+| Web panel | any local browser; loopback only | browser acceptance |
+
+A fresh account may lack `~/.local/share`; install creates missing parents inside
+the home directory (private, 0700) only on apply and lists them in the preview.
+
+`tests/beginner_walkthrough.sh SOURCE` replays the beginner path in a throwaway
+home: install, new project, existing-project onboarding that keeps the owner's
+`AGENTS.md`, tasks with intent and dependencies, workspace and edit-scope
+reservation, review and done, handoff, Git hooks blocking a credential, MCP
+handshake, reports, update check and uninstall preview. It runs in CI on every
+push for Python 3.11-3.13.
+
+Rollback: `install.py preview --operation update` from an older checkout selects
+that release; old releases stay until uninstall. Recovery after interrupted
+installs is described above; project data is never touched by install, update or
+uninstall.
+

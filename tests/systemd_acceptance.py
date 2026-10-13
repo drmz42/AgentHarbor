@@ -189,7 +189,12 @@ def watch_cli(state, *args):
     return json.loads(result.stdout)
 
 
-def watch_hold_acceptance(root, state, cases):
+def watch_hold_acceptance(root, _shared_state, cases):
+    # Own queue: the interrupted-runner case deliberately keeps a reservation in the shared one.
+    state = root / 'watch-guard'
+    guard.initialize(state)
+    policy = dict(guard.DEFAULT_POLICY, reserve_memory_mib=128, max_load_per_cpu=1000)
+    (state / 'policy.json').write_text(json.dumps(policy) + '\n')
     # Force sustained pressure with an unreachable disk threshold, then release it.
     (state / 'watch.json').write_text(json.dumps({'trigger_samples': 1, 'clear_samples': 1,
                                                   'min_disk_free_mib': 10 ** 12}) + '\n')
@@ -205,7 +210,10 @@ def watch_hold_acceptance(root, state, cases):
                                                   'min_disk_free_mib': 0}) + '\n')
     cleared = watch_cli(state, 'sample')
     assert not cleared['hold'] and cleared['transition'] == 'clear', cleared
-    normal, _ = run(root, state, 'print("admitted")')
+    try:
+        normal, _ = run(root, state, 'print("admitted")')
+    finally:
+        cleanup_units(status(state))
     (state / 'watch.json').unlink()
     cases.append({'case': 'host-watch-hold-defers-admission', 'passed': True, 'unit': normal['unit'],
                   'units_verified': len(units), 'activated': False})

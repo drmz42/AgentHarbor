@@ -95,6 +95,23 @@ class InstallerTests(unittest.TestCase):
         self.apply('uninstall')
         self.assertTrue((project / '.agentharbor/state.sqlite3').is_file())
 
+    def test_fresh_account_parents_are_created_only_inside_home_on_apply(self):
+        home = self.base / 'home'
+        home.mkdir()
+        prefix = home / '.local/share/agentharbor'
+        with patch.object(installer.Path, 'home', return_value=home):
+            plan = installer.plan(prefix, 'install')
+            self.assertEqual(plan['creates_parent_directories'], [str(home / '.local'), str(home / '.local/share')])
+            self.assertFalse((home / '.local').exists())  # preview writes nothing
+            with self.assertRaises(ValueError):
+                installer.apply(prefix, 'install', '0' * 64)
+            self.assertFalse((home / '.local').exists())
+            installer.apply(prefix, 'install', plan['review'])
+            self.assertTrue((prefix / 'bin/agentharbor').is_file())
+            self.assertEqual((home / '.local').stat().st_mode & 0o777, 0o700)
+            with self.assertRaises(ValueError):  # outside home, missing parents are still refused
+                installer.plan(self.base / 'elsewhere/missing/agentharbor', 'install')
+
     def test_preview_writes_nothing_and_stale_review_refused(self):
         plan = installer.plan(self.prefix, 'install')
         self.assertFalse(self.prefix.exists())

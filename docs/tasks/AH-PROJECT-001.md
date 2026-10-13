@@ -309,3 +309,13 @@ Six unit tests plus a new real-systemd acceptance case
 (`host-watch-hold-defers-admission`); see `docs/host-watch.md`. Host-wide
 control of non-Guard workloads remains intentionally out of scope.
 
+## Continuation 2026-10-13 — clean beginner walkthrough
+
+Item 9: a disposable-container walkthrough (Python 3.11 and 3.12 images, fresh
+non-root account) first failed at install because `~/.local/share` did not exist;
+the installer now creates missing parents inside home on apply. The full path
+then passed on both versions and is now `tests/beginner_walkthrough.sh` in CI for
+3.11-3.13. Supported versions, rollback and limits: `docs/installation.md`.
+The host-watch acceptance case was moved to its own Guard queue after CI showed
+the shared queue keeps the interrupted-runner reservation by design.
+

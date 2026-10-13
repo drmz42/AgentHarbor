@@ -2,6 +2,8 @@
 
 ## 0.1.0-alpha.3 — Unreleased
 
+- Fixed first install on fresh accounts: missing `~/.local/share` parents inside the home directory are created (0700) on apply and listed in the preview. Added a beginner walkthrough script and CI workflow for Python 3.11-3.13 and a supported-platforms table.
+
 - Added an opt-in host pressure watch: memory, swap, load, disk and PSI thresholds with hysteresis set a hold that defers new Guard jobs, stale holds never block, largest processes are reported without arguments, pressure notifications are opt-in and periodic user units are generated for review only. Added to real-systemd acceptance.
 
 - Added opt-in guarded cleanup: owner-reviewed, fingerprint-bound removal of registered reproducible artifacts into restorable private trash with a 24-hour hold before a separately reviewed purge. Refuses Git-tracked, workspace-overlapping, sensitive, in-use, cross-mount, changed or uninspectable artifacts.
