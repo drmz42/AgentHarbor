@@ -39,6 +39,31 @@ Focused regression proof: 15 cleanup tests and 10 checkpoint tests passed;
 full native suite before concurrent integration passed 276 tests. The combined
 candidate requires its own full suite and exact GitHub CI acceptance.
 
+## Current installer recovery increment
+
+Journaled uninstall now writes durable original-manifest authority before any
+owned-file deletion. `install.py --operation recover-uninstall` previews and
+resumes only that removal after fresh review. Surviving changed files, unsafe
+journals, missing authority and relocated prefixes are refused. Unknown files,
+external project state and unregistered releases remain. Fourteen injected
+interruption/preservation regressions passed, including a second interruption,
+missing original manifest, incomplete journal and final journal-removal failure.
+292 native tests and all 28 installer/recovery tests in bounded networkless
+Python 3.12 passed. Source fingerprints: `docs/evidence/uninstall-recovery-20261013.json`.
+Exact candidate CI is separate; no shared-host uninstall or stable release occurred.
+
+Previous integrated cleanup candidate `f4fb4a484a73931f0627702a0113b85976245ce9`
+has confirmed Tests run `38468934223`, Systemd run `38468934228` (all nine
+cases, fixture cleanup and registry preservation), and Beginner walkthrough run
+`38468934237` (Python 3.11-3.13), all successful. Original Systemd artifact
+`11851375838` is privately retained; report SHA256
+`b3b79c9eb12ab90d6ef275a4058d4d58da6d5b582d7cf72e68154f75fa375c1a`.
+The exact-candidate compatibility checker passed. Historical pending/access
+statements below describe their earlier candidates, not current access status.
+Unknown process visibility now refuses cleanup even for private directories;
+permanent purge requires an independently retained verified copy. Older cleanup
+notes permitting hidden processes are superseded by `docs/cleanup.md`.
+
 ## Implemented
 
 - Standard-library Python CLI, Linux-first, Python 3.11+; Git for workspaces.

@@ -1,0 +1,41 @@
+{
+  "date": "2026-10-13",
+  "scope": "Explicit reviewed recovery of journaled installer-owned file removal; disposable synthetic prefixes only",
+  "schema": 1,
+  "runtime_activation": false,
+  "release_acceptance": false,
+  "checks": {
+    "native_suite": {
+      "passed": true,
+      "tests": 292,
+      "python": "3.14.4"
+    },
+    "python312_networkless": {
+      "passed": true,
+      "recovery_tests": 14,
+      "installer_tests": 14,
+      "cpu": 0.5,
+      "memory_mib": 256,
+      "pid_limit": 64
+    }
+  },
+  "source_sha256": {
+    "install.py": "bb6e2e7765d429bd1507d6b73c44b127d905fa4c470d1fde90c6f532dcc38db0",
+    "tests/test_uninstall_recovery.py": "dcd53e1a0e97c2680a50209eddd279eaaf0d083dfb8111994f1b885c9b7ea18e",
+    "tests/test_install.py": "3bca4d74825d5615de39b93a5c4e372846df639272805f59dfd92daa14921b07"
+  },
+  "contracts": [
+    "Durable original-manifest journal precedes any owned-file deletion",
+    "Read-only preview validates private journal, original prefix, manifest and surviving owned-file contents",
+    "Review binds journal hash, original manifest presence and remaining file set",
+    "Cooperative lock and fresh content checks at apply; journal remains until durable removals finish",
+    "Unknown files, unregistered releases and project state are preserved",
+    "Missing, malformed, modified, linked, public or relocated authority is refused",
+    "Legacy unjournaled partial installations remain outside recovery contract"
+  ],
+  "limits": [
+    "Finishes uninstall; does not recreate a usable executable or stop jobs",
+    "Foreign tools ignoring the cooperative lock are not isolated",
+    "Exact new-candidate CI requires separate confirmation"
+  ]
+}

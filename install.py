@@ -14,6 +14,7 @@ SOURCE = Path(__file__).resolve().parent
 MAX_FILE = 2 * 1024 * 1024
 MAX_FILES = 200
 MODULES = ('agentharbor.py', 'resource_guard.py', 'host_inventory.py', 'workspace_lifecycle.py', 'web_panel.py', 'web_ui.html', 'maintenance.py', 'project_backup.py', 'project_doctor.py', 'init_recovery.py', 'template_upgrade.py', 'inventory_schedule.py', 'work_cycle.py', 'harness_hooks.py', 'mcp_server.py', 'secret_guard.py', 'operator_reports.py', 'notify.py', 'insights.py', 'cleanup_guard.py', 'host_watch.py', 'LICENSE')
+UNINSTALL_JOURNAL = '.agentharbor-uninstall.json'
 REQUIRED_LEGACY_MODULES = ('agentharbor.py', 'resource_guard.py', 'host_inventory.py', 'LICENSE')
 
 
@@ -75,8 +76,10 @@ os.execv(sys.executable, [sys.executable, '-B', str(root / 'releases' / release 
 '''
 
 
-def load(prefix):
-    raw = read(safe_path(prefix, 'manifest.json'))
+def load(prefix, manifest_raw=None, allow_missing=False):
+    if manifest_raw is None and safe_path(prefix, UNINSTALL_JOURNAL).exists():
+        raise ValueError('Uninstall journal exists; use reviewed recover-uninstall')
+    raw = read(safe_path(prefix, 'manifest.json')) if manifest_raw is None else manifest_raw
     manifest = json.loads(raw)
     if (not isinstance(manifest, dict) or manifest.get('schema') != 1
             or not isinstance(manifest.get('version'), str)
@@ -98,7 +101,10 @@ def load(prefix):
             if leaf not in MODULES and not (leaf.startswith('templates/') and leaf.endswith('.md')):
                 raise ValueError('Manifest contains an unsupported payload file')
             releases.setdefault(parts[1], {})[leaf] = expected
-        if digest(read(safe_path(prefix, name))) != expected:
+        managed = safe_path(prefix, name)
+        if allow_missing and not managed.exists():
+            continue
+        if digest(read(managed)) != expected:
             raise ValueError('Managed file was changed; preserve it and repair manually: ' + name)
     if manifest['files'].get('bin/agentharbor') != digest(launcher()):
         raise ValueError('Unrecognized launcher')
@@ -107,7 +113,8 @@ def load(prefix):
             raise ValueError('Release contents do not match their identity')
     if manifest['active'] not in releases:
         raise ValueError('Active release is missing')
-    if not os.access(prefix / 'bin/agentharbor', os.X_OK):
+    executable = safe_path(prefix, 'bin/agentharbor')
+    if (not allow_missing or executable.exists()) and not os.access(executable, os.X_OK):
         raise ValueError('Launcher is not executable')
     return manifest, digest(raw)
 
@@ -179,15 +186,82 @@ def verify_orphan(prefix, identity, files):
         raise ValueError('Orphan release is incomplete; preserve for review')
 
 
+def uninstall_recovery(prefix):
+    """Verify the durable original manifest and every surviving owned file."""
+    path = safe_path(prefix, UNINSTALL_JOURNAL)
+    info = path.lstat()
+    if (not path.is_file() or info.st_uid != os.getuid() or info.st_mode & 0o077
+            or info.st_nlink != 1 or prefix.stat().st_mode & 0o077):
+        raise ValueError('Uninstall recovery requires private user-owned journal and prefix')
+    raw = read(path)
+    record = json.loads(raw)
+    if (not isinstance(record, dict) or record.get('schema') != 1
+            or record.get('operation') != 'uninstall' or record.get('prefix') != str(prefix)
+            or not isinstance(record.get('manifest_raw'), str)):
+        raise ValueError('Unsupported uninstall recovery journal')
+    original = record['manifest_raw'].encode('utf-8')
+    if digest(original) != record.get('manifest_sha256'):
+        raise ValueError('Uninstall recovery manifest checksum changed')
+    manifest, _ = load(prefix, manifest_raw=original, allow_missing=True)
+    current = safe_path(prefix, 'manifest.json')
+    if current.exists() and read(current) != original:
+        raise ValueError('Installation manifest changed during uninstall; preserve for review')
+    remaining = sorted(name for name in manifest['files'] if safe_path(prefix, name).exists())
+    state = {'journal_sha256': digest(raw), 'remaining': remaining,
+             'manifest_present': current.exists()}
+    return manifest, state
+
+
+def remove_owned(prefix, manifest):
+    """Delete only freshly checksum-verified entries in the recorded manifest."""
+    directories = set()
+    for name, expected in manifest['files'].items():
+        path = safe_path(prefix, name)
+        directories.update(p for p in path.parents if p != prefix and prefix in p.parents)
+        if not path.exists():
+            continue  # only journal-backed recovery accepts absent entries
+        if digest(read(path)) != expected:
+            raise ValueError('Owned file changed during uninstall; preserve for recovery review')
+        path.unlink()
+        sync_directory(path.parent)
+    current = safe_path(prefix, 'manifest.json')
+    if current.exists():
+        # The recovery verifier requires the exact original manifest before removal.
+        uninstall_recovery(prefix)
+        current.unlink()
+        sync_directory(prefix)
+    for directory in sorted(directories, key=lambda p: len(p.parts), reverse=True):
+        if directory.exists():
+            try:
+                directory.rmdir()
+            except OSError:
+                pass  # unknown files always survive
+    sync_directory(prefix)
+    safe_path(prefix, UNINSTALL_JOURNAL).unlink()  # last durable recovery authority
+    sync_directory(prefix)
+    try:
+        prefix.rmdir()
+    except OSError:
+        pass
+    sync_directory(prefix.parent)
+    return {'uninstalled': str(prefix), 'remaining_directory': prefix.exists(),
+            'project_data': 'untouched', 'recovery_complete': True}
+
+
 def plan(prefix, operation):
     prefix = normalize(prefix)
     if operation == 'install':
         if prefix.exists():
             raise ValueError('Install requires an absent dedicated directory; use update for an installation')
         baseline, manifest = None, None
+    elif operation == 'recover-uninstall':
+        manifest, recovery = uninstall_recovery(prefix)
+        baseline = recovery['journal_sha256']
     else:
         manifest, baseline = load(prefix)
-    files, version = payload() if operation != 'uninstall' else ({}, None)
+    if operation == 'uninstall' and prefix.stat().st_mode & 0o077:
+        raise ValueError('Uninstall requires a private installation prefix')
+    files, version = payload() if operation not in ('uninstall', 'recover-uninstall') else ({}, None)
     identity = release_id(files) if files else None
     if operation == 'recover-update':
         if any(name.startswith('releases/' + identity + '/') for name in manifest['files']):
@@ -198,8 +272,10 @@ def plan(prefix, operation):
     result = {'prefix': str(prefix), 'operation': operation, 'baseline': baseline,
               'release': identity, 'version': version,
               'previous_release': manifest['active'] if manifest else None,
-              'managed_files': len(manifest['files']) if operation == 'uninstall' else len(files) + 1,
+              'managed_files': len(manifest['files']) if operation in ('uninstall', 'recover-uninstall') else len(files) + 1,
               'project_data': 'untouched', 'old_releases': 'retained until uninstall'}
+    if operation == 'recover-uninstall':
+        result['recovery'] = recovery
     result['review'] = digest(json.dumps(result, sort_keys=True).encode())
     created = [str(path) for path in missing_parents(prefix)]
     if created:
@@ -265,25 +341,19 @@ def apply(prefix, operation, review):
         proposed = plan(prefix, operation)
         if proposed['review'] != review:
             raise ValueError('Stale installation review; preview again')
-        if operation == 'uninstall':
-            manifest, _ = load(prefix)
-            # Remove only checksum-verified owned files; unknown files and project data stay.
-            directories = set()
-            for name in manifest['files']:
-                path = safe_path(prefix, name)
-                path.unlink()
-                directories.update(p for p in path.parents if p != prefix and prefix in p.parents)
-            (prefix / 'manifest.json').unlink()
-            for directory in sorted(directories, key=lambda p: len(p.parts), reverse=True):
-                try:
-                    directory.rmdir()
-                except OSError:
-                    pass
-            try:
-                prefix.rmdir()
-            except OSError:
-                pass
-            return {'uninstalled': str(prefix), 'remaining_directory': prefix.exists(), 'project_data': 'untouched'}
+        if operation in ('uninstall', 'recover-uninstall'):
+            if operation == 'uninstall':
+                manifest, baseline = load(prefix)
+                if prefix.stat().st_mode & 0o077:
+                    raise ValueError('Uninstall requires a private installation prefix')
+                original = read(safe_path(prefix, 'manifest.json'))
+                journal = {'schema': 1, 'operation': 'uninstall', 'prefix': str(prefix),
+                           'manifest_raw': original.decode('utf-8'), 'manifest_sha256': baseline}
+                write_file(safe_path(prefix, UNINSTALL_JOURNAL),
+                           json.dumps(journal, sort_keys=True).encode() + b'\n')
+                sync_directory(prefix)  # record authority before any owned-file removal
+            manifest, _ = uninstall_recovery(prefix)
+            return remove_owned(prefix, manifest)
         files, version = payload()
         identity = release_id(files)
         if identity != proposed['release']:
@@ -341,7 +411,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('preview', 'apply', 'status'))
     parser.add_argument('--prefix', required=True, type=Path)
-    parser.add_argument('--operation', choices=('install', 'update', 'uninstall', 'recover-update'), default='install')
+    parser.add_argument('--operation', choices=('install', 'update', 'uninstall', 'recover-update', 'recover-uninstall'), default='install')
     parser.add_argument('--review')
     args = parser.parse_args(argv)
     try:

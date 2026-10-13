@@ -53,8 +53,8 @@ lock; a busy operation fails immediately rather than waiting.
 
 This updates the executable and bundled templates. Existing projects' instructions,
 configuration, task databases, snapshots, artifacts and Guard queue/policy are
-not migrated or replaced. Project template upgrades and database migrations are
-not implemented. A byte-verified installation is not a claim of trusted upstream
+not migrated or replaced. Reviewed project template upgrades use the separate `upgrade` command;
+general database migrations are not implemented. A byte-verified installation is not a claim of trusted upstream
 provenance or successful systemd acceptance.
 
 ## Uninstall
@@ -71,10 +71,11 @@ This does not stop existing jobs; finish them before uninstalling their executab
 
 A failed update before the manifest switch leaves the previous active release
 usable. An unregistered release left by interruption is preserved and prevents
-reuse of that path until manually reviewed. An interrupted uninstall may leave a
-partial installation that fails integrity checks. Preserve the reported files and
-inspect them; never force recovery by recursively removing the prefix or project
-state. Changes made by other tools outside the cooperative lock are not isolated.
+reuse of that path until manually reviewed. New uninstall operations write a durable private recovery journal before
+removing any owned file. A partial uninstall requires explicit reviewed recovery
+below. Older unjournaled partial states and incomplete/modified journals remain
+refused for manual preservation; never recursively remove the prefix or project
+state to force recovery. Changes made by other tools outside the cooperative lock are not isolated.
 
 ## Recover a staged update after interruption
 
@@ -93,6 +94,38 @@ foreign access. Preview writes nothing. Apply rechecks under the cooperative loc
 and switches only the manifest; the old release, unknown prefix files and project
 data remain. Ordinary update never automatically adopts an orphan. An incomplete
 or different release requires manual preservation/review, not forced deletion.
+
+## Recover an interrupted uninstall
+
+Uninstall now requires a private installation prefix and writes a private,
+user-owned `.agentharbor-uninstall.json` before deleting any managed file.
+The journal records the exact original manifest, not project data. It remains
+until all owned removals and directory updates have completed durably.
+While it exists, ordinary status/update/uninstall refuse rather than guessing.
+
+From the reviewed source checkout:
+
+```sh
+python3 install.py preview --operation recover-uninstall --prefix /path/to/installation
+python3 install.py apply --operation recover-uninstall --prefix /path/to/installation --review TOKEN
+```
+
+Preview writes nothing. It verifies the original journal/manifest, every remaining
+managed file, path confinement, private ownership and the original installation
+prefix. Missing managed files are accepted only with this journal. A missing
+manifest after its reviewed removal is also recoverable. The review binds the
+exact journal, manifest presence and remaining file set; another interruption
+requires a fresh preview. Apply repeats the proof under the installer lock and
+removes only checksum-matching manifest-owned files. Unknown files, independent
+project state and unregistered release directories stay. A second interruption
+keeps the journal for another review.
+
+Changed surviving files, changed manifests, symlinks, linked/public journals,
+relocated installations and malformed/absent journals are refused and preserved.
+Legacy partial uninstalls have no recorded recovery authority. This feature
+finishes a reviewed uninstall; it does not reconstruct a usable executable or
+stop jobs. Finish running jobs before uninstalling. Other tools ignoring the
+cooperative lock are outside the isolation contract.
 
 ## Supported platforms
 
