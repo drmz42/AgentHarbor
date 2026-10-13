@@ -6,7 +6,7 @@
 - Added systemd user-service CPU/memory/PID/runtime properties and a cgroup verification gate before payload execution.
 - Added ancestor cgroup capacity checks, conservative interrupted-launch holds and exact-unit reconciliation.
 - Added fourth skill and Resource Guard setup/failure contracts. No daemon or existing service changes.
-- Real systemd/cgroup stress acceptance is still pending; current coverage uses disposable policy/cgroup fixtures.
+- Added opt-in real Docker cgroup CPU/PID/OOM/gate acceptance runner and checksum-bound passing evidence. Full systemd user-manager integration acceptance remains pending.
 
 ## 0.1.0-alpha.1 — Unreleased
 

@@ -43,6 +43,23 @@ The queue is a cooperative per-user coordinator. Commands sharing that user can 
 
 ## Validation evidence
 
-Disposable tests verify FIFO/concurrent admission, budgets, ancestor cgroup accounting, actual-limit gate refusal, literal arguments, backend refusal and interruption preservation. A local read-only gate smoke requested limits absent from the existing cgroup and returned 78 without executing its payload. systemd responses are fixtures; this candidate has **not** run live CPU/OOM/PID stress workloads under a real user manager. Real enforcement acceptance on a disposable Linux host is required before treating this as a proven VPS protection service.
+Disposable tests verify FIFO/concurrent admission, budgets, ancestor cgroup accounting, actual-limit gate refusal, literal arguments, backend refusal and interruption preservation. A local read-only gate smoke requested limits absent from the existing cgroup and returned 78 without executing its payload.
+
+Real kernel acceptance on 2026-10-13 passed four scenarios in unprivileged, network-disabled, read-only-source Docker containers: a weaker-limit gate refused its payload; CPU quota allowed 0.751 CPU seconds in 3.001 wall seconds with 30 throttled periods; a 16-task cap refused the 16th additional thread; and a 64 MiB cap produced confirmed container OOM with exit 137. See [checksum-bound evidence](evidence/README.md).
+
+This proves the gate and kernel controls used by the module. It does **not** exercise the systemd launcher, user-manager delegation, full `guard run` flow, `RuntimeMaxSec`, group OOM handling or interruption recovery under a real user manager. Those end-to-end checks remain required before treating AgentHarbor as an accepted VPS protection service. No host unit, daemon or existing service was changed for this test.
+
+## Reproduce kernel acceptance
+
+Use a disposable Linux Docker environment with cgroup v2 and the digest-pinned Python image already available. Docker access is required; the runner itself creates no privileged containers and uses no host network.
+
+```sh
+python3 tests/kernel_acceptance.py \
+  --image python@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1 \
+  --candidate 739cfd319a08e03d1c83ac1fa44d3ffc2ba188a9 \
+  --output /absolute/path/to/new-acceptance.json
+```
+
+Each fixture has 0.25 CPU, 64 MiB memory, no swap and a 16-task cap. Individual Docker operations have timeouts. The runner checks its exact container ID and producer label before stopping/removing only its fixtures. It refuses to overwrite evidence. Failures preserve a bounded report and exit nonzero. The intentional OOM affects the bounded disposable container, not arbitrary host workloads.
 
 Primary contracts: [systemd-run source documentation](https://github.com/systemd/systemd/blob/main/man/systemd-run.xml), [Linux cgroup v2 documentation](https://www.kernel.org/doc/html/latest/admin-guide/cgroup-v2.html).

@@ -52,6 +52,8 @@ python3 -m unittest discover -s tests -v
 
 Tests use disposable repositories and project state. The GitHub Actions workflow runs them on Python 3.11 and 3.12.
 
+Four real kernel stress scenarios also passed in digest-pinned Docker fixtures; see [acceptance evidence](docs/evidence/README.md). This is partial Resource Guard acceptance: the systemd launcher and full guarded-job lifecycle still need a real user-manager integration test.
+
 ## License
 
 Apache-2.0; see LICENSE. Existing project-specific scripts and private data are not bundled. This alpha is a standalone implementation of the agreed contracts.

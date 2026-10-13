@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "candidate": "739cfd319a08e03d1c83ac1fa44d3ffc2ba188a9",
+  "image": "python@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1",
+  "guard_sha256": "e6055eece3317a6ab695daa104d64fe0876d32cb00254164b0eb2275acbf4199",
+  "runner_sha256": "3cca8ccca3e4f07c82c8d2ff5abef87f7f6d5b1fe50952bd6f9601ef3c712489",
+  "limits": {
+    "cpu_percent": 25,
+    "memory_mib": 64,
+    "pids": 16,
+    "swap_mib": 0
+  },
+  "scope": "real Linux cgroup v2 kernel via Docker; systemd launcher not exercised",
+  "created_utc": "2026-10-13T09:27:15Z",
+  "cases": [
+    {
+      "case": "gate",
+      "passed": true,
+      "metrics": {
+        "refused_exit_code": 78,
+        "payload_executed": false
+      }
+    },
+    {
+      "case": "cpu",
+      "passed": true,
+      "metrics": {
+        "cpu_seconds": 0.751,
+        "wall_seconds": 3.001,
+        "throttled_periods": 30
+      }
+    },
+    {
+      "case": "pids",
+      "passed": true,
+      "metrics": {
+        "started_threads": 15,
+        "kernel_pid_limit_hits": 1
+      }
+    },
+    {
+      "case": "oom",
+      "passed": true,
+      "metrics": {
+        "exit_code": 137,
+        "container_oom_killed": true
+      }
+    }
+  ],
+  "passed": true
+}
