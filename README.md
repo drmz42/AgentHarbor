@@ -71,3 +71,5 @@ For a user-owned executable, see [installation, updates and uninstall](docs/inst
 For owner-recorded retention and reviewed Git-lock release, see [workspace lifecycle](docs/workspaces.md).
 
 For the local browser task board, see [web panel setup](docs/web-panel.md).
+
+Project progress, remaining work and release acceptance: [AH-PROJECT-001](docs/tasks/AH-PROJECT-001.md).

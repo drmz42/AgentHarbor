@@ -1,0 +1,163 @@
+# AH-PROJECT-001 — Bring AgentHarbor to a usable v0.1.0
+
+Status: open. Priority: P1. Updated: 2026-10-13.
+This tracked document is the project's current umbrella task and handoff.
+It is not a GitHub Issue or a completed release. Keep it current when scope,
+validation, dependencies or readiness change; record exact candidate commits.
+
+## Goal and audience
+
+Build a productive, low-context-cost toolkit for AI-assisted projects on shared
+Linux VPS hosts, suitable for a first-time VPS owner and experienced operators.
+Agents should discover the right owner/skill, claim work, edit in isolated
+workspaces, preserve unfinished outputs and run opted-in jobs within verified
+resource limits. Include inventory and safe maintenance without exporting the
+operator's credentials, private configuration or real host/user data.
+
+Repository: https://github.com/drmz42/AgentHarbor . It is currently private.
+Runtime candidate version: `0.1.0-alpha.3`, still unreleased.
+Latest implementation candidate: `39cadde6871917ca990aeb8c59000eccc472a459`.
+The commit adding this task changes documentation only; inspect Git for its exact
+SHA rather than treating the implementation SHA as the repository's future tip.
+
+## Implemented
+
+- Standard-library Python CLI, Linux-first, Python 3.11+; Git for workspaces.
+- Private schema-v1 SQLite task database: stable AH IDs, atomic add/claim/done,
+  exclusive cooperative claims, completion by the recorded owner, bounded lists
+  and event history. Owner labels are not authentication. No force-claim/reopen.
+- Locked detached Git worktrees, exact local base records, lifecycle status,
+  owner/reason/dependency/release condition/review date, explicit retain/resume,
+  clean readiness and exact-reviewed Git-lock release. All directories remain.
+- Atomic edit-scope preflight: same coordinator database for all agents, recorded
+  owner and exact lock/repository checks, clean files, exact current local base
+  and HEAD ancestry, literal file/directory targets and overlap rejection.
+  A batch succeeds wholly or not at all. No timeout-based reservation expiry.
+  Release closes scopes; missing folders and interrupted work preserve them.
+- Artifact passports: retain with owner/release condition or a reproducibility
+  recipe stored as metadata. Cleanup currently reports policies, never deletes.
+- Compact AGENTS starter; project map, service/artifact/decision/handoff/inventory
+  owners; six demand-loaded skills for tasks, workspaces, maintenance, docs,
+  resource jobs and inventory. Templates contain no original VPS/project data.
+- Documentation character budgets, byte/word counts, local links, required files
+  and skill frontmatter checks. Token savings and factual freshness are not
+  automatically measured; project owners supply actual authority and facts.
+- Existing-project onboarding preview/apply with content-bound tokens, no writes
+  during preview, byte-preserved existing instructions and private conflicting
+  template candidates. Existing runtime state is never reset. Merging is manual.
+- Reviewed user-prefix installer, immutable content-addressed releases, file
+  integrity checks, atomic executable selection, retained previous releases and
+  manifest-owned uninstall. Unknown files, project databases/docs/snapshots and
+  independent Guard state survive. No root packages, shell-profile or host-service
+  changes. New installer accepts original legacy installation payloads.
+- Resource Guard: private per-user FIFO queue, memory reserve/load checks,
+  aggregate CPU/memory/concurrency budgets, ancestor cgroup capacity accounting,
+  transient user-systemd launches and kernel-limit verification before payload.
+  CPU, memory/swap, PIDs and runtime limits apply to enrolled jobs only. Interrupted
+  or ambiguous launches retain reservations; no unbounded fallback.
+- Bounded local host, system/user services/timers, mount/device, package/tool,
+  explicit project-marker and optional local Docker metadata adapters. No remote
+  crawling, arbitrary file contents, service configs, credentials or logs.
+- Private inventory snapshots and reviewed atomic registry updates with scope
+  identity, human annotations, conservative incomplete observations, CAS locking
+  and historical missing/reappearing records. No automatic owner/purpose guesses.
+- Opt-in foreground loopback task panel: private per-project token, same task
+  transactions, create/claim/done, open/completed display and recent history.
+  Exact Host/origin validation, Bearer authentication, no cookies/query tokens,
+  bounded JSON, no-store/CSP/framing protection and literal title rendering.
+  No command runner, cleanup, deployment, public proxy or daemon routes.
+
+## Validation and evidence
+
+- Latest implementation: 105 local tests passed, including competing processes,
+  atomic overlap rollback, unsafe paths, stale bases, sticky reservations and
+  closure on reviewed release. Fresh template/documentation/skill budgets passed.
+- Earlier installer/panel candidate: 98 local tests passed; 12 installed-runtime
+  tests passed on Python 3.12 in a bounded networkless container, including actual
+  installed CLI panel startup, token authentication and preserved project data.
+- Browser acceptance on disposable synthetic data: create → claim → done,
+  completed-task visibility, disconnect, literal HTML rendering, cleared token
+  input, desktop 1280×900 and mobile 390×844 with no horizontal overflow and
+  visible mobile buttons at least 44 px. Browser and test listeners were closed.
+- Actual bounded Docker cgroup CPU/PID/OOM/gate refusal fixtures passed previously.
+  Evidence: `docs/evidence/kernel-acceptance-20261013.json`.
+- Full seven-case systemd CI passed for candidate
+  `329d10f6170668c7f47fb203dc63e95ed3e5871c`, confirmed by the owner's copied CI log.
+  Provenance is accurately recorded in `docs/evidence/systemd-ci-summary-20261013.json`.
+  The original detailed artifact has not been archived; no fabricated metrics.
+- Browser observations have exact source hashes in
+  `docs/evidence/web-panel-acceptance-20261013.json`. They describe their observed
+  candidate, not unrelated later source changes or production acceptance.
+- GitHub Tests runs Python 3.11/3.12; a separate disposable Systemd acceptance
+  workflow exercises complete guarded-job behavior. Latest private CI results
+  have not been independently retrieved. A deploy key grants Git access only,
+  not GitHub Actions/API access; unauthenticated private pages return 404.
+- Existing tag: `v0.1.0-alpha.2` at
+  `e01339cccbfc19300a5a73a58af4e06be7195230`. No alpha.3/stable tag or GitHub Release
+  has been created. A version string or pushed commit is not release acceptance.
+
+## Remaining work, in recommended order
+
+1. Confirm latest Tests and disposable Systemd acceptance for the exact candidate;
+   archive full reports with source/checker fingerprints. Obtain read-only Actions
+   access or owner-provided reports without changing existing account/key access.
+2. Finish recovery contracts for partial init/onboarding/install/uninstall,
+   interrupted Git unlock/database transitions and lost job runners. Preserve
+   ambiguous files/locks/claims; test explicit owner-reviewed recovery paths.
+3. Build cleanup discovery and opt-in guarded deletion only after preservation
+   fixtures prove Git/process/lock/path/retention checks. Age, size, released state
+   and a recorded recipe do not authorize deletion. Protect unique sources,
+   active agents, credentials, project data and recovery points.
+4. Add optional continuous multi-user VPS protection and scheduling with explicit
+   policy, capacity/reserves and disposable acceptance. Current Guard protects
+   enrolled workloads, not arbitrary already-running processes or the entire VPS.
+   Do not silently kill unknown workloads or claim overload can never occur.
+5. Extend inventory coverage with needed adapters and opt-in periodic scheduling,
+   owner/evidence review and drift detection. Partial discovery remains explicit;
+   keep raw operational facts private and avoid remote/contact assumptions.
+6. Provide reviewed template/config upgrades for existing projects, supported
+   schema migrations and recovery backups. Executable update currently leaves
+   project templates and all runtime data untouched.
+7. Improve task-board pagination/filtering, evidence and dependency handling,
+   crash/retry ergonomics and multi-user identity if needed. The local panel is
+   bounded at 100 records and manually refreshed; it is not Internet deployment.
+8. Measure optimized skills/context usage on reproducible tasks; improve factual
+   document maintenance and scoped validation evidence reuse. Report actual
+   measurements instead of assumed token savings or guaranteed agent isolation.
+9. Test a clean beginner walkthrough and experienced selective-module setup on a
+   disposable Linux host. Document supported Python/systemd/cgroup versions,
+   installation, rollback, recovery, limitations and optional prerequisites.
+10. Prepare the exact reviewed alpha.3 tag, changelog and subsequent v0.1.0 release
+    when acceptance is satisfied. Public visibility, public announcement and
+    external publication remain separate owner decisions; no silent promotion.
+
+## Scope, safety and working rules
+
+- AgentHarbor development is independent from the game repository. Focus commits
+  and preserve unrelated work. Nothing here authorizes production deployment,
+  host privilege/access expansion, public network exposure or paid resources.
+- Develop/check in isolated VPS1 workspaces. Existing frozen environments/repos
+  must not be contacted or changed; do not bypass a required validation gate.
+- No AgentHarbor daemon, proxy/firewall change or production activation has been
+  installed on the shared VPS. Testing used synthetic disposable projects and
+  bounded fixtures; real inventory diagnostics were retained privately, not pushed.
+- Use the existing dedicated Git authorization; do not replace or revoke other
+  users' keys. No tokens, private key contents, credential paths, real snapshots
+  or private host configuration belong in this repository or this task document.
+- Worktrees/evidence are retained with owner/dependency/review contracts. Do not
+  infer disposability from temporary-looking paths, age or missing process state.
+- The original shared TODO publication currently depends on a frozen-target site
+  probe, so this task is tracked here instead. It is not a shared TODO transaction
+  receipt or a GitHub Issue. Move/link it only through an authorized safe route.
+
+## Acceptance for closing this umbrella task
+
+A beginner can install the exact reviewed candidate, connect a new or existing
+project without overwriting its authority, coordinate agents through one database,
+reserve independent edit scopes, preserve/recover interrupted work and use CLI
+or the local panel. Resource and inventory limitations are explicit. Cleanup and
+any optional host-level protection have independent disposable safety evidence.
+Required unit/integration/browser/kernel/systemd checks pass for the relevant
+candidate and environment. Documentation, migration/recovery/version contracts
+are current, and the owner accepts the v0.1.0 scope. Publication is separately
+approved. Until then keep this task open and update evidence and remaining work.
