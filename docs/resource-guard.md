@@ -72,6 +72,14 @@ The scenario checks literal arguments, actual CPU throttling, PID refusal, exact
 
 The workflow uploads a bounded JSON report as `systemd-acceptance-<candidate SHA>` with 14-day retention. Download and review it from GitHub Actions, verify candidate/guard/CLI/runner hashes, and preserve accepted results under `docs/evidence/` before relying on them after artifact expiry. A green unit-test workflow alone is not systemd acceptance. Failure reports explicitly identify failed acceptance and preserve completed-case evidence; they must not be relabelled as passing.
 
+For a downloaded report, use the read-only compatibility checker:
+
+```sh
+python3 tests/check_systemd_report.py --report /path/to/report.json --candidate FULL_40_CHARACTER_CANDIDATE_SHA
+```
+
+It rejects a wrong candidate, changed guard/CLI/runner, missing cases, unconfirmed fixture cleanup, missing OOM evidence and unconfirmed limits. Compatibility is not proof of provenance: separately verify the actual private Actions run and original artifact. Synthetic validator test fixtures are not acceptance evidence.
+
 For an independently prepared **disposable** Linux host with its user manager already available:
 
 ```sh
