@@ -97,3 +97,8 @@ Project progress, remaining work and release acceptance: [AH-PROJECT-001](docs/t
 Interrupted worktree unlock? See [owner-reviewed recovery](docs/recovery.md).
 
 Before a future data upgrade, see [private project checkpoints](docs/backups.md).
+
+Source-agent routing: [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md).
+Operator-specific CI credentials and host permissions belong to the private
+coordination owner; this source repository contains no credential values or
+machine-specific authentication paths.
