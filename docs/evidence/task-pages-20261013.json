@@ -1,0 +1,19 @@
+{
+  "kind": "disposable-browser-pagination-acceptance",
+  "recorded_at": "2026-10-13T13:33:53.547812+00:00",
+  "source_sha256": {
+    "web_panel.py": "78ec564d90b4c6df897348536fa835964ff970a24b226ebc263f98a4c2b1ef81",
+    "web_ui.html": "8cfe2c1fb3f9d66b7aecaaba24225e3853e424a63ddb7f4e94e573cc04168f33"
+  },
+  "checks": {
+    "dataset_tasks": 137,
+    "page_size": 20,
+    "next_previous": true,
+    "status_and_search": true,
+    "filtered_rows": 4,
+    "first_page_reset": true,
+    "mobile_width": 390,
+    "horizontal_overflow": false
+  },
+  "scope": "synthetic loopback fixture; no operational project data"
+}

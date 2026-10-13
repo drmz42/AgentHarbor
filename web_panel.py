@@ -1,5 +1,10 @@
 """Opt-in loopback task panel; no daemon, reverse proxy or public listener."""
 import argparse
+import base64
+import hashlib
+import re
+import time
+from urllib.parse import urlsplit, parse_qs
 from contextlib import closing
 import hmac
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -46,6 +51,64 @@ def load_token(root, confined):
     if len(token) != 64 or any(c not in '0123456789abcdef' for c in token):
         raise ValueError('Invalid web token file')
     return token
+
+
+def task_page(root, query, token, database):
+    if len(query) > 4096:
+        raise ValueError('Query exceeds budget')
+    parameters = parse_qs(query, keep_blank_values=True, strict_parsing=True, max_num_fields=4,
+                          encoding='utf-8', errors='strict')
+    if set(parameters) - {'limit', 'status', 'search', 'cursor'} or any(len(v) != 1 for v in parameters.values()):
+        raise ValueError('Unsupported or duplicate page parameter')
+    value = lambda name, default: parameters.get(name, [default])[0]
+    limit = int(value('limit', '20'))
+    status = value('status', 'active')
+    search = value('search', '')
+    if not 1 <= limit <= 100 or status not in ('active', 'open', 'doing', 'done', 'all') or len(search) > 100:
+        raise ValueError('Invalid page filters')
+    scope = {'status': status, 'search': search, 'limit': limit}
+    after = None
+    cursor = value('cursor', '')
+    if cursor:
+        if len(cursor) > 2048 or not re.fullmatch(r'[A-Za-z0-9_-]+\.[0-9a-f]{64}', cursor):
+            raise ValueError('Invalid page cursor')
+        encoded, signature = cursor.split('.')
+        expected = hmac.new(token.encode(), encoded.encode(), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(expected, signature):
+            raise ValueError('Invalid page cursor signature')
+        position = json.loads(base64.urlsafe_b64decode(encoded + '=' * (-len(encoded) % 4)))
+        if not isinstance(position, dict) or position.get('scope') != scope:
+            raise ValueError('Page cursor does not match filters')
+        after = position.get('after')
+        if (not isinstance(after, list) or len(after) != 2 or type(after[0]) is not int
+                or not 0 <= after[0] <= 2**63-1 or not isinstance(after[1], str)
+                or not re.fullmatch('AH-[A-F0-9]{12}', after[1])):
+            raise ValueError('Invalid cursor position')
+    where, arguments = [], []
+    if status == 'active':
+        where.append("status!='done'")
+    elif status != 'all':
+        where.append('status=?'); arguments.append(status)
+    if search:
+        where.append('instr(casefold(title),?)>0'); arguments.append(search.casefold())
+    if after is not None:
+        where.append('(created>? OR (created=? AND id>?))'); arguments.extend([after[0], after[0], after[1]])
+    with closing(database(root)) as db:
+        deadline = time.monotonic() + 2
+        db.set_progress_handler(lambda: int(time.monotonic() > deadline), 1000)
+        db.create_function('casefold', 1, lambda text: text.casefold(), deterministic=True)
+        clause = ' WHERE ' + ' AND '.join(where) if where else ''
+        rows = [dict(row) for row in db.execute('SELECT * FROM tasks' + clause + ' ORDER BY created,id LIMIT ?',
+                                              [*arguments, limit + 1])]
+    more = len(rows) > limit
+    items = rows[:limit]
+    next_cursor = None
+    if more:
+        last = items[-1]
+        encoded = base64.urlsafe_b64encode(json.dumps({'scope': scope, 'after': [last['created'], last['id']]},
+                                                     sort_keys=True).encode()).decode().rstrip('=')
+        next_cursor = encoded + '.' + hmac.new(token.encode(), encoded.encode(), hashlib.sha256).hexdigest()
+    return {'items': items, 'next_cursor': next_cursor, 'filters': scope, 'snapshot': False}
 
 
 class PanelServer(HTTPServer):
@@ -106,6 +169,12 @@ def make_server(root, port, confined, database, tasks):
                     self.send(200, ui, html=True)
                 return
             if not self.allowed():
+                return
+            if urlsplit(self.path).path == '/api/tasks/page':
+                try:
+                    self.send(200, task_page(root, urlsplit(self.path).query, token, database))
+                except (ValueError, OSError, sqlite3.Error):
+                    self.send(409, {'error': 'Invalid page request or cursor; restart from the first page'})
                 return
             if self.path not in ('/api/tasks', '/api/tasks/all', '/api/history'):
                 self.send(404, {'error': 'Unknown route'})

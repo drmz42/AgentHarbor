@@ -74,6 +74,9 @@ SHA rather than treating the implementation SHA as the repository's future tip.
 
 ## Validation and evidence
 
+- Task-board pagination increment: 115 local tests passed; browser next/previous,
+  state/search filtering and mobile width checks passed on 137 synthetic tasks.
+  Signed cursors reject tampering and filter/limit changes.
 - Current recovery increment: 110 local tests passed, including injected interrupted
   release/recovery failures and owner-reviewed protective re-locking. Other partial
   installation/creation states remain outside this recovery contract.
@@ -128,8 +131,8 @@ SHA rather than treating the implementation SHA as the repository's future tip.
    schema migrations and recovery backups. Executable update currently leaves
    project templates and all runtime data untouched.
 7. Improve task-board pagination/filtering, evidence and dependency handling,
-   crash/retry ergonomics and multi-user identity if needed. The local panel is
-   bounded at 100 records and manually refreshed; it is not Internet deployment.
+   crash/retry ergonomics and multi-user identity if needed. The local panel now supports paged task views, Unicode title search and state
+   filters; history is bounded at 100 records and views are manually refreshed; it is not Internet deployment.
 8. Measure optimized skills/context usage on reproducible tasks; improve factual
    document maintenance and scoped validation evidence reuse. Report actual
    measurements instead of assumed token savings or guaranteed agent isolation.

@@ -32,8 +32,9 @@ forward. No public reverse-proxy deployment is supported in this alpha.
 
 The board supports task creation, exclusive claims, completion by the recorded
 owner and recent history. Open tasks are the default; explicitly include completed
-tasks to inspect them. Lists are bounded at 100 entries in CLI queue order and
-history at 100 newest transitions. Owner names are cooperative labels; the token
+tasks to inspect them. The board uses 20-row pages in CLI queue order, with next/previous controls,
+state filters and Unicode casefold substring search. History remains bounded
+at 100 newest transitions. Legacy list endpoints remain bounded at 100. Owner names are cooperative labels; the token
 allows project task administration, not separate authenticated agent identities.
 Refresh manually after other agents change tasks. Rejected transitions should be
 reviewed against the current task state; no claim stealing or force-completion is
@@ -50,3 +51,22 @@ All UI/API responses are no-store, deny framing and use a restrictive content
 security policy. Credential and task access logging is disabled. Keep the token
 private like the task database. A token-file change takes effect only when the
 server restarts; automated token rotation and remote exposure are not implemented.
+
+## Page API and live changes
+
+`GET /api/tasks/page?limit=20&status=active&search=TEXT` returns `items`,
+`next_cursor`, `filters` and `snapshot: false`. Accepted limits are 1–100; states
+are `active`, `open`, `doing`, `done`, `all`. Search is a literal substring of the
+title, Unicode casefolded, at most 100 characters; `%` is not a wildcard.
+Pass `cursor` on the next request with exactly the same filters and limit.
+Cursors are signed with the private project token and bind the filter combination
+and `(created,id)` position. They are not authentication credentials; every page
+still requires the normal Bearer token, Host and origin checks. Unknown/duplicate
+parameters, oversized queries and tampered/reused cursors are refused.
+
+Pages use stable ordering, including timestamp ties, and avoid offset drift on a
+fixed dataset. They are live reads, not a frozen transaction-wide snapshot: tasks
+added before the current position or changing state can alter later pages. Refresh,
+filter changes and task transitions restart at the first page. The database query
+has a two-second SQLite instruction deadline; this is not a host resource guard.
+Failed page requests preserve the rendered board and require refresh/retry.

@@ -2,6 +2,8 @@
 
 ## 0.1.0-alpha.3 — Unreleased
 
+- Added a paged task board with next/previous navigation, state filters and Unicode literal-title search. Signed filter-bound cursors support queues beyond 100 tasks without timestamp-tie gaps; legacy list APIs remain compatible. Pages explicitly expose live-read semantics.
+
 - Added owner-reviewed recovery for recorded ready work left unlocked by an interrupted release. Restores the Git lock and retention while preserving files and edit scopes; other or foreign states fail closed. Includes injected failures on both release and recovery.
 
 - Added local-base edit preflight, atomic file/directory scope reservations, bounded claim discovery and explicit retained-work resume. Scope overlaps fail as a complete batch; reservations survive interrupted work and close only through reviewed release.

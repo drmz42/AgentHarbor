@@ -7,7 +7,7 @@ Working local task transactions, locked worktrees, artifact metadata, instructio
 ## Before 0.1.0
 
 - Guided project-template upgrades and interrupted-install recovery. Alpha.3 adds reviewed first-time onboarding, a user-owned installer, atomic executable updates and manifest-owned uninstall; manual instruction merges remain explicit.
-- Task-board pagination, richer recovery and multi-user identity. Alpha.3 adds a token-authenticated foreground loopback panel with bounded task/history routes; no public exposure.
+- Richer task recovery and multi-user identity. Alpha.3 adds a token-authenticated foreground loopback panel with paged/filterable task views and bounded history; no public exposure.
 - Guarded disposable workspace cleanup and interrupted-transition recovery. Alpha.3 adds atomic edit-scope preflight, explicit resume, retention/review dates, clean readiness and branch-retention-verified unlock-only release; no worktree deletion.
 - Cleanup discovery with independent Git/process/lock/path revalidation; destructive modes require disposable preservation tests and explicit opt-in.
 - Inventory follow-up: periodic scheduling/review UI, more adapters and controlled existing-project onboarding. Alpha.3 adds local adapters and private reviewed updates, with explicit partial coverage and no arbitrary file-content crawling.
