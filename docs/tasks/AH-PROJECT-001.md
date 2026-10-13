@@ -50,7 +50,12 @@ interruption/preservation regressions passed, including a second interruption,
 missing original manifest, incomplete journal and final journal-removal failure.
 292 native tests and all 28 installer/recovery tests in bounded networkless
 Python 3.12 passed. Source fingerprints: `docs/evidence/uninstall-recovery-20261013.json`.
-Exact candidate CI is separate; no shared-host uninstall or stable release occurred.
+Exact installer candidate `8aea9829539eb5382a6ff54e4e6c307726a0e43b` passed Tests
+`38472892131`, Systemd `38472892112` (nine cases) and Beginner walkthrough
+`38472891995` (Python 3.11-3.13). Original report is privately archived and
+the source compatibility checker passed. Safe evidence:
+`docs/evidence/uninstall-recovery-ci-20261013.json`. No shared-host uninstall
+or stable release occurred.
 
 Previous integrated cleanup candidate `f4fb4a484a73931f0627702a0113b85976245ce9`
 has confirmed Tests run `38468934223`, Systemd run `38468934228` (all nine

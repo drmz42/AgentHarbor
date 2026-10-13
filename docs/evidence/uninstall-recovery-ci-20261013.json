@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "candidate": "8aea9829539eb5382a6ff54e4e6c307726a0e43b",
+  "repository": "drmz42/AgentHarbor",
+  "provenance": "Operator read-only authenticated Actions retrieval; original report archived privately; exact-candidate compatibility checker passed",
+  "runs": {
+    "tests": 38472892131,
+    "systemd": 38472892112,
+    "beginner_walkthrough": 38472891995
+  },
+  "conclusions": {
+    "tests": "success",
+    "systemd": "success",
+    "beginner_walkthrough": "success"
+  },
+  "artifact_id": 11853176348,
+  "archive_sha256": "f641747bdc1d5f1935a90b23b1853be74e3fdc18fa88226967693f12faa953fe",
+  "report_sha256": "dfda097bae304f715a784a500d3e7e8fcec294b4e1ac25648448a7639ab3ba57",
+  "cases": [
+    {
+      "case": "guard-run-and-literal-arguments",
+      "passed": true
+    },
+    {
+      "case": "cpu",
+      "passed": true
+    },
+    {
+      "case": "pids",
+      "passed": true
+    },
+    {
+      "case": "memory-oom",
+      "passed": true
+    },
+    {
+      "case": "runtime-limit",
+      "passed": true
+    },
+    {
+      "case": "serialized-admission-and-defer",
+      "passed": true
+    },
+    {
+      "case": "interrupted-runner-preserves-reservation",
+      "passed": true
+    },
+    {
+      "case": "host-watch-hold-defers-admission",
+      "passed": true
+    },
+    {
+      "case": "timer-guarded-private-observation",
+      "passed": true
+    }
+  ],
+  "scheduled_cleanup_complete": true,
+  "fixture_retained": false,
+  "source_fingerprints": {
+    "cli_sha256": "95b1db28480ce1da753a9475d1fb88d3e29a1cc8a8eefdd296cd9dc26099d814",
+    "executable_sha256": {
+      "agentharbor.py": "95b1db28480ce1da753a9475d1fb88d3e29a1cc8a8eefdd296cd9dc26099d814",
+      "cleanup_guard.py": "5b0af22308652b2e93372242c98419c3c5de8a33b6ccfb6e154abf90eb73b3f7",
+      "harness_hooks.py": "2f8b801d0d739eaca87f51fa343ffa31359187ad8fad492637da64e319937abc",
+      "host_inventory.py": "015a73e553a3221e27373897d339294dfb35d78541cc371bf0e632d692dddc5c",
+      "host_watch.py": "ff9eaa6ea50df7fcff89f3306524c6d6711db14cf8e0c2f75c54650c35cbb6af",
+      "init_recovery.py": "42b9bd1d75bb67887490560013b79e9cbf5bda0026db649747bdebba9e79acb4",
+      "insights.py": "b83dc173444a5a9107b899e59374348cedc986b5aa0dcc6a984f877d983a1bd9",
+      "install.py": "bb6e2e7765d429bd1507d6b73c44b127d905fa4c470d1fde90c6f532dcc38db0",
+      "inventory_schedule.py": "a448aca15bf07a87231972d50547f9f973dbaf78f7dfc2ddbe5843e8f4d1b284",
+      "maintenance.py": "2766b51b434d480dd6460bbd554587f1bd80620127da7d644a1b133b991c3534",
+      "mcp_server.py": "bc9f17dcbe0d40318c6d152ea7b8681517b4cbe677caf154be4bb33925ccae00",
+      "notify.py": "d38cb8ed1b9382d0b73236183b3abba7ae6f7a21171835daa178fd69ebf63579",
+      "operator_reports.py": "c9573901b2a2e820217048c584363f56f011d5e4e1cd87c2486264bbb96ded44",
+      "project_backup.py": "9cc99add4effbb328f5e37a102bc2a528b758e7ec4f66e5872e38fc49771a6ee",
+      "project_doctor.py": "0c5dd8e0e50b7f0bc5159e58cd74879720d14f78f0748ca29b7471f03007c50a",
+      "resource_guard.py": "c866fe0d289416dcd214462e52503debb55f66cadcf79ed648bedcc3f03e8689",
+      "secret_guard.py": "7829cb262b34370f601261324e6c6ecc4eeaefb9a5b7a48d180d55777f0db5d2",
+      "template_upgrade.py": "4c3fc44d13fc85fa26efc21e33eceff329a46c53216202763432e2338c9d996a",
+      "web_panel.py": "78ec564d90b4c6df897348536fa835964ff970a24b226ebc263f98a4c2b1ef81",
+      "work_cycle.py": "c2aa204ac79e03002cb1a0a09c96315449fbd7be788d0a64d180cc79a4b30609",
+      "workspace_lifecycle.py": "7664f9e7161104cd95779f65b644f23e550c1550f0cda1d05909b0c83188f3a1"
+    },
+    "guard_sha256": "c866fe0d289416dcd214462e52503debb55f66cadcf79ed648bedcc3f03e8689",
+    "inventory_sha256": "015a73e553a3221e27373897d339294dfb35d78541cc371bf0e632d692dddc5c",
+    "runner_sha256": "40aac2488508d55d3eef67f6b94b797ddf2c22e1c5a3f07da3690163d076b005",
+    "schedule_sha256": "a448aca15bf07a87231972d50547f9f973dbaf78f7dfc2ddbe5843e8f4d1b284"
+  },
+  "scope": "Disposable GitHub runner only; no shared host activation, stable release or broader future-candidate acceptance"
+}
