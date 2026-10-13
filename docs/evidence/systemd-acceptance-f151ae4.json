@@ -1,0 +1,24 @@
+{
+  "kind": "github-actions-systemd-acceptance",
+  "workflow": "Systemd acceptance",
+  "run_id": 38461478936,
+  "candidate": "f151ae4a6d947d61603ad1389736365e00b2b10a",
+  "passed": true,
+  "fixture_retained": false,
+  "scheduled_cleanup_complete": true,
+  "cases": [
+    "guard-run-and-literal-arguments",
+    "cpu",
+    "pids",
+    "memory-oom",
+    "runtime-limit",
+    "serialized-admission-and-defer",
+    "interrupted-runner-preserves-reservation",
+    "timer-guarded-private-observation"
+  ],
+  "artifact_id": 11846246172,
+  "artifact_sha256": "73b936d4a0d46537dd9d9cb02c398a715d6f8ed87a246a2f89c396a5b8dbc578",
+  "report_sha256": "b19c5633a0ef5088b8a99fada46be9378bd969992fd6b71ae74b8901ed61a2c3",
+  "retrieved_with": "heroloop ops/agentharbor-actions-access.py --report (GET-only)",
+  "scope": "GitHub-hosted ubuntu-24.04 disposable runner; real user systemd manager and cgroup v2"
+}

@@ -118,6 +118,31 @@ class WorkCycleTests(unittest.TestCase):
         self.assertNotEqual(paths[0], paths[1])
         self.assertEqual([json.loads((self.root / path).read_bytes())['owner'] for path in paths], ['A B', 'A-B'])
 
+    def test_dependencies_block_claim_until_done(self):
+        first = self.call('tasks', 'add', '--title', 'Schema')[1]['id']
+        second = self.call('tasks', 'add', '--title', 'API', '--depends', first)[1]['id']
+        self.assertEqual(self.call('tasks', 'add', '--title', 'x', '--depends', 'AH-NOPE')[0], 1)
+        self.assertEqual(len(self.call('tasks', 'list')[1]), 2)
+        status, blocked = self.call('tasks', 'claim', second, '--owner', 'a')
+        self.assertEqual(status, 1)
+        self.assertIn(first, blocked['error'])
+        shown = self.call('cycle', 'show', second)[1]
+        self.assertEqual((shown['depends_on'], shown['blocked']), ([{'id': first, 'status': 'open'}], True))
+        self.call('tasks', 'claim', first, '--owner', 'a')
+        self.call('tasks', 'done', first, '--owner', 'a')
+        self.assertEqual(self.call('tasks', 'claim', second, '--owner', 'b')[0], 0)
+        self.assertFalse(self.call('cycle', 'show', second)[1]['blocked'])
+
+    def test_release_returns_claim_to_queue_for_owner_only(self):
+        task_id = self.claimed()
+        self.assertEqual(self.call('tasks', 'release', task_id, '--owner', 'b', '--reason', 'r')[0], 1)
+        self.assertEqual(self.call('tasks', 'release', task_id, '--owner', 'a', '--reason', ' ')[0], 1)
+        status, task = self.call('tasks', 'release', task_id, '--owner', 'a', '--reason', 'Out of context budget')
+        self.assertEqual((status, task['status'], task['owner']), (0, 'open', None))
+        self.assertEqual(self.call('tasks', 'history')[1][0]['action'], 'release')
+        self.assertEqual(self.call('tasks', 'claim', task_id, '--owner', 'b')[0], 0)
+        self.assertEqual(self.call('tasks', 'release', task_id, '--owner', 'b', '--reason', 'r')[0], 0)
+
     def test_bounded_text_is_enforced(self):
         task_id = self.claimed()
         self.assertEqual(self.call('cycle', 'review', task_id, '--owner', 'a', '--checks', 'x' * 2001,

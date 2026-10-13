@@ -8,6 +8,8 @@ Invoke `python3 agentharbor.py --project PROJECT COMMAND`. Project selection pre
 | `init` | Creates private schema-v1 state and unpopulated documentation/skill templates; refuses collisions |
 | `tasks add --title TEXT` | Adds an open task and event atomically |
 | `tasks list [--all] [--limit N]` | Returns up to N tasks, excluding completed by default; N is 1–100 |
+| `tasks add ... --depends TASK_ID` | Up to 20 existing prerequisite tasks; claim is refused until all are done; `cycle show` lists them |
+| `tasks release ID --owner NAME --reason TEXT` | Recorded owner hands a claimed task back to open; files and workspaces are untouched |
 | `tasks claim ID --owner NAME` | Claims an open task under a serialized transaction; competing claims fail |
 | `tasks done ID --owner NAME` | Completes a doing task only for its recorded owner; no reopening |
 | `tasks history [--limit N]` | Returns recent transition events |

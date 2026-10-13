@@ -283,3 +283,10 @@ passed (matching Guard/checker fingerprints across the source rebase). Original
 private reports remain in the operator evidence store; safe source-bound
 summary: `docs/evidence/controller-admission-20261013.json`. Exact fixed
 Systemd CI remains pending; no stable release or host activation is claimed.
+
+## Continuation 2026-10-13 — CI confirmation, dependencies and release
+
+Systemd acceptance run 38461478936 for f151ae4 passed all eight cases including
+the timer case (`docs/evidence/systemd-acceptance-f151ae4.json`). Tasks gained
+dependencies (claim refused until prerequisites are done) and owner release of
+abandoned claims, also as MCP tools.

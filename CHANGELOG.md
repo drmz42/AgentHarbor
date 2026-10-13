@@ -2,6 +2,10 @@
 
 ## 0.1.0-alpha.3 — Unreleased
 
+- Fixed Guard capacity sampling for timer-started jobs: cgroup levels without an enabled controller impose no limit, so scheduled observations are admitted (Systemd acceptance green again).
+
+- Added task dependencies (claim refused until prerequisites are done) and owner-recorded release of abandoned claims, also as MCP tools.
+
 - Added `context measure` (per-harness always-on and on-invoke instruction estimates plus measured session medians), Codex session usage import, and `update check` against a local checkout using the reviewed installer preview.
 
 - Added operator tools: credential-pattern scanning with installable pre-commit/pre-push Git hooks (also blocking force pushes and ref deletion), a PostToolUse credential-output warning, agent coordination view, read-only host hardening audit and update report, single-shot deploy HTTP gate with a deploy recipe template, per-task token usage from session transcripts, and opt-in private webhook notifications for incidents. Plugin commands `/ah-onboard` and `/ah-status`.

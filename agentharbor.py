@@ -181,6 +181,7 @@ def tasks(root, args):
                 db.execute('INSERT INTO tasks VALUES (?,?,?,?,?)',
                            (task_id, args.title.strip(), 'open', None, int(time.time())))
                 work_cycle.record_intent(db, task_id, getattr(args, 'why', ''), getattr(args, 'success', ''))
+                work_cycle.record_dependencies(db, task_id, getattr(args, 'depends', None) or [])
                 owner = None
             else:
                 task_id = args.id
@@ -193,7 +194,18 @@ def tasks(root, args):
                 if args.action == 'claim':
                     if row['status'] != 'open':
                         raise ValueError('Task is already claimed or completed')
+                    blockers = work_cycle.open_dependencies(db, task_id)
+                    if blockers:
+                        raise ValueError('Blocked by unfinished tasks: ' + ', '.join(blockers))
                     db.execute("UPDATE tasks SET status='doing',owner=? WHERE id=?", (owner, task_id))
+                elif args.action == 'release':
+                    # Hand an abandoned claim back to the queue; files and workspaces are untouched.
+                    if row['status'] != 'doing' or row['owner'] != owner:
+                        raise ValueError('Only the recorded owner can release a claimed task')
+                    reason = (args.reason or '').strip()
+                    if not reason or len(reason) > 500 or '\n' in reason:
+                        raise ValueError('Release needs a single-line reason up to 500 characters')
+                    db.execute("UPDATE tasks SET status='open',owner=NULL WHERE id=?", (task_id,))
                 else:
                     if row['status'] != 'doing' or row['owner'] != owner:
                         raise ValueError('Only the recorded owner can complete a claimed task')
@@ -406,8 +418,11 @@ def parser():
     for action in ('list', 'history'):
         q = t.add_parser(action); q.add_argument('--limit', type=int, choices=range(1, 101), default=20)
         q.add_argument('--all', action='store_true')
-    for action in ('claim', 'done'):
+    for action in ('claim', 'done', 'release'):
         q = t.add_parser(action); q.add_argument('id'); q.add_argument('--owner', required=True)
+        if action == 'release':
+            q.add_argument('--reason', required=True)
+    add.add_argument('--depends', action='append', metavar='TASK_ID')
     w = commands.add_parser('workspace').add_subparsers(dest='action', required=True)
     w.add_parser('list')
     status = w.add_parser('status'); status.add_argument('--path', required=True)

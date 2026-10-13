@@ -65,6 +65,33 @@ def record_intent(db, task_id, why, success):
         db.execute('INSERT INTO task_details VALUES (?,?,?)', (task_id, why, success))
 
 
+def record_dependencies(db, task_id, depends):
+    """Dependencies may only name existing tasks, so the graph stays acyclic by construction."""
+    depends = sorted(set(depends))
+    if len(depends) > 20:
+        raise ValueError('At most 20 dependencies per task')
+    if not depends:
+        return
+    db.execute('CREATE TABLE IF NOT EXISTS task_dependencies(id TEXT NOT NULL,depends_on TEXT NOT NULL,'
+               'PRIMARY KEY(id,depends_on))')
+    for other in depends:
+        if db.execute('SELECT 1 FROM tasks WHERE id=?', (other,)).fetchone() is None:
+            raise ValueError('Unknown dependency: ' + other)
+        db.execute('INSERT INTO task_dependencies VALUES (?,?)', (task_id, other))
+
+
+def dependencies(db, task_id):
+    if not has_table(db, 'task_dependencies'):
+        return []
+    return [dict(r) for r in db.execute(
+        'SELECT d.depends_on AS id, t.status FROM task_dependencies d JOIN tasks t ON t.id=d.depends_on '
+        'WHERE d.id=? ORDER BY d.depends_on', (task_id,))]
+
+
+def open_dependencies(db, task_id):
+    return [d['id'] for d in dependencies(db, task_id) if d['status'] != 'done']
+
+
 def reviewed(db, task_id):
     return has_table(db, 'task_reviews') and db.execute(
         'SELECT 1 FROM task_reviews WHERE id=? LIMIT 1', (task_id,)).fetchone() is not None
@@ -83,6 +110,8 @@ def details(db, task_id):
     intent = has_table(db, 'task_details') and db.execute(
         'SELECT why,success FROM task_details WHERE id=?', (task_id,)).fetchone()
     result.update(dict(intent) if intent else {'why': '', 'success': ''})
+    result['depends_on'] = dependencies(db, task_id)
+    result['blocked'] = any(d['status'] != 'done' for d in result['depends_on'])
     result['reviews'] = [dict(r) for r in db.execute(
         'SELECT reviewer,checks,summary,created FROM task_reviews WHERE id=? ORDER BY seq DESC LIMIT 10',
         (task_id,))] if has_table(db, 'task_reviews') else []

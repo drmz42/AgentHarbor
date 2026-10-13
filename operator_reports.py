@@ -244,6 +244,7 @@ def gate(checks):
                 status = response.status
         except urllib.error.HTTPError as exc:
             status = exc.code
+            exc.close()
         except (urllib.error.URLError, OSError) as exc:
             status = None
             error = type(getattr(exc, 'reason', exc)).__name__
