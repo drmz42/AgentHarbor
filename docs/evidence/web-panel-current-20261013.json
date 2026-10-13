@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "date": "2026-10-13",
+  "subject_candidate": "67de85723089be3828e7805bc5e1716f617ac37e",
+  "scope": "Direct Playwright interaction with foreground loopback task panel on disposable synthetic project; no live data",
+  "source_sha256": {
+    "agentharbor.py": "95b1db28480ce1da753a9475d1fb88d3e29a1cc8a8eefdd296cd9dc26099d814",
+    "web_panel.py": "78ec564d90b4c6df897348536fa835964ff970a24b226ebc263f98a4c2b1ef81",
+    "web_ui.html": "8cfe2c1fb3f9d66b7aecaaba24225e3853e424a63ddb7f4e94e573cc04168f33",
+    "work_cycle.py": "c2aa204ac79e03002cb1a0a09c96315449fbd7be788d0a64d180cc79a4b30609",
+    "workspace_lifecycle.py": "7664f9e7161104cd95779f65b644f23e550c1550f0cda1d05909b0c83188f3a1"
+  },
+  "checks": {
+    "connect_and_token_input_cleared": true,
+    "create_claim_complete": true,
+    "literal_markup_preserved": true,
+    "completed_filter": true,
+    "search_filter": true,
+    "previous_page": true,
+    "pages": [
+      20,
+      20,
+      20,
+      6
+    ],
+    "unique_tasks": 66,
+    "desktop_viewport": [
+      1280,
+      900
+    ],
+    "mobile_viewport": [
+      390,
+      844
+    ],
+    "mobile_scroll_width": 390,
+    "minimum_visible_mobile_button_height": 44,
+    "script_execution": false,
+    "disconnect_cleared_workspace": true
+  },
+  "authentication": "Dummy synthetic-fixture authentication only; no operator credentials used or recorded",
+  "cleanup": {
+    "own_browser_tab_closed": true,
+    "foreground_server_exited": true,
+    "exit_code": 0,
+    "synthetic_project_retained_privately": true,
+    "other_browser_tabs_preserved": true
+  },
+  "limits": [
+    "Current panel flows/layout only; not standalone plugin/client integration or release approval",
+    "No measured security isolation guarantee or internet exposure acceptance",
+    "Original host data and private test state remain outside Git"
+  ]
+}

@@ -366,3 +366,14 @@ then passed on both versions and is now `tests/beginner_walkthrough.sh` in CI fo
 The host-watch acceptance case was moved to its own Guard queue after CI showed
 the shared queue keeps the interrupted-runner reservation by design.
 
+
+## Current browser acceptance — 2026-10-13
+
+Direct Playwright checks on the runtime in `67de857` passed connection/input
+clearing, create -> claim -> complete, literal markup rendering, search/status
+filters, next/previous and all 66 distinct tasks across four pages (20/20/20/6).
+Desktop viewport was 1280x900. Mobile 390x844 had scroll width390 and minimum
+visible button height44; disconnect hid the project. Only dummy synthetic
+fixture authentication was used. Own tab and foreground server were closed;
+other tabs and private synthetic evidence were preserved. Source fingerprints
+and limits: `docs/evidence/web-panel-current-20261013.json`.
