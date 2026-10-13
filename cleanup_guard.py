@@ -142,7 +142,11 @@ def inspect(root, relative, confined, database):
     if users:
         reasons.append('in use by process ids %s' % users[:5])
     if hidden_same:
-        reasons.append('some of your own processes could not be inspected')
+        # Non-dumpable own processes (ssh-agent, CI runners) hide their descriptors. The move is
+        # restorable and purge re-checks visible use, so this warns instead of blocking forever.
+        record.setdefault('warnings', []).append(
+            '%d of your own processes could not be inspected (for example ssh-agent); visible use was checked'
+            % hidden_same)
     if hidden_other and not closed_to_others(path):
         reasons.append('%d processes of other users cannot be inspected and the path is reachable by them; '
                        'run as their owner/root or make a parent directory private (chmod o-x,g-x)' % hidden_other)
@@ -227,6 +231,9 @@ def execute(root, args, confined, database):
         state = 'restored'
         result = {'restored': row['path']}
     else:
+        users = processes_using(held)[0]
+        if users:
+            raise ValueError('Trashed copy is in use by process ids %s; preserved' % users[:5])
         digest = fingerprint(held)[0]
         review = hashlib.sha256(('purge\0%d\0%s\0%s' % (row['seq'], digest, owner)).encode()).hexdigest()
         if time.time() - row['moved'] < HOLD_SECONDS:

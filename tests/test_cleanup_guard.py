@@ -135,7 +135,11 @@ class CleanupGuardTests(unittest.TestCase):
             with patch('cleanup_guard.closed_to_others', return_value=True):
                 self.assertTrue(self.preview()['eligible'])
         with patch('cleanup_guard.processes_using', return_value=([], 1, 0)):
-            self.refused('your own processes')
+            plan = self.preview()
+            self.assertTrue(plan['eligible'])
+            self.assertIn('could not be inspected', plan['warnings'][0])
+        with patch('cleanup_guard.processes_using', return_value=([4242], 0, 0)):
+            self.refused('in use by process ids [4242]')
         os.chmod(self.base, 0o700)
         self.assertTrue(cleanup_guard.closed_to_others(self.build))
 

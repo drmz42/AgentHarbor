@@ -22,9 +22,14 @@ containing tracked files; overlap with a recorded workspace; different
 filesystem or mount boundary; incomplete bounded inspection; special files;
 sensitive names (`.env*`, `.ssh`, `.git`, keys, certificates, SQLite/database,
 dump or backup files); a visible process with its working directory or an open
-file inside; own processes that cannot be inspected; or other users' processes
+file inside; or other users' processes
 that cannot be inspected while the path is reachable by them (make a parent
 directory private or run as their owner/root).
+
+Own processes whose descriptors are hidden (non-dumpable ones such as
+`ssh-agent` or CI runner services) produce a warning instead of a refusal: the
+move is restorable, and purge refuses while a visible process uses the trashed
+copy.
 
 Age, size, a recipe or a released workspace never make an artifact eligible on
 their own. Disposable preservation fixtures cover each refusal, content change
