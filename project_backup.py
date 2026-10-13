@@ -15,7 +15,7 @@ import uuid
 MAX_DATABASE = 256 * 1024 * 1024
 MAX_CONFIG = 2 * 1024 * 1024
 REQUIRED = {'tasks', 'events', 'workspaces', 'artifacts'}
-OPTIONAL = {'workspace_lifecycle', 'workspace_edit_scopes', 'task_details', 'task_reviews', 'incidents'}
+OPTIONAL = {'workspace_lifecycle', 'workspace_edit_scopes', 'task_details', 'task_reviews', 'incidents', 'task_dependencies'}
 
 
 def digest(data):

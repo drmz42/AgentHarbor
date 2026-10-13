@@ -93,3 +93,26 @@ class BackupTests(unittest.TestCase):
         self.assertEqual(listed['checkpoints'][0]['id'],Path(result['created']).name)
         args=ah.parser().parse_args(['backup','verify','../outside'])
         with self.assertRaises(ValueError):b.execute(self.root,args,ah.confined,ah.database)
+
+    def test_checkpoint_preserves_dependency_edges_and_active_state(self):
+        args=ah.parser().parse_args(['tasks','add','--title','Blocked child',
+                                    '--depends',self.task['id']])
+        child=ah.tasks(self.root,args)
+        state=self.root/'.agentharbor/state.sqlite3'
+        before=state.read_bytes()
+        result=self.create();path=Path(result['created'])
+        verified=b.verify(path)
+        self.assertEqual(verified['rows']['task_dependencies'],1)
+        with closing(sqlite3.connect(path/'state.sqlite3')) as db:
+            self.assertEqual(db.execute('SELECT id,depends_on FROM task_dependencies').fetchall(),
+                             [(child['id'],self.task['id'])])
+        self.assertEqual(state.read_bytes(),before)
+
+    def test_unknown_additive_table_remains_refused_and_preserved(self):
+        state=self.root/'.agentharbor/state.sqlite3'
+        with closing(sqlite3.connect(state)) as db,db:
+            db.execute('CREATE TABLE unknown_state(value TEXT)')
+            db.execute("INSERT INTO unknown_state VALUES ('Preserve unknown data')")
+        before=state.read_bytes()
+        with self.assertRaises(ValueError): self.create()
+        self.assertEqual(state.read_bytes(),before)

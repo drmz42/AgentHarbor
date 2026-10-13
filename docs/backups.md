@@ -35,3 +35,7 @@ reviewed recovery contract. Verification proves a copied database can be reopene
 and its rows agree, not that old worktree paths or external services remain valid.
 Store/protect checkpoints under the project's recovery rules; never infer deletion
 authority from a review date, age or a successful checksum check.
+
+Schema-v1 checkpoints include the declared optional `task_dependencies` table.
+Isolated verification preserves dependency edges together with tasks; unsupported
+new tables still refuse capture and preserve the active database.
