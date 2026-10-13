@@ -44,3 +44,9 @@ owner-recorded retention contracts and reviewed unlock-only transitions; see
 
 `web init` creates a private project token once. `web serve [--port PORT]`
 runs the foreground loopback task panel; see [web panel](web-panel.md).
+
+`workspace preflight --path PATH --owner OWNER --base-ref REF --target RELATIVE`
+reserves a clean workspace edit batch atomically; repeat `--target` up to 20 times.
+`workspace claims --path PATH` inspects reservations.
+`workspace resume --path PATH --owner OWNER --reason TEXT` resumes retained work
+without discarding files or scopes. See [workspace contracts](workspaces.md).

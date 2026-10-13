@@ -368,6 +368,14 @@ def parser():
     w = commands.add_parser('workspace').add_subparsers(dest='action', required=True)
     w.add_parser('list')
     status = w.add_parser('status'); status.add_argument('--path', required=True)
+    scopes = w.add_parser('claims'); scopes.add_argument('--path', required=True)
+    preflight = w.add_parser('preflight')
+    for name in ('path', 'owner', 'base-ref'):
+        preflight.add_argument('--' + name, required=True)
+    preflight.add_argument('--target', action='append', required=True)
+    resume = w.add_parser('resume')
+    for name in ('path', 'owner', 'reason'):
+        resume.add_argument('--' + name, required=True)
     for action in ('retain', 'ready'):
         lifecycle = w.add_parser(action)
         for name in ('path', 'owner', 'reason', 'dependency', 'release-when', 'review-on'):

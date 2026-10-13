@@ -2,6 +2,8 @@
 
 ## 0.1.0-alpha.3 — Unreleased
 
+- Added local-base edit preflight, atomic file/directory scope reservations, bounded claim discovery and explicit retained-work resume. Scope overlaps fail as a complete batch; reservations survive interrupted work and close only through reviewed release.
+
 - Added an opt-in single-project loopback task web panel with private-token authentication, bounded JSON routes, literal-text rendering and CLI-equivalent atomic transitions. No public listener, proxy or service installation.
 
 - Added workspace retention/readiness contracts, status and content-reviewed Git-lock release with clean-file, exact-lock and retained-branch checks. Release preserves directories and never authorizes deletion. Added the workspace skill and additive schema-v1 metadata.

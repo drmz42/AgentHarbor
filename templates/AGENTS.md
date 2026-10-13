@@ -14,6 +14,7 @@ This starter must be adapted to the project owner's rules. It grants no access o
 
 - Confirm scope, source base and existing changes before editing. Preserve unrelated work.
 - Use isolated worktrees for parallel source work. Locks coordinate cooperative workers; they are not a security sandbox.
+- Before editing, reserve explicit paths with workspace `preflight` through the same coordinator project as other agents. Conflicts and stale bases require review.
 - Record workspace `retain` or `ready` with owner, dependency, release condition and review date before handoff. Reviewed release only unlocks; it grants no deletion authority.
 - Claim tasks through the CLI. Complete only work whose acceptance checks passed.
 - Register outputs with a reproducibility recipe or a concrete owner and release condition.

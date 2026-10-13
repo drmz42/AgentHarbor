@@ -45,7 +45,70 @@ def clean(target, git):
         raise ValueError('Workspace has modified, untracked or ignored files; preserve and review them')
 
 
-def release_plan(root, target, row, contract, retain_ref, git):
+def scopes(db, workspace):
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='workspace_edit_scopes'").fetchone():
+        return []
+    rows = db.execute('SELECT target,owner,base,status FROM workspace_edit_scopes WHERE workspace=? ORDER BY target LIMIT 101',
+                      (workspace,)).fetchall()
+    if len(rows) > 100:
+        raise ValueError('Workspace scope budget exceeds 100 records')
+    return [dict(row) for row in rows]
+
+
+def overlaps(first, second):
+    return first == second or first.startswith(second + '/') or second.startswith(first + '/')
+
+
+def claim_scopes(root, target, row, args, db, git):
+    if row['status'] != 'active':
+        raise ValueError('Workspace must be active; explicitly resume retained work first')
+    head = verified_worktree(root, target, git)
+    clean(target, git)
+    if not args.base_ref.startswith(('refs/heads/', 'refs/remotes/')):
+        raise ValueError('Base ref must name an existing local branch or remote-tracking ref')
+    expected = git(root, 'rev-parse', '--verify', args.base_ref + '^{commit}')
+    if row['base'] != expected or git(root, 'merge-base', head, expected) != expected:
+        raise ValueError('Workspace base is stale or HEAD lost its base; preserve work and review a fresh workspace')
+    if not 1 <= len(args.target) <= 20:
+        raise ValueError('Preflight accepts 1-20 explicit target paths')
+    targets = sorted(set(args.target))
+    for name in targets:
+        relative = Path(name)
+        if (not name or not relative.parts or name == '.' or relative.is_absolute() or '..' in relative.parts or str(relative) != name
+                or relative.parts[0] in ('.git', '.agentharbor') or any(c in name for c in '*?[]\\\n\r')
+                or len(name) > 500):
+            raise ValueError('Targets must be canonical relative source paths, without glob patterns')
+        destination = target / relative
+        if destination != destination.resolve():
+            raise ValueError('Symlink target paths are refused')
+        for parent in destination.parents:
+            if parent == target:
+                break
+            if parent.exists() and not parent.is_dir():
+                raise ValueError('Target parent must be a directory')
+    db.execute("""CREATE TABLE IF NOT EXISTS workspace_edit_scopes(
+        workspace TEXT NOT NULL,target TEXT NOT NULL,owner TEXT NOT NULL,base TEXT NOT NULL,
+        status TEXT NOT NULL,PRIMARY KEY(workspace,target))""")
+    claims = db.execute("SELECT workspace,target FROM workspace_edit_scopes WHERE status='active' LIMIT 2001").fetchall()
+    if len(claims) > 2000:
+        raise ValueError('Project scope budget exceeded; review retained work')
+    for existing in claims:
+        if existing['workspace'] != str(target) and any(overlaps(name, existing['target']) for name in targets):
+            raise ValueError('Target overlaps a reserved workspace scope: ' + existing['target'])
+    additional = set(targets) - {item['target'] for item in claims if item['workspace'] == str(target)}
+    if len(claims) + len(additional) > 2000:
+        raise ValueError('Project scope budget exceeded; review retained work')
+    previous = scopes(db, str(target))
+    if len({item['target'] for item in previous} | set(targets)) > 100:
+        raise ValueError('Workspace scope budget exceeds 100 targets')
+    for name in targets:
+        db.execute('INSERT OR IGNORE INTO workspace_edit_scopes VALUES (?,?,?,?,?)',
+                   (str(target), name, args.owner, expected, 'active'))
+    return {'workspace': str(target), 'owner': args.owner, 'base': expected, 'head': head,
+            'targets': targets, 'scope_reserved': True, 'coordination': 'cooperative, single project database'}
+
+
+def release_plan(root, target, row, contract, retain_ref, git, db):
     if row['status'] != 'ready' or not contract or contract.get('state') != 'ready':
         raise ValueError('Record ready with an explicit retention contract first')
     if date.fromisoformat(contract['review_on']) < date.today():
@@ -63,7 +126,7 @@ def release_plan(root, target, row, contract, retain_ref, git):
         raise ValueError('Workspace commits are not retained by the named local branch')
     result = {'path': str(target), 'owner': row['owner'], 'head': head,
               'retain_ref': retain_ref, 'retain_tip': tip, 'contract': contract,
-              'operation': 'unlock-only', 'deletion_supported': False}
+              'operation': 'unlock-only', 'deletion_supported': False, 'scopes': scopes(db, str(target))}
     result['review'] = hashlib.sha256(json.dumps(result, sort_keys=True).encode()).hexdigest()
     return result
 
@@ -77,17 +140,34 @@ def execute(root, args, git, database):
         row = db.execute('SELECT * FROM workspaces WHERE path=?', (str(target),)).fetchone()
         if row is None:
             raise ValueError('Unknown recorded workspace')
+        if args.action == 'claims':
+            return {'path': str(target), 'scopes': scopes(db, str(target))}
         if args.action == 'status':
             return {**dict(row), 'contract': metadata(db, str(target)), 'deletion_supported': False}
         if not args.owner.strip() or args.owner != row['owner']:
             raise ValueError('Only the recorded workspace owner can change its lifecycle')
         if args.action == 'preview-release':
-            return release_plan(root, target, row, metadata(db, str(target)), args.retain_ref, git)
+            return release_plan(root, target, row, metadata(db, str(target)), args.retain_ref, git, db)
         with db:
             db.execute('BEGIN IMMEDIATE')
             row = db.execute('SELECT * FROM workspaces WHERE path=?', (str(target),)).fetchone()
             if row['status'] not in ('active', 'retain', 'ready'):
                 raise ValueError('Workspace lifecycle needs manual review or is already released')
+            if args.action == 'preflight':
+                return claim_scopes(root, target, row, args, db, git)
+            if args.action == 'resume':
+                if row['status'] != 'retain':
+                    raise ValueError('Only retained work can be explicitly resumed')
+                verified_worktree(root, target, git)
+                if not args.reason.strip() or len(args.reason) > 500 or any(c in args.reason for c in '\n\r'):
+                    raise ValueError('Resume requires a bounded single-line reason')
+                contract = metadata(db, str(target))
+                if not contract:
+                    raise ValueError('Missing retention contract; inspect the workspace manually')
+                contract.update(state='active', resume_reason=args.reason)
+                save(db, str(target), contract)
+                db.execute("UPDATE workspaces SET status='active' WHERE path=?", (str(target),))
+                return {'path': str(target), 'contract': contract, 'locked': True, 'scopes_preserved': True}
             if args.action in ('retain', 'ready'):
                 head = verified_worktree(root, target, git)
                 for name in ('reason', 'dependency', 'release_when'):
@@ -104,7 +184,7 @@ def execute(root, args, git, database):
                 save(db, str(target), contract)
                 db.execute('UPDATE workspaces SET status=? WHERE path=?', (args.action, str(target)))
                 return {'path': str(target), 'contract': contract, 'locked': True}
-            proposed = release_plan(root, target, row, metadata(db, str(target)), args.retain_ref, git)
+            proposed = release_plan(root, target, row, metadata(db, str(target)), args.retain_ref, git, db)
             if proposed['review'] != args.review:
                 raise ValueError('Stale release review; preview again')
             git(root, 'worktree', 'unlock', str(target))
@@ -112,6 +192,8 @@ def execute(root, args, git, database):
                                               'retain_tip': proposed['retain_tip']}
             save(db, str(target), contract)
             db.execute("UPDATE workspaces SET status='released' WHERE path=?", (str(target),))
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name='workspace_edit_scopes'").fetchone():
+                db.execute("UPDATE workspace_edit_scopes SET status='closed' WHERE workspace=?", (str(target),))
             return {'path': str(target), 'locked': False, 'retained_head': proposed['head'],
                     'deletion_supported': False, 'note': 'Directory and all files remain; release only removes the Git lock.'}
     finally:

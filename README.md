@@ -8,7 +8,7 @@ Tasks, workspaces, documentation and safe maintenance for AI coding agents on sh
 
 - Local SQLite task transactions, stable IDs, exclusive cooperative claims, completion and event history.
 - An opt-in loopback web task board with a private project token and no host-service changes.
-- Locked, isolated Git worktrees, owner-recorded retention and reviewed unlock-only release.
+- Locked, isolated Git worktrees, atomic edit-scope reservations, owner-recorded retention and reviewed unlock-only release.
 - Artifact registration with reproducibility recipes or preservation conditions.
 - Project instruction, map, registry, handoff and six demand-loaded skill templates.
 - Configurable documentation character budgets, byte/word counts, local link and skill metadata checks.

@@ -59,3 +59,51 @@ schema-v1 private database. The first lifecycle write creates it without alterin
 tasks, events, artifacts or prior workspace rows. Older clients may display newer
 status strings but cannot perform these lifecycle actions. Updated templates are
 bundled for new projects; existing projects require manual reviewed adoption.
+
+## Reserve edit scopes before work
+
+All agents for a connected repository must select the same coordinator project
+with `--project`; initializing separate task databases in individual worktrees
+creates separate coordination domains and cannot detect cross-domain conflicts.
+Fetch/check the approved source ref under your project's rules first. Preflight
+never contacts a remote and cannot prove that a local remote-tracking ref is fresh.
+
+```sh
+agentharbor --project /path/to/project workspace preflight --path /path/to/new-workspace --owner agent-1 --base-ref refs/heads/main --target src/feature.py --target docs/feature.md
+agentharbor --project /path/to/project workspace claims --path /path/to/new-workspace
+```
+
+Preflight checks the recorded owner, active state, exact Git lock/repository, clean
+files including ignored output, recorded initial base and current HEAD ancestry.
+The recorded base must equal the explicitly selected current local ref. Stale
+work is preserved for review; the tool never rebases, discards or moves it.
+
+A SQLite write transaction checks conflicts and reserves the entire requested
+batch together. `src` overlaps `src/file.py`; `src-a` does not overlap `src`.
+Targets are literal canonical relative paths, not globs, symlinks or runtime/Git
+metadata. Declare the complete scope before editing: preflight requires a clean
+workspace even for repeat calls. Duplicate requests from the same workspace are
+idempotent; new targets extend its reservations. Limits are 20 targets per call,
+100 per workspace and 2000 active reservations per coordinator project.
+
+Reservations have no expiry. Retention, missing directories, dead processes and
+unknown status never automatically free them. To resume retained work explicitly:
+
+```sh
+agentharbor --project /path/to/project workspace resume --path /path/to/new-workspace --owner agent-1 --reason 'Continue accepted task'
+```
+
+Resume keeps files, Git locks and all reservations; it allows dirty retained work
+but does not certify a fresh base or issue a new edit-preflight receipt. Completion
+still requires validation and a fresh ready contract. Reviewed release includes
+the reservation list in its token and marks the scopes closed in the same private
+transaction that records Git-lock release. It retains their history and leaves
+the directory intact. An interrupted transition fails closed rather than guessing
+that a reservation is obsolete; manual repair requires project-owner review.
+
+Scope claims coordinate participating agents; they do not prevent filesystem
+writes outside declared targets, authenticate owner labels, or promise conflict-free
+merges. Project-specific edit permissions, acceptance, merge/publication and cleanup
+authority still apply. An additive `workspace_edit_scopes` table preserves the
+existing schema-v1 task/event/workspace data. Use the updated client for this
+coordination domain: older clients do not understand reservation release.
