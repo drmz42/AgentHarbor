@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "date": "2026-10-13",
+  "scope": "Constrained schema-v1 task-state restore on disposable synthetic projects; no live data",
+  "inherited_claude_commit": "54bcd019ad7a68b8337ca03f5a227942723d6f23",
+  "contracts": [
+    "Read-only target proof via actual CLI on removed throwaway project",
+    "Existing database inode retained; one transactional SQLite backup destination write",
+    "Cooperative connection shared locks and restore exclusive project lock",
+    "Verified fsynced pre-restore checkpoint retained before mutation and discoverable by receipt",
+    "Configuration must be byte-identical and is never replaced",
+    "Current/target workspace/artifact/lifecycle/scope/cleanup rows and active/unknown claims refuse restoration",
+    "Visible holders, incomplete process inspection, sidecars, incomplete initialization and stale review refuse",
+    "Injected real multi-page backup abort rolls back and preserves original state and recovery checkpoint"
+  ],
+  "checks": {
+    "native": {
+      "passed": true,
+      "tests": 303,
+      "python": "3.14.4"
+    },
+    "networkless_python312": {
+      "passed": true,
+      "restore_tests": 11,
+      "installed_runtime_tests": 14,
+      "cpu": 0.5,
+      "memory_mib": 256,
+      "pid_limit": 64
+    }
+  },
+  "source_sha256": {
+    "agentharbor.py": "d296b6e91b012e27857e6618ead4bb65655c9a036949afdaaae505a1b9f5b5c2",
+    "checkpoint_restore.py": "227fa98f7612724988e297a08399854b3b5311750c05bb86974e50165b378c74",
+    "project_backup.py": "83c19fef38eb5eed195b7a3011357f811c902ec3677b4a35ec956ace4d25430b",
+    "install.py": "c77a42234d3bb5b13fc701f9ec9a1613f43559cae9b1be292aa7ebb9cf06fe17",
+    "tests/test_checkpoint_restore.py": "7c6e19545389fca19a5499f268af6494f526a18fc2c47bb212d8fcbd1ad65c19"
+  },
+  "sqlite_contract": "https://www.sqlite.org/c3ref/backup_finish.html",
+  "limitations": [
+    "Cooperative lock does not isolate arbitrary old/external tools ignoring it",
+    "Protected operational state and configuration restore require a separate recovery plan",
+    "No general schema migration, whole-host recovery, service stop or Production restoration",
+    "Exact new-candidate CI and current-source panel proof remain separate"
+  ]
+}

@@ -1,4 +1,4 @@
-"""Private online SQLite checkpoints with isolated verification; no active restore."""
+"""Private online SQLite checkpoints; reviewed restoration lives in checkpoint_restore."""
 from contextlib import closing
 from datetime import date, datetime, timezone
 import hashlib
@@ -100,7 +100,7 @@ def verify(path):
         if inspect_database(restored) != counts:
             raise ValueError('Isolated checkpoint reopen failed')
     return {'verified': True, 'rows': counts, 'isolated_reopen': True,
-            'active_restore_supported': False, 'checkpoint': str(path)}
+            'active_restore_supported': True, 'active_restore_requires_separate_review': True, 'checkpoint': str(path)}
 
 
 def create(root, args, confined, database):
@@ -155,7 +155,7 @@ def create(root, args, confined, database):
         try: os.fsync(descriptor)
         finally: os.close(descriptor)
     return {'created': str(final), 'verified': True, 'rows': counts, 'retention': 'explicit owner review; no automatic deletion',
-            'active_restore_supported': False}
+            'active_restore_supported': True, 'active_restore_requires_separate_review': True}
 
 
 def execute(root, args, confined, database):

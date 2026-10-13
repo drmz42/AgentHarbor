@@ -1,4 +1,7 @@
 import contextlib
+import os
+import fcntl
+import sqlite3
 from datetime import date, timedelta
 import io
 import json
@@ -10,10 +13,21 @@ import unittest
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import agentharbor as ah
+import checkpoint_restore
+import cleanup_guard
 
 
 class CheckpointRestoreTests(unittest.TestCase):
     def setUp(self):
+        scan = cleanup_guard.processes_using
+        class TestProcesses:
+            def iterdir(self):
+                me = os.getpid()
+                children = Path('/proc/self/task/%d/children' % me).read_text().split()
+                return iter([Path('/proc') / str(me), *[Path('/proc') / pid for pid in children]])
+        scope = patch.object(cleanup_guard, 'processes_using', lambda path: scan(path, TestProcesses()))
+        scope.start()
+        self.addCleanup(scope.stop)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name) / 'project'
@@ -49,7 +63,11 @@ class CheckpointRestoreTests(unittest.TestCase):
         status, plan = self.call('backup', 'preview-restore', identity, '--owner', 'ops')
         self.assertEqual(status, 0, plan)
         self.assertEqual(self.call('backup', 'restore', identity, '--owner', 'ops', '--review', '0' * 64)[0], 1)
+        inode = (self.root / '.agentharbor/state.sqlite3').stat().st_ino
+        config = (self.root / '.agentharbor/config.json').read_bytes()
         status, done = self.call('backup', 'restore', identity, '--owner', 'ops', '--review', plan['review'])
+        self.assertEqual((self.root / '.agentharbor/state.sqlite3').stat().st_ino, inode)
+        self.assertEqual((self.root / '.agentharbor/config.json').read_bytes(), config)
         self.assertEqual(status, 0, done)
         ids = [t['id'] for t in self.call('tasks', 'list', '--all')[1]]
         self.assertEqual(ids, [self.first])
@@ -75,6 +93,121 @@ class CheckpointRestoreTests(unittest.TestCase):
         finally:
             holder.kill(); holder.wait(); holder.stdout.close()
         self.assertEqual(len(self.call('tasks', 'list', '--all')[1]), 2)
+
+
+    def test_unknown_process_visibility_refuses_even_without_visible_holders(self):
+        identity = self.checkpoint()
+        before = (self.root / '.agentharbor/state.sqlite3').read_bytes()
+        with patch.object(cleanup_guard, 'processes_using', return_value=([], 1, 2)):
+            status, plan = self.call('backup', 'preview-restore', identity, '--owner', 'ops')
+            self.assertEqual(status, 0)
+            self.assertFalse(plan['eligible'])
+            self.assertNotIn('review', plan)
+            self.assertEqual(self.call('backup', 'restore', identity, '--owner', 'ops', '--review', '0'*64)[0], 1)
+        self.assertEqual((self.root / '.agentharbor/state.sqlite3').read_bytes(), before)
+
+    def test_different_config_is_preserved_and_never_swapped(self):
+        identity = self.checkpoint()
+        config = self.root / '.agentharbor/config.json'
+        config.write_bytes(config.read_bytes() + b' ')
+        before = config.read_bytes()
+        status, plan = self.call('backup', 'preview-restore', identity, '--owner', 'ops')
+        self.assertEqual(status, 0)
+        self.assertFalse(plan['eligible'])
+        self.assertNotIn('review', plan)
+        self.assertEqual(config.read_bytes(), before)
+
+    def test_live_or_checkpoint_task_claims_are_never_replayed_or_lost(self):
+        identity = self.checkpoint()
+        self.assertEqual(self.call('tasks', 'claim', self.first, '--owner', 'agent')[0], 0)
+        plan = self.call('backup', 'preview-restore', identity, '--owner', 'ops')[1]
+        self.assertFalse(plan['eligible'])
+        doing = self.checkpoint()
+        self.assertEqual(self.call('tasks', 'done', self.first, '--owner', 'agent')[0], 0)
+        self.assertFalse(self.call('backup', 'preview-restore', doing, '--owner', 'ops')[1]['eligible'])
+        self.assertEqual(self.call('tasks', 'list', '--all')[1][0]['status'], 'done')
+
+    def test_protected_operational_tables_refuse_in_either_current_or_target(self):
+        clean = self.checkpoint()
+        for table in ('workspaces', 'artifacts', 'workspace_lifecycle', 'workspace_edit_scopes', 'cleanup_log'):
+            with self.subTest(table=table):
+                with contextlib.closing(ah.database(self.root)) as db, db:
+                    if table == 'workspaces':
+                        db.execute("INSERT INTO workspaces VALUES ('/protected','base','owner','retain')")
+                    elif table == 'artifacts':
+                        db.execute("INSERT INTO artifacts VALUES ('protected','retain','unique','owner','review','')")
+                    else:
+                        db.execute('CREATE TABLE IF NOT EXISTS '+table+'(protected TEXT)')
+                        db.execute('INSERT INTO '+table+" VALUES ('obligation')")
+                self.assertFalse(self.call('backup', 'preview-restore', clean, '--owner', 'ops')[1]['eligible'])
+                retained = self.checkpoint()
+                with contextlib.closing(ah.database(self.root)) as db, db:
+                    db.execute('DELETE FROM '+table)
+                self.assertFalse(self.call('backup', 'preview-restore', retained, '--owner', 'ops')[1]['eligible'])
+
+    def test_existing_cooperative_connection_blocks_restore_before_checkpoint(self):
+        identity = self.checkpoint()
+        plan = self.call('backup', 'preview-restore', identity, '--owner', 'ops')[1]
+        before = self.call('backup', 'list')[1]
+        with contextlib.closing(ah.database(self.root)):
+            self.assertEqual(self.call('backup', 'restore', identity, '--owner', 'ops', '--review', plan['review'])[0], 1)
+        self.assertEqual(self.call('backup', 'list')[1], before)
+
+    def test_exclusive_project_lock_blocks_cooperative_reads_and_writes(self):
+        descriptor = os.open(self.root, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.assertEqual(self.call('tasks', 'list')[0], 1)
+            self.assertEqual(self.call('tasks', 'add', '--title', 'Cannot race restore')[0], 1)
+        finally:
+            os.close(descriptor)
+        self.assertEqual(len(self.call('tasks', 'list')[1]), 1)
+
+    def test_sidecars_and_incomplete_initialization_are_preserved_and_refused(self):
+        identity = self.checkpoint()
+        for suffix in ('-wal', '-shm', '-journal'):
+            sidecar = self.root / ('.agentharbor/state.sqlite3'+suffix)
+            sidecar.write_bytes(b'Unknown recovery data')
+            self.assertEqual(self.call('backup', 'preview-restore', identity, '--owner', 'ops')[0], 1)
+            self.assertEqual(sidecar.read_bytes(), b'Unknown recovery data')
+            sidecar.unlink()
+        receipt = self.root / '.agentharbor/init-complete.json'
+        original = receipt.read_bytes()
+        receipt.unlink()
+        self.assertEqual(self.call('backup', 'preview-restore', identity, '--owner', 'ops')[0], 1)
+        receipt.write_bytes(original)
+
+    def test_interrupted_sqlite_copy_rolls_back_and_retains_verified_recovery(self):
+        # A real multi-page copy must fail before SQLite commits the destination.
+        with contextlib.closing(ah.database(self.root)) as db, db:
+            for n in range(100):
+                db.execute("INSERT INTO events(id,action,owner,created) VALUES ('fixture','test',?,0)", ('x'*10000,))
+        identity = self.checkpoint()
+        self.call('tasks', 'add', '--title', 'Current state survives failed copy')
+        before = (self.root / '.agentharbor/state.sqlite3').read_bytes()
+        count_before = len(self.call('backup', 'list')[1]['checkpoints'])
+        plan = self.call('backup', 'preview-restore', identity, '--owner', 'ops')[1]
+        connect = sqlite3.connect
+        class AbortCopy(sqlite3.Connection):
+            def backup(self, target, **kwargs):
+                def fail(status, remaining, total):
+                    if status == sqlite3.SQLITE_OK:
+                        raise ValueError('Injected mid-copy interruption')
+                return super().backup(target, pages=4, progress=fail)
+        def source_only(filename, *args, **kwargs):
+            if isinstance(filename, str) and identity in filename and 'immutable=1' in filename:
+                kwargs['factory'] = AbortCopy
+            return connect(filename, *args, **kwargs)
+        with patch.object(sqlite3, 'connect', source_only):
+            status, result = self.call('backup', 'restore', identity, '--owner', 'ops', '--review', plan['review'])
+        self.assertEqual(status, 1, result)
+        self.assertIn('Injected mid-copy', result['error'])
+        self.assertEqual((self.root / '.agentharbor/state.sqlite3').read_bytes(), before)
+        self.assertEqual(len(self.call('tasks', 'list', '--all')[1]), 2)
+        checkpoints = self.call('backup', 'list')[1]['checkpoints']
+        self.assertEqual(len(checkpoints), count_before+1)
+        for entry in checkpoints:
+            self.assertEqual(self.call('backup', 'verify', entry['id'])[0], 0)
 
 
 if __name__ == '__main__':

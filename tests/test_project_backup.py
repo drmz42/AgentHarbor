@@ -27,7 +27,7 @@ class BackupTests(unittest.TestCase):
 
     def test_private_checkpoint_reopens_exact_task_and_excludes_external_token_files(self):
         result=self.create();path=Path(result['created'])
-        self.assertTrue(result['verified']);self.assertFalse(result['active_restore_supported'])
+        self.assertTrue(result['verified']);self.assertTrue(result['active_restore_supported']);self.assertTrue(result['active_restore_requires_separate_review'])
         self.assertEqual({p.name for p in path.iterdir()},{'state.sqlite3','config.json','receipt.json'})
         self.assertEqual(path.stat().st_mode&0o777,0o700)
         for p in path.iterdir():self.assertEqual(p.stat().st_mode&0o777,0o600)

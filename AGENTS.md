@@ -21,6 +21,7 @@
   `docs/game/agentharbor-project.md` under its own `AGENTS.md`. That owner maps the
   shared Codex/Claude task, approved read-only Actions route and host restrictions.
   This generic source repository contains no machine-specific credential locations.
-- Codex owns installer interruption recovery and source-bound CI evidence. Claude's
-  checkpoint restore/operator modules are separate work. Coordinate overlapping
-  paths, preserve both and review the exact combined input.
+- Codex owns installer/recovery safety integration and source-bound acceptance.
+  Claude's committed checkpoint restore contribution is preserved and integrated;
+  its conflicted workspace stays untouched. Coordinate overlapping paths and
+  review the exact combined input.

@@ -4,7 +4,7 @@
 
 - Added durable uninstall journals and explicit reviewed `recover-uninstall`, preserving unknown files and project state after interruption.
 
-- Added checkpoint restore proof into a throwaway project and reviewed active restore with an automatic pre-restore checkpoint, exclusive swap and refusal while the database is open elsewhere.
+- Added checkpoint restore proof into a throwaway project and constrained reviewed task-state restore with a verified retained pre-restore checkpoint, cooperative project lock and transactional same-inode SQLite copy. Configuration differences, protected records and incomplete process proof refuse.
 
 - Added Gemini CLI session usage import matched by recorded project directory.
 

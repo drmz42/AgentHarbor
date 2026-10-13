@@ -16,6 +16,8 @@ Git owns the reviewed evidence files in this directory. Evidence identifies a su
 
 | [web-panel-current-20261013.json](web-panel-current-20261013.json) | Current task-panel browser flow, filtering, complete pagination and mobile layout on 66 synthetic tasks | Direct browser observation bound to CLI/panel/UI hashes. Own tab and server closed; private fixture retained, no operator credentials. |
 
+| [checkpoint-restore-20261013.json](checkpoint-restore-20261013.json) | Disposable CLI restore proof and constrained same-inode transactional task-state restoration | 303 native and 25 portable checks; preserved pre-restore checkpoints, protected-record refusals and actual mid-copy rollback. No live-data or whole-host proof. |
+
 The report is bound to `resource_guard.py` and `tests/kernel_acceptance.py` by SHA-256. Verify both before reusing it. A newer Git SHA alone does not invalidate unchanged guard code, but changes to the guard, checker or environment require new evidence. The test image is a reproducible dependency identified by digest; it is not user data or a recovery point.
 
 All temporary containers were identity-checked and removed. The public Python image remains a locally cached reproducible dependency; this task does not remove shared Docker images.

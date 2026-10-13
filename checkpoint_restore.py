@@ -2,13 +2,16 @@
 
 `restore-test` copies a verified checkpoint into a throwaway project and runs the
 real CLI against it, proving the state is usable, then removes the throwaway
-copy. `restore` replaces the active project state only with an owner review
-token bound to the checkpoint and the current state, after taking a fresh
-pre-restore checkpoint, and refuses while another visible process holds the
-database open. Workspaces, Git, project files and external state are untouched.
+copy. `restore` copies only task state into the existing database inode through the
+transactional SQLite backup API after a verified recovery checkpoint. Config
+must be byte-identical; any protected workspace/artifact/claim or incomplete
+process proof refuses the operation. A project exclusive lock serializes all
+cooperating AgentHarbor clients. External state and configuration stay unchanged.
 """
 from contextlib import closing
 import hashlib
+import fcntl
+import time
 import json
 import os
 from pathlib import Path
@@ -69,73 +72,134 @@ def file_hash(path):
         return hashlib.file_digest(handle, 'sha256').hexdigest()
 
 
-def review_token(root, path, owner):
+def state_path(root, confined):
+    state = confined(root, '.agentharbor')
+    current = confined(root, '.agentharbor/state.sqlite3')
+    if confined(root, '.agentharbor/init-journal.json').exists() and not confined(root, '.agentharbor/init-complete.json').is_file():
+        raise ValueError('Incomplete initialization is protected; finish reviewed init recovery first')
+    if not state.is_dir() or state.stat().st_uid != os.getuid() or state.stat().st_mode & 0o077:
+        raise ValueError('Restore requires private user-owned state')
+    info = current.lstat()
+    if not current.is_file() or info.st_uid != os.getuid() or info.st_nlink != 1:
+        raise ValueError('Restore requires an ordinary user-owned unlinked database')
+    for suffix in ('-wal', '-shm', '-journal'):
+        sidecar = confined(root, '.agentharbor/state.sqlite3' + suffix)
+        if sidecar.exists():
+            raise ValueError('SQLite sidecar exists; preserve it for owner recovery review')
+    with current.open('rb') as handle:
+        header = handle.read(20)
+    if len(header) != 20 or header[18:20] != b'\x01\x01':
+        raise ValueError('Active restore supports SQLite DELETE journal mode only')
+    return current
+
+
+def protected_state(path):
+    counts = project_backup.inspect_database(path)
+    protected = ('workspaces', 'artifacts', 'workspace_lifecycle', 'workspace_edit_scopes', 'cleanup_log')
+    reasons = [name for name in protected if counts.get(name, 0)]
+    with closing(sqlite3.connect(path.as_uri() + '?mode=ro&immutable=1', uri=True, timeout=2)) as db:
+        if db.execute("SELECT count(*) FROM tasks WHERE status='doing' OR status NOT IN ('open','doing','done')").fetchone()[0]:
+            reasons.append('active or unknown task claims')
+    return counts, reasons
+
+
+def review_token(root, path, owner, current):
     receipt = json.loads((path / 'receipt.json').read_text())
-    current = root / '.agentharbor/state.sqlite3'
-    return hashlib.sha256(json.dumps({'checkpoint': path.name, 'checkpoint_sha256': receipt['sha256'],
+    info = current.stat()
+    return hashlib.sha256(json.dumps({'project': str(root), 'checkpoint': path.name,
+                                      'checkpoint_sha256': receipt['sha256'],
                                       'current_state': file_hash(current),
+                                      'current_identity': [info.st_dev, info.st_ino],
                                       'current_config': file_hash(root / '.agentharbor/config.json'),
                                       'owner': owner}, sort_keys=True).encode()).hexdigest()
 
 
 def holders(root):
     import cleanup_guard
-    state = root / '.agentharbor/state.sqlite3'
-    users, _, _ = cleanup_guard.processes_using(state)
-    return [pid for pid in users if pid != os.getpid()]
+    users, hidden_same, hidden_other = cleanup_guard.processes_using(root / '.agentharbor/state.sqlite3')
+    return [pid for pid in users if pid != os.getpid()], hidden_same, hidden_other
 
 
 def restore(root, confined, database, identity, owner, review=None):
     owner = (owner or '').strip()
-    if not owner or len(owner) > 200:
-        raise ValueError('Owner is required')
-    path, proof = checkpoint(root, confined, identity)
-    busy = holders(root)
-    token = review_token(root, path, owner)
-    plan = {'checkpoint': identity, 'rows_after_restore': proof['rows'], 'owner': owner,
-            'pre_restore_checkpoint': 'created automatically before the swap',
-            'unchanged': 'workspaces, Git, project files, Guard queue, external state', 'blocked_by_processes': busy}
-    if review is None:
-        if not busy:
-            plan['review'] = token
-        return plan
-    if busy:
-        raise ValueError('State database is open in process ids %s; stop those agents first' % busy[:5])
-    if review != token:
-        raise ValueError('Checkpoint or current state changed since preview; preview again')
-    safety = project_backup.create(root, SimpleNamespace(
-        owner=owner, reason='automatic pre-restore checkpoint before restoring ' + identity,
-        release_when='owner confirms the restore', review_on=(date.today() + timedelta(days=14)).isoformat()),
-        confined, database)
-    state_dir = root / '.agentharbor'
-    staged = {}
+    if not owner or len(owner) > 200 or any(c in owner for c in '\n\r'):
+        raise ValueError('Bounded single-line owner is required')
+    descriptor = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
-        for name in ('state.sqlite3', 'config.json'):
-            target = state_dir / ('.restore-%s.%d' % (name, os.getpid()))
-            shutil.copyfile(path / name, target)
-            os.chmod(target, 0o600)
-            staged[name] = target
-        if project_backup.inspect_database(staged['state.sqlite3']) != proof['rows']:
-            raise ValueError('Staged copy differs from the checkpoint')
-        # Hold an exclusive lock on the live database during the swap so no cooperating writer commits mid-way.
-        with closing(sqlite3.connect(state_dir / 'state.sqlite3', timeout=10)) as live:
-            live.execute('BEGIN EXCLUSIVE')
-            os.replace(staged.pop('state.sqlite3'), state_dir / 'state.sqlite3')
-            os.replace(staged.pop('config.json'), state_dir / 'config.json')
-            live.rollback()
+        try:
+            fcntl.flock(descriptor, (fcntl.LOCK_SH if review is None else fcntl.LOCK_EX) | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise ValueError('Project database or exclusive operation is busy; restore refused')
+        path, proof = checkpoint(root, confined, identity)
+        current = state_path(root, confined)
+        _, current_protected = protected_state(current)
+        with (path / 'state.sqlite3').open('rb') as handle:
+            if handle.read(20)[18:20] != b'\x01\x01':
+                raise ValueError('Checkpoint journal mode is unsupported for active restore')
+        _, target_protected = protected_state(path / 'state.sqlite3')
+        busy, hidden_same, hidden_other = holders(root)
+        reasons = []
+        if current_protected or target_protected:
+            reasons.append('protected current/checkpoint records: ' + ', '.join(sorted(set(current_protected + target_protected))))
+        if busy:
+            reasons.append('database is open in another process')
+        if hidden_same or hidden_other:
+            reasons.append('process-use inspection is incomplete')
+        config = project_backup.config_bytes(root, confined)
+        if config != (path / 'config.json').read_bytes():
+            reasons.append('checkpoint configuration differs; active restore keeps config unchanged')
+        token = review_token(root, path, owner, current)
+        plan = {'checkpoint': identity, 'rows_after_restore': proof['rows'], 'owner': owner,
+                'pre_restore_checkpoint': 'verified and retained before mutation',
+                'unchanged': 'configuration, workspaces, Git, project files, Guard queue and external state',
+                'blocked_by_processes': busy, 'processes_not_inspectable': {'same_user': hidden_same, 'other_users': hidden_other},
+                'eligible': not reasons, 'reasons': reasons}
+        if review is None:
+            if not reasons:
+                plan['review'] = token
+            return plan
+        if reasons:
+            raise ValueError('Restore refused: ' + '; '.join(reasons))
+        if review != token:
+            raise ValueError('Checkpoint or current state changed since preview; preview again')
+        # The exclusive directory lock excludes cooperating database clients and
+        # project-config upgrades. Bypass only our own shared connection wrapper
+        # for this bounded read-only recovery snapshot.
+        def readonly_database(_):
+            return sqlite3.connect(current.as_uri() + '?mode=ro', uri=True, timeout=2)
+        safety = project_backup.create(root, SimpleNamespace(
+            owner=owner, reason='automatic pre-restore checkpoint before restoring ' + identity,
+            release_when='owner confirms restore; never delete automatically',
+            review_on=(date.today() + timedelta(days=14)).isoformat()), confined, readonly_database)
+        restore_test(root, confined, identity)
+        checkpoint(root, confined, identity)
+        if state_path(root, confined) != current or review_token(root, path, owner, current) != review:
+            raise ValueError('Restore inputs changed before mutation; recovery checkpoint retained')
+        busy, hidden_same, hidden_other = holders(root)
+        if busy or hidden_same or hidden_other:
+            raise ValueError('Process proof changed before mutation; recovery checkpoint retained')
+        original_identity = (current.stat().st_dev, current.stat().st_ino)
+        deadline = time.monotonic() + 5
+        def progress(status, remaining, total):
+            # A completed copy is already committed; never report it as rolled back.
+            if status != sqlite3.SQLITE_DONE and time.monotonic() > deadline:
+                raise ValueError('Restore transaction deadline exceeded; recovery checkpoint retained')
+        with closing(sqlite3.connect((path / 'state.sqlite3').as_uri() + '?mode=ro&immutable=1', uri=True, timeout=2)) as source, \
+                closing(sqlite3.connect(current, timeout=.1)) as destination:
+            destination.execute('PRAGMA synchronous=FULL')
+            source.backup(destination, pages=64, progress=progress, sleep=.01)
+        # SQLite commits/rolls back the single destination transaction, preserving
+        # its inode and handling its own journals. Never delete journal sidecars.
+        if (current.stat().st_dev, current.stat().st_ino) != original_identity or project_backup.inspect_database(current) != proof['rows']:
+            raise ValueError('Restored state proof failed; retained recovery checkpoint: ' + Path(safety['created']).name)
+        if project_backup.config_bytes(root, confined) != config:
+            raise ValueError('External config changed outside cooperative lock; retained recovery checkpoint: ' + Path(safety['created']).name)
+        return {'restored': identity, 'pre_restore_checkpoint': Path(safety['created']).name,
+                'rows': proof['rows'], 'configuration_unchanged': True, 'database_inode_preserved': True,
+                'rollback': 'backup preview-restore then restore the retained pre-restore checkpoint',
+                'scope': 'schema-v1 task state without protected workspaces, artifacts or active claims'}
     finally:
-        for leftover in staged.values():
-            leftover.unlink(missing_ok=True)
-    for suffix in ('-wal', '-shm', '-journal'):
-        stale = state_dir / ('state.sqlite3' + suffix)
-        if stale.exists() and not stale.is_symlink():
-            stale.unlink()  # belonged to the replaced database file
-    status, tasks = cli(root, 'tasks', 'list', '--all', '--limit', '100')
-    if status != 0:
-        raise ValueError('Restored state failed to open; restore %s to roll back' % Path(safety['created']).name)
-    return {'restored': identity, 'pre_restore_checkpoint': Path(safety['created']).name,
-            'rows': proof['rows'], 'tasks_listed': len(tasks),
-            'rollback': 'backup restore %s with a fresh preview' % Path(safety['created']).name}
+        os.close(descriptor)
 
 
 def execute(root, args, confined, database):

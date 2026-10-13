@@ -29,10 +29,9 @@ Guard credentials/queue/policy, inventory snapshots/registry, source/worktrees,
 services and application/player databases are not collected. This is not a full
 VPS backup, off-host recovery point or cryptographic origin authentication.
 
-Active restore is deliberately unavailable: replaying old reservations into a
-live coordinator or replacing a database with active writers needs a separate
-reviewed recovery contract. Verification proves a copied database can be reopened
-and its rows agree, not that old worktree paths or external services remain valid.
+Active restore is a separate explicit reviewed command, described below.
+Checkpoint verification alone is not restoration permission and does not prove
+that old worktree paths or external services remain valid.
 Store/protect checkpoints under the project's recovery rules; never infer deletion
 authority from a review date, age or a successful checksum check.
 
@@ -43,3 +42,51 @@ new tables still refuse capture and preserve the active database.
 The declared optional `cleanup_log` table is also captured, including pending
 recovery paths/hashes. This preserves obligations, not the external trash or
 recovery-file bytes: those copies need independent retention/recovery proof.
+
+## Disposable restore proof
+
+`backup restore-test CHECKPOINT_ID` copies a verified checkpoint into a private
+throwaway project and runs the real CLI task list, history and doctor against it.
+The throwaway is removed; the active project, configuration and external state
+remain unchanged. This proves copied task-state usability, not external workspaces,
+credentials, service activation or a whole-host recovery plan.
+
+## Reviewed active task-state restore
+
+```sh
+agentharbor --project /path/to/project backup preview-restore CHECKPOINT_ID --owner OWNER
+agentharbor --project /path/to/project backup restore CHECKPOINT_ID --owner OWNER --review TOKEN
+```
+
+Active restore is deliberately constrained: schema-v1 task/event state, ordinary
+user-owned database, private state, SQLite DELETE journal mode and configuration
+byte-identical to the checkpoint. Both current and checkpoint state must have no
+workspace, artifact, lifecycle/edit-scope or cleanup obligation rows and no active
+or unknown task claims. Replaying or dropping those protections is refused.
+Any SQLite sidecar, incomplete initialization, visible database holder or unknown
+process inspection also refuses. Unknown processes are never stopped automatically.
+Preview is read-only and gives no token when blocked. Review binds the project,
+checkpoint hashes, current state/config, owner and database identity. Owner labels
+are cooperative attribution, not authenticated production approval.
+
+Apply takes an exclusive project-directory lock. Every cooperating AgentHarbor
+database connection holds a shared lock for its lifetime; configuration upgrade
+and initialization already use the exclusive lock. Busy operations fail immediately.
+The original state is copied into a verified, fsynced private pre-restore checkpoint
+with owner/reason/retention before any mutation. The target is also proved in a
+throwaway project, then inputs and process proof are rechecked. Recovery points
+stay discoverable in `backup list`; receipts identify the intended restore.
+
+The SQLite backup API writes the target in one destination transaction while
+keeping the database inode. It commits completely or rolls back an unfinished
+copy. Configuration is never replaced, and no journal/WAL/SHM file is manually
+deleted. See the [SQLite backup transaction contract](https://www.sqlite.org/c3ref/backup_finish.html).
+Copies have a five-second deadline; successful completion is not reported as an
+aborted copy. Verified row counts and the original inode are checked afterwards.
+To roll back, preview and restore the retained pre-restore checkpoint with a fresh
+review under the same restrictions. Never delete recovery points automatically.
+
+Other tools ignoring the cooperative lock are outside this isolation contract.
+Restoring configuration, live workspaces/artifact obligations, unknown schemas,
+Guard/inventory state, application data or Production needs a separate recovery
+plan and its own approval. This is not general migration or whole-host recovery.

@@ -55,6 +55,25 @@ def confined(root, relative):
     return candidate
 
 
+class ProjectConnection(sqlite3.Connection):
+    """Hold the cooperative project read-lock for the database connection lifetime."""
+    _project_lock = None
+
+    def close(self):
+        try:
+            super().close()
+        finally:
+            descriptor, self._project_lock = self._project_lock, None
+            if descriptor is not None:
+                os.close(descriptor)
+
+    def __del__(self):
+        try:
+            self.close()
+        except Exception:
+            pass
+
+
 def database(root):
     state = root / '.agentharbor'
     if state.is_symlink() or not state.is_dir():
@@ -62,12 +81,26 @@ def database(root):
     path = state / 'state.sqlite3'
     if path.is_symlink() or not path.is_file():
         raise ValueError('Missing or unsafe state database')
-    connection = sqlite3.connect(path, timeout=10)
-    connection.row_factory = sqlite3.Row
-    if connection.execute('PRAGMA user_version').fetchone()[0] != 1:
-        connection.close()
-        raise ValueError('Unsupported state schema')
-    return connection
+    descriptor = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    connection = None
+    try:
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise ValueError('Project is busy with exclusive initialization, upgrade or restore')
+        connection = sqlite3.connect(path, timeout=10, factory=ProjectConnection)
+        connection._project_lock = descriptor
+        descriptor = None
+        connection.row_factory = sqlite3.Row
+        if connection.execute('PRAGMA user_version').fetchone()[0] != 1:
+            raise ValueError('Unsupported state schema')
+        return connection
+    except Exception:
+        if connection is not None:
+            connection.close()
+        if descriptor is not None:
+            os.close(descriptor)
+        raise
 
 
 def onboarding_plan(root):

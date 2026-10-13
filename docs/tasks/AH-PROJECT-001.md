@@ -69,6 +69,23 @@ Unknown process visibility now refuses cleanup even for private directories;
 permanent purge requires an independently retained verified copy. Older cleanup
 notes permitting hidden processes are superseded by `docs/cleanup.md`.
 
+## Current constrained checkpoint restore increment
+
+Claude's committed restore work (`54bcd01`) was integrated without touching its
+conflicted workspace. The earlier raw database/config file swap is superseded:
+restoration now uses the transactional SQLite backup API in the same database
+inode, with configuration byte-identical and unchanged. All cooperating CLI
+database connections hold project shared locks; restore uses the exclusive lock.
+A verified retained pre-restore checkpoint and disposable actual-CLI target proof
+precede mutation. Protected workspace/artifact/lifecycle/edit-scope/cleanup rows,
+active/unknown claims, visible holders, incomplete process inspection, SQLite
+sidecars, incomplete initialization and stale reviews refuse restoration.
+Eleven focused tests include a real interrupted multi-page copy rolling back,
+retained recovery, inode/config preservation and successful reviewed rollback.
+303 native tests and 25 bounded networkless Python 3.12 restore/installer tests
+passed. Source-bound proof: `docs/evidence/checkpoint-restore-20261013.json`.
+No shared-host state restore, service change or stable release was performed.
+
 ## Implemented
 
 - Standard-library Python CLI, Linux-first, Python 3.11+; Git for workspaces.
