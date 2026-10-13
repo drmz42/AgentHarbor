@@ -43,6 +43,22 @@ def cgroup_path(proc=Path('/proc'), mount=Path('/sys/fs/cgroup')):
     return path
 
 
+def controller_limit(group, name, controller, mount):
+    """Skip an absent local interface only with readable proof of inactivity."""
+    try:
+        return (group / name).read_text().strip()
+    except FileNotFoundError:
+        if group == mount.resolve():
+            # The true hierarchy root has no per-root max interface; namespace
+            # roots exposing a bound are read above just like other groups.
+            return None
+        enabled = set((group.parent / 'cgroup.subtree_control').read_text().split())
+        available = set((group / 'cgroup.controllers').read_text().split())
+        if controller in enabled or controller in available:
+            raise ValueError('Controller is enabled but its limit interface is missing')
+        return None
+
+
 def sample(proc=Path('/proc'), mount=Path('/sys/fs/cgroup')):
     """Conservative host/ancestor headroom. Missing data refuses admission."""
     values = {}
@@ -56,23 +72,17 @@ def sample(proc=Path('/proc'), mount=Path('/sys/fs/cgroup')):
     cursor = leaf
     while True:
         at_root = cursor == mount.resolve()
-        # A controller absent from cgroup.controllers is not enabled for this level, so the level has
-        # no interface file and imposes no limit (systemd's app.slice often lacks cpu). Ancestors are
-        # still checked; an advertised controller with a missing or unreadable file still refuses.
-        listed = cursor / 'cgroup.controllers'
-        enabled = set(listed.read_text().split()) if not at_root and listed.is_file() else None
-        if (not at_root and (enabled is None or 'cpu' in enabled)) or (at_root and (cursor / 'cpu.max').exists()):
-            cpu_limit, period = (cursor / 'cpu.max').read_text().split()
+        cpu = controller_limit(cursor, 'cpu.max', 'cpu', mount)
+        if cpu is not None:
+            cpu_limit, period = cpu.split()
             if cpu_limit != 'max':
                 cpus = min(cpus, int(cpu_limit) / int(period))
-        if ((not at_root and (enabled is None or 'memory' in enabled))
-                or (at_root and (cursor / 'memory.max').exists())):
-            memory_limit = (cursor / 'memory.max').read_text().strip()
-            if memory_limit != 'max':
-                limit = int(memory_limit)
-                used = int((cursor / 'memory.current').read_text())
-                memory_total = min(memory_total, limit // 1048576)
-                available = min(available, max(0, limit - used) // 1048576)
+        memory_limit = controller_limit(cursor, 'memory.max', 'memory', mount)
+        if memory_limit is not None and memory_limit != 'max':
+            limit = int(memory_limit)
+            used = int((cursor / 'memory.current').read_text())
+            memory_total = min(memory_total, limit // 1048576)
+            available = min(available, max(0, limit - used) // 1048576)
         if at_root:
             break
         cursor = cursor.parent

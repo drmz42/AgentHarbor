@@ -87,3 +87,15 @@ python3 tests/systemd_acceptance.py --disposable-host --output /existing/directo
 ```
 
 This command deliberately creates transient user services, induces OOM inside its own limited unit, kills its exact interrupted CLI fixture and may stop its own remaining units. It must not be run on a shared application VPS without that host's operational gates and authorization. The flag is explicit acknowledgement, not evidence that a host is disposable. The successful CI log summary is recorded; the original full-systemd JSON report still needs archival and compatibility checking.
+
+## Inactive controller interfaces
+
+A normal systemd coordinator can run in a leaf with CPU/memory controllers
+not enabled by its parent. Admission accepts an absent local max interface
+only after readable `cgroup.subtree_control` and `cgroup.controllers` both prove
+the corresponding controller inactive. It continues through every ancestor and
+keeps all finite ancestor/namespace bounds. Enabled-but-missing interfaces,
+permission failures or unavailable proof still refuse admission. The payload
+gate remains stricter: real enrolled jobs must expose and satisfy every requested
+CPU/memory/swap/PID limit before execution. See the [kernel controller
+distribution contract](https://docs.kernel.org/admin-guide/cgroup-v2.html#controlling-controllers).

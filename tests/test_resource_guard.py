@@ -87,13 +87,16 @@ class GuardTests(unittest.TestCase):
             (path / 'memory.max').write_text('max\n')
             (path / 'memory.current').write_text('0\n')
         (leaf.parent / 'cgroup.controllers').write_text('cpu memory pids\n')
+        # Kernel supplies subtree-control files for these inactive levels.
+        (unit.parent / 'cgroup.subtree_control').write_text('memory pids\n')
+        (leaf.parent / 'cgroup.subtree_control').write_text('memory pids\n')
         with patch.object(guard.os, 'sched_getaffinity', return_value={0, 1, 2, 3}), \
              patch.object(guard.os, 'getloadavg', return_value=(0, 0, 0)):
             result = guard.sample(proc, mount)
             self.assertEqual((result['effective_cpus'], result['memory_total_mib'], result['memory_available_mib']),
                              (0.5, 512, 112))
             (unit / 'cgroup.controllers').write_text('cpu memory pids\n')
-            with self.assertRaises(FileNotFoundError):  # advertised controller without its file still refuses
+            with self.assertRaises((FileNotFoundError, ValueError)):  # advertised controller without its file still refuses
                 guard.sample(proc, mount)
             (unit / 'cgroup.controllers').write_text('memory pids\n')
             (unit / 'memory.max').write_text(str(256 * 1048576))
@@ -101,6 +104,61 @@ class GuardTests(unittest.TestCase):
             (unit / 'memory.current').unlink()
             with self.assertRaises(FileNotFoundError):
                 guard.sample(proc, mount)
+
+    def inactive_leaf(self):
+        proc, mount, leaf = self.fixture_cgroup()
+        (leaf / 'cpu.max').unlink()
+        (leaf / 'memory.max').unlink()
+        (leaf / 'cgroup.controllers').write_text('pids io')
+        (leaf.parent / 'cgroup.subtree_control').write_text('pids io')
+        return proc, mount, leaf
+
+    def test_proven_inactive_leaf_keeps_all_ancestor_limits(self):
+        proc, mount, leaf = self.inactive_leaf()
+        with patch.object(guard.os, 'sched_getaffinity', return_value={0, 1, 2, 3}), \
+             patch.object(guard.os, 'getloadavg', return_value=(0, 0, 0)):
+            result = guard.sample(proc, mount)
+        self.assertEqual(result['effective_cpus'], 0.5)
+        self.assertEqual(result['memory_total_mib'], 512)
+        self.assertEqual(result['memory_available_mib'], 112)
+        # Admission sampling does not relax the gate inside an actual payload.
+        with self.assertRaises(OSError): guard.verified_limits(50, 512, 128, proc, mount)
+
+    def test_missing_enabled_controller_is_not_treated_as_unlimited(self):
+        proc, mount, leaf = self.inactive_leaf()
+        for file in (leaf.parent / 'cgroup.subtree_control', leaf / 'cgroup.controllers'):
+            original = file.read_text(); file.write_text('cpu memory')
+            with self.assertRaises(ValueError): guard.sample(proc, mount)
+            file.write_text(original)
+
+    def test_missing_controller_proof_preserves_refusal(self):
+        proc, mount, leaf = self.inactive_leaf()
+        (leaf / 'cgroup.controllers').unlink()
+        with self.assertRaises(OSError): guard.sample(proc, mount)
+
+    def test_permission_error_never_becomes_inactive_controller(self):
+        proc, mount, leaf = self.fixture_cgroup()
+        original = Path.read_text
+        def read(path, *args, **kwargs):
+            if path == leaf / 'cpu.max': raise PermissionError('fixture')
+            return original(path, *args, **kwargs)
+        with patch.object(Path, 'read_text', read), self.assertRaises(OSError):
+            guard.sample(proc, mount)
+
+    def test_inactive_intermediate_group_still_reads_root_namespace_bounds(self):
+        proc, mount, leaf = self.inactive_leaf()
+        (leaf.parent / 'cpu.max').unlink()
+        (leaf.parent / 'memory.max').unlink()
+        (leaf.parent / 'cgroup.controllers').write_text('pids io')
+        (mount / 'cgroup.subtree_control').write_text('pids io')
+        (mount / 'cpu.max').write_text('25000 100000')
+        (mount / 'memory.max').write_text(str(256 * 1048576))
+        (mount / 'memory.current').write_text(str(100 * 1048576))
+        with patch.object(guard.os, 'sched_getaffinity', return_value={0, 1, 2, 3}):
+            result = guard.sample(proc, mount)
+        self.assertEqual(result['effective_cpus'], 0.25)
+        self.assertEqual(result['memory_total_mib'], 256)
+        self.assertEqual(result['memory_available_mib'], 156)
 
     def test_payload_gate_refuses_missing_or_weaker_limits(self):
         proc, mount, leaf = self.fixture_cgroup()
