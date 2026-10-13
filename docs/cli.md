@@ -36,7 +36,7 @@ Budgets and resource thresholds live in `.agentharbor/config.json`. Defaults are
 
 That paragraph describes the older advisory `resources` command. Resource Guard has a separate per-user `policy.json` and ancestor-cgroup-aware admission; see [its contract](resource-guard.md).
 
-Init can leave partial local state if a filesystem write fails. It deliberately refuses a retry that would overwrite that state; inspect the exact project paths and recover manually. State is not a backup. Copy it securely before a future schema upgrade; unknown schema versions are refused.
+Init can leave partial local state if a filesystem write fails. A normal retry still refuses existing state. Current clients journal template materialization after core state is complete: use `onboard preview-recover` then `onboard recover --review TOKEN` with the same owner/reason to fill missing recorded templates. Older, unjournaled or incomplete core state requires manual owner review. See [recovery](recovery.md). State is not a backup. Copy it securely before a future schema upgrade; unknown schema versions are refused.
 
 Inventory lives under `.agentharbor/inventory/` and does not change the task schema. Its compact default differs from alpha.2 bare inventory; use `--full` for raw data. See [the inventory contract](inventory.md).
 

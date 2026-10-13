@@ -22,6 +22,7 @@ import web_panel
 import maintenance
 import project_backup
 import project_doctor
+import init_recovery
 import work_cycle
 
 VERSION = '0.1.0-alpha.3'
@@ -143,12 +144,14 @@ def _initialize(root, review=None):
         CREATE TABLE artifacts(path TEXT PRIMARY KEY,policy TEXT NOT NULL,reason TEXT NOT NULL,
                                owner TEXT NOT NULL,release_when TEXT NOT NULL,recipe TEXT NOT NULL);
         ''')
+    journal = init_recovery.prepare(root, SOURCE, destinations, collisions)
     for src, dst in destinations:
         if review is not None and dst.exists():
             dst = confined(root, '.agentharbor/template-candidates/' + str(src.relative_to(SOURCE / 'templates')))
         dst.parent.mkdir(parents=True, exist_ok=True)
         with dst.open('x') as handle:
             handle.write(src.read_text())
+    init_recovery.finish(root, journal)
     return {'initialized': str(root), 'version': VERSION, 'templates': len(files),
             'preserved': collisions, 'manual_review_required': bool(collisions)}
 
@@ -337,6 +340,12 @@ def parser():
     onboarding = commands.add_parser('onboard').add_subparsers(dest='action', required=True)
     onboarding.add_parser('preview')
     onboarding.add_parser('apply').add_argument('--review', required=True)
+    for action in ('preview-recover', 'recover'):
+        recovery = onboarding.add_parser(action)
+        recovery.add_argument('--owner', required=True)
+        recovery.add_argument('--reason', required=True)
+        if action == 'recover':
+            recovery.add_argument('--review', required=True)
     commands.add_parser('doctor')
     backups = commands.add_parser('backup').add_subparsers(dest='action', required=True)
     backups.add_parser('list')
@@ -466,7 +475,10 @@ def main(argv=None):
         if args.command == 'init':
             result = initialize(root)
         elif args.command == 'onboard':
-            result = onboarding_plan(root) if args.action == 'preview' else initialize(root, args.review)
+            if args.action in ('preview-recover', 'recover'):
+                result = init_recovery.execute(root, args, SOURCE, confined)
+            else:
+                result = onboarding_plan(root) if args.action == 'preview' else initialize(root, args.review)
         elif args.command == 'backup':
             result = project_backup.execute(root, args, confined, database)
         elif args.command == 'web':

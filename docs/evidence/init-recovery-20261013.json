@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "base_commit": "6d525e04bcf846b726d9175c355c0137f7ca21c0",
+  "source_sha256": {
+    "agentharbor.py": "7f308a51a928a6fa6b07728375c4dc24480ac143fb0a3735a61ad6bdbe271496",
+    "install.py": "a9f247022bae6ec84b1acdac790fc899539c6aebc4e2d6dff8854f01a7ce4112",
+    "init_recovery.py": "42b9bd1d75bb67887490560013b79e9cbf5bda0026db649747bdebba9e79acb4",
+    "tests/test_init_recovery.py": "d9f204fdde4524573ebbb0bd8cc4b21cd721f3276e9f3986cc3935c6b7742606",
+    "tests/test_onboarding.py": "d2d39f96ba1841a23fa4e830c5b39d755952aa07f742e7fdf21ce4869572ecec"
+  },
+  "native": {
+    "python": "3.14",
+    "tests": 207,
+    "result": "PASS"
+  },
+  "portable": {
+    "image": "python:3.12-slim",
+    "network": "none",
+    "cpu": 0.5,
+    "memory_mib": 256,
+    "pids": 64,
+    "recovery_tests": 14,
+    "result": "PASS"
+  },
+  "scope": "Synthetic interrupted template init/onboarding; no runtime database/config overwrite, no deletion or host activation.",
+  "limitations": [
+    "Older unjournaled state and incomplete core init are not automatically recovered.",
+    "Current source-template bytes must match the retained journal.",
+    "Latest private Tests/Systemd CI remains unconfirmed."
+  ]
+}

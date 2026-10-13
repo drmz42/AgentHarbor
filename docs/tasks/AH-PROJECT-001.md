@@ -243,3 +243,14 @@ because the image has no Git) and 13 installer/runtime checks. Source hashes
 and limits: `docs/evidence/project-doctor-20261013.json`.
 Services/ports/TLS/process checks and recovery actions remain unimplemented.
 No host service activation, stable release or CI acceptance is claimed.
+
+## Continuation 2026-10-13 — initialization recovery
+
+New clients journal template initialization after core schema-v1 state creation.
+Read-only preview and exact-reviewed recovery fill only missing recorded files,
+protect owner contracts and private candidates, retain task/workspace/config
+bytes and tolerate a second interruption. Fourteen injected-interruption and
+preservation fixtures passed. Older unjournaled or incomplete core init,
+unknown schemas and SQLite journal states remain refused for manual review.
+207 native tests and all 14 recovery checks on bounded networkless Python 3.12
+passed. Source-bound evidence: `docs/evidence/init-recovery-20261013.json`.
