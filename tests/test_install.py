@@ -1,0 +1,150 @@
+import concurrent.futures
+import contextlib
+import io
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import install as installer
+
+
+class InstallerTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.base = Path(self.temp.name)
+        self.prefix = self.base / 'installed'
+
+    def apply(self, operation='install'):
+        plan = installer.plan(self.prefix, operation)
+        return installer.apply(self.prefix, operation, plan['review'])
+
+    def test_install_launcher_and_project_state_survive_uninstall(self):
+        project = self.base / 'project'
+        project.mkdir()
+        result = self.apply()
+        command = [str(self.prefix / 'bin/agentharbor'), '--project', str(project)]
+        subprocess.run([*command, 'init'], check=True, capture_output=True, timeout=10)
+        created = subprocess.run([*command, 'tasks', 'add', '--title', 'Keep task'],
+                                 check=True, capture_output=True, text=True, timeout=10)
+        task = json.loads(created.stdout)
+        state = (project / '.agentharbor/state.sqlite3').read_bytes()
+        self.assertEqual(installer.load(self.prefix)[0]['active'], result['release'])
+        self.apply('uninstall')
+        self.assertFalse(self.prefix.exists())
+        self.assertEqual((project / '.agentharbor/state.sqlite3').read_bytes(), state)
+        self.assertIn(task['id'].encode(), state)
+
+    def test_preview_writes_nothing_and_stale_review_refused(self):
+        plan = installer.plan(self.prefix, 'install')
+        self.assertFalse(self.prefix.exists())
+        self.prefix.mkdir()
+        with self.assertRaises(ValueError):
+            installer.apply(self.prefix, 'install', plan['review'])
+        self.assertEqual(list(self.prefix.iterdir()), [])
+
+    def test_modified_managed_file_blocks_update_and_uninstall(self):
+        self.apply()
+        manifest, _ = installer.load(self.prefix)
+        modified = self.prefix / 'releases' / manifest['active'] / 'agentharbor.py'
+        modified.write_text('Owner edit')
+        for operation in ('update', 'uninstall'):
+            with self.assertRaises(ValueError):
+                installer.plan(self.prefix, operation)
+        self.assertEqual(modified.read_text(), 'Owner edit')
+
+    def test_unknown_files_survive_update_and_uninstall(self):
+        self.apply()
+        unknown = self.prefix / 'notes.txt'
+        unknown.write_text('Unique notes')
+        self.apply('update')
+        self.assertEqual(unknown.read_text(), 'Unique notes')
+        self.apply('uninstall')
+        self.assertEqual(unknown.read_text(), 'Unique notes')
+        self.assertFalse((self.prefix / 'manifest.json').exists())
+
+    def test_update_retains_old_release_and_changes_launcher_version(self):
+        first = self.apply()
+        source = self.base / 'source'
+        source.mkdir()
+        for name in installer.MODULES:
+            shutil.copyfile(installer.SOURCE / name, source / name)
+        shutil.copytree(installer.SOURCE / 'templates', source / 'templates')
+        cli = source / 'agentharbor.py'
+        cli.write_text(cli.read_text().replace("VERSION = '0.1.0-alpha.3'", "VERSION = '0.1.0-alpha.99'"))
+        with patch.object(installer, 'SOURCE', source):
+            result = self.apply('update')
+        self.assertNotEqual(first['release'], result['release'])
+        self.assertTrue((self.prefix / 'releases' / first['release']).is_dir())
+        version = subprocess.check_output([str(self.prefix / 'bin/agentharbor'), '--version'], text=True, timeout=10)
+        self.assertEqual(version.strip(), '0.1.0-alpha.99')
+        installer.load(self.prefix)
+        self.apply('uninstall')
+        self.assertFalse(self.prefix.exists())
+
+    def test_symlink_file_and_prefix_refused(self):
+        self.apply()
+        manifest, _ = installer.load(self.prefix)
+        path = self.prefix / 'releases' / manifest['active'] / 'LICENSE'
+        path.unlink()
+        path.symlink_to(installer.SOURCE / 'LICENSE')
+        with self.assertRaises(ValueError):
+            installer.load(self.prefix)
+        alias = self.base / 'alias'
+        alias.symlink_to(self.prefix, target_is_directory=True)
+        with self.assertRaises(ValueError):
+            installer.plan(alias, 'update')
+
+    def test_manifest_cannot_own_files_outside_prefix(self):
+        self.apply()
+        path = self.prefix / 'manifest.json'
+        manifest = json.loads(path.read_text())
+        manifest['files']['../unique'] = installer.digest(b'unique')
+        path.write_text(json.dumps(manifest))
+        unique = self.base / 'unique'
+        unique.write_bytes(b'unique')
+        with self.assertRaises(ValueError):
+            installer.plan(self.prefix, 'uninstall')
+        self.assertEqual(unique.read_bytes(), b'unique')
+
+    def test_interrupted_update_keeps_active_release(self):
+        self.apply()
+        original, _ = installer.load(self.prefix)
+        source, version = installer.payload()
+        source['LICENSE'] += b'\nFixture\n'
+        with patch.object(installer, 'payload', return_value=(source, version)):
+            review = installer.plan(self.prefix, 'update')['review']
+            with patch.object(installer, 'atomic_manifest', side_effect=OSError('interrupted')):
+                with self.assertRaises(OSError):
+                    installer.apply(self.prefix, 'update', review)
+            self.assertEqual(installer.load(self.prefix)[0]['active'], original['active'])
+            with self.assertRaises(ValueError):
+                self.apply('update')
+        self.apply('uninstall')
+        self.assertTrue(self.prefix.exists())  # Unregistered interrupted-release files are preserved.
+
+    def test_concurrent_installs_only_one_succeeds(self):
+        review = installer.plan(self.prefix, 'install')['review']
+        def apply(_):
+            try:
+                installer.apply(self.prefix, 'install', review)
+                return True
+            except (OSError, ValueError):
+                return False
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            self.assertEqual(sorted(pool.map(apply, range(2))), [False, True])
+        installer.load(self.prefix)
+
+    def test_uninstall_stale_manifest_review_refused(self):
+        self.apply()
+        review = installer.plan(self.prefix, 'uninstall')['review']
+        path = self.prefix / 'manifest.json'
+        path.write_text(path.read_text() + ' ')
+        with self.assertRaises(ValueError):
+            installer.apply(self.prefix, 'uninstall', review)
+        self.assertTrue((self.prefix / 'bin/agentharbor').exists())

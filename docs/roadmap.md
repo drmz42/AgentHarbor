@@ -6,7 +6,7 @@ Working local task transactions, locked worktrees, artifact metadata, instructio
 
 ## Before 0.1.0
 
-- Existing-project onboarding with reviewed merges; beginner-oriented installer and upgrade/uninstall contracts.
+- Guided project-template upgrades and interrupted-install recovery. Alpha.3 adds reviewed first-time onboarding, a user-owned installer, atomic executable updates and manifest-owned uninstall; manual instruction merges remain explicit.
 - Task web panel with scoped authentication and acceptance evidence; crash/retry and recovery improvements.
 - Workspace lifecycle, overlap preflight, exact retention owners/review dates and guarded release.
 - Cleanup discovery with independent Git/process/lock/path revalidation; destructive modes require disposable preservation tests and explicit opt-in.
@@ -25,4 +25,4 @@ Adds a separate private per-user queue, CPU/memory/load admission budgets, ances
 
 ## 0.1.0-alpha.3 — Inventory candidate
 
-Adds local metadata adapters, explicit project discovery, private snapshots and scope-aware reviewed registry updates. Human annotations are preserved. No periodic service, remote discovery or automatic changes to live services.
+Adds local metadata adapters, explicit project discovery, private snapshots, scope-aware reviewed registry updates, existing-project onboarding and a reviewed user-owned installer. Human annotations are preserved. No periodic service, remote discovery or automatic changes to live services.

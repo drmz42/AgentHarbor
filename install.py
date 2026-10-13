@@ -1,0 +1,290 @@
+#!/usr/bin/env python3
+"""Install AgentHarbor into an explicit, dedicated user-owned directory."""
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import sys
+import tempfile
+
+SOURCE = Path(__file__).resolve().parent
+MAX_FILE = 2 * 1024 * 1024
+MAX_FILES = 200
+MODULES = ('agentharbor.py', 'resource_guard.py', 'host_inventory.py', 'LICENSE')
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def safe_path(root, name):
+    relative = Path(name)
+    if relative.is_absolute() or '..' in relative.parts or not relative.parts:
+        raise ValueError('Unsafe managed path')
+    path = root / relative
+    for item in (path, *path.parents):
+        if item.is_symlink():
+            raise ValueError('Symlink paths are refused')
+        if item == root.parent:
+            break
+    return path
+
+
+def read(path):
+    if not path.is_file() or path.stat().st_size > MAX_FILE:
+        raise ValueError('Missing, oversized or non-file installation input')
+    return path.read_bytes()
+
+
+def payload():
+    result = {name: read(safe_path(SOURCE, name)) for name in MODULES}
+    if not safe_path(SOURCE, 'templates').is_dir():
+        raise ValueError('Source templates are missing')
+    for path in sorted((SOURCE / 'templates').rglob('*')):
+        if path.is_symlink():
+            raise ValueError('Source template symlinks are refused')
+        if path.is_file():
+            name = str(path.relative_to(SOURCE))
+            result[name] = read(safe_path(SOURCE, name))
+    if len(result) > MAX_FILES:
+        raise ValueError('Too many installation files')
+    version = re.search(rb"^VERSION = '([^']+)'$", result['agentharbor.py'], re.M)
+    if version is None:
+        raise ValueError('Missing source version')
+    return result, version[1].decode('ascii')
+
+
+def release_id(files):
+    return digest(json.dumps({name: digest(data) for name, data in files.items()}, sort_keys=True).encode())
+
+
+def launcher():
+    return b'''#!/usr/bin/env python3
+import json, os, sys
+from pathlib import Path
+root = Path(__file__).resolve().parent.parent
+manifest = json.loads((root / 'manifest.json').read_text())
+release = manifest['active']
+if len(release) != 64 or any(c not in '0123456789abcdef' for c in release):
+    raise SystemExit('Invalid AgentHarbor installation manifest')
+os.execv(sys.executable, [sys.executable, '-B', str(root / 'releases' / release / 'agentharbor.py'), *sys.argv[1:]])
+'''
+
+
+def load(prefix):
+    raw = read(safe_path(prefix, 'manifest.json'))
+    manifest = json.loads(raw)
+    if (not isinstance(manifest, dict) or manifest.get('schema') != 1
+            or not isinstance(manifest.get('version'), str)
+            or not isinstance(manifest.get('files'), dict)
+            or not 1 <= len(manifest['files']) <= MAX_FILES * 20
+            or not re.fullmatch('[0-9a-f]{64}', manifest.get('active', ''))):
+        raise ValueError('Unsupported installation manifest')
+    releases = {}
+    for name, expected in manifest['files'].items():
+        if str(Path(name)) != name:
+            raise ValueError('Manifest paths must use canonical relative spelling')
+        if not isinstance(expected, str) or not re.fullmatch('[0-9a-f]{64}', expected):
+            raise ValueError('Invalid managed checksum')
+        if name != 'bin/agentharbor':
+            parts = Path(name).parts
+            if len(parts) < 3 or parts[0] != 'releases' or not re.fullmatch('[0-9a-f]{64}', parts[1]):
+                raise ValueError('Manifest contains an unsupported managed path')
+            leaf = '/'.join(parts[2:])
+            if leaf not in MODULES and not (leaf.startswith('templates/') and leaf.endswith('.md')):
+                raise ValueError('Manifest contains an unsupported payload file')
+            releases.setdefault(parts[1], {})[leaf] = expected
+        if digest(read(safe_path(prefix, name))) != expected:
+            raise ValueError('Managed file was changed; preserve it and repair manually: ' + name)
+    if manifest['files'].get('bin/agentharbor') != digest(launcher()):
+        raise ValueError('Unrecognized launcher')
+    for identity, files in releases.items():
+        if not set(MODULES).issubset(files) or digest(json.dumps(files, sort_keys=True).encode()) != identity:
+            raise ValueError('Release contents do not match their identity')
+    if manifest['active'] not in releases:
+        raise ValueError('Active release is missing')
+    if not os.access(prefix / 'bin/agentharbor', os.X_OK):
+        raise ValueError('Launcher is not executable')
+    return manifest, digest(raw)
+
+
+def normalize(prefix):
+    prefix = Path(os.path.abspath(prefix.expanduser()))
+    for part in (prefix, *prefix.parents):
+        if part.is_symlink():
+            raise ValueError('Installation prefix symlinks are refused')
+    if prefix == SOURCE or prefix in SOURCE.parents or SOURCE in prefix.parents:
+        raise ValueError('Installation must be separate from its source checkout')
+    if not prefix.parent.is_dir() or prefix.parent.stat().st_uid != os.getuid():
+        raise ValueError('Prefix parent must exist and belong to the current user')
+    if prefix.exists() and (not prefix.is_dir() or prefix.stat().st_uid != os.getuid()):
+        raise ValueError('Prefix must be a user-owned directory')
+    return prefix
+
+
+def plan(prefix, operation):
+    prefix = normalize(prefix)
+    if operation == 'install':
+        if prefix.exists():
+            raise ValueError('Install requires an absent dedicated directory; use update for an installation')
+        baseline, manifest = None, None
+    else:
+        manifest, baseline = load(prefix)
+    files, version = payload() if operation != 'uninstall' else ({}, None)
+    identity = release_id(files) if files else None
+    result = {'prefix': str(prefix), 'operation': operation, 'baseline': baseline,
+              'release': identity, 'version': version,
+              'previous_release': manifest['active'] if manifest else None,
+              'managed_files': len(manifest['files']) if operation == 'uninstall' else len(files) + 1,
+              'project_data': 'untouched', 'old_releases': 'retained until uninstall'}
+    result['review'] = digest(json.dumps(result, sort_keys=True).encode())
+    return result
+
+
+def write_file(path, data, mode=0o600):
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with path.open('xb') as handle:
+        os.chmod(path, mode)
+        handle.write(data)
+        handle.flush()
+        os.fsync(handle.fileno())
+
+
+def sync_directory(path):
+    descriptor = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
+def sync_tree(root):
+    for path in sorted((p for p in root.rglob('*') if p.is_dir()),
+                       key=lambda p: len(p.parts), reverse=True):
+        sync_directory(path)
+    sync_directory(root)
+
+
+def atomic_manifest(prefix, manifest):
+    with tempfile.NamedTemporaryFile(dir=prefix, prefix='.manifest-', delete=False) as handle:
+        temporary = Path(handle.name)
+        try:
+            handle.write(json.dumps(manifest, sort_keys=True, indent=2).encode() + b'\n')
+            handle.flush()
+            os.fsync(handle.fileno())
+            os.replace(temporary, prefix / 'manifest.json')
+        finally:
+            if temporary.exists():
+                temporary.unlink()
+    sync_directory(prefix)
+
+
+def apply(prefix, operation, review):
+    prefix = normalize(prefix)
+    descriptor = os.open(prefix.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        proposed = plan(prefix, operation)
+        if proposed['review'] != review:
+            raise ValueError('Stale installation review; preview again')
+        if operation == 'uninstall':
+            manifest, _ = load(prefix)
+            # Remove only checksum-verified owned files; unknown files and project data stay.
+            directories = set()
+            for name in manifest['files']:
+                path = safe_path(prefix, name)
+                path.unlink()
+                directories.update(p for p in path.parents if p != prefix and prefix in p.parents)
+            (prefix / 'manifest.json').unlink()
+            for directory in sorted(directories, key=lambda p: len(p.parts), reverse=True):
+                try:
+                    directory.rmdir()
+                except OSError:
+                    pass
+            try:
+                prefix.rmdir()
+            except OSError:
+                pass
+            return {'uninstalled': str(prefix), 'remaining_directory': prefix.exists(), 'project_data': 'untouched'}
+        files, version = payload()
+        identity = release_id(files)
+        if identity != proposed['release']:
+            raise ValueError('Source changed during installation; preview again')
+        if operation == 'install':
+            with tempfile.TemporaryDirectory(dir=prefix.parent, prefix='.agentharbor-install-') as temporary:
+                stage = Path(temporary) / 'installation'
+                stage.mkdir(mode=0o700)
+                owned = {}
+                for name, data in files.items():
+                    relative = 'releases/' + identity + '/' + name
+                    write_file(stage / relative, data)
+                    owned[relative] = digest(data)
+                write_file(stage / 'bin/agentharbor', launcher(), 0o700)
+                owned['bin/agentharbor'] = digest(launcher())
+                atomic_manifest(stage, {'schema': 1, 'active': identity, 'version': version, 'files': owned})
+                sync_tree(stage)
+                if prefix.exists():
+                    raise ValueError('Prefix appeared during installation')
+                os.rename(stage, prefix)
+                sync_directory(prefix.parent)
+        else:
+            manifest, _ = load(prefix)
+            new_names = {'releases/' + identity + '/' + name for name in files}
+            if len(set(manifest['files']) | new_names) > MAX_FILES * 20:
+                raise ValueError('Retained-release file budget reached; inspect the installation before updating')
+            release = safe_path(prefix, 'releases/' + identity)
+            if not release.exists():
+                with tempfile.TemporaryDirectory(dir=prefix, prefix='.agentharbor-update-') as temporary:
+                    stage = Path(temporary) / 'release'
+                    stage.mkdir(mode=0o700)
+                    for name, data in files.items():
+                        write_file(stage / name, data)
+                    sync_tree(stage)
+                    safe_path(prefix, 'releases').mkdir(mode=0o700, exist_ok=True)
+                    os.rename(stage, release)
+                    sync_directory(prefix / 'releases')
+            else:
+                # An unregistered release after an interrupted update is preserved for review.
+                if not any(name.startswith('releases/' + identity + '/') for name in manifest['files']):
+                    raise ValueError('Unregistered release exists; inspect it before updating')
+            for name, data in files.items():
+                manifest['files']['releases/' + identity + '/' + name] = digest(data)
+            manifest.update(active=identity, version=version)
+            atomic_manifest(prefix, manifest)
+        return {'installed': str(prefix), 'version': version, 'release': identity,
+                'launcher': str(prefix / 'bin/agentharbor'), 'project_data': 'untouched'}
+    finally:
+        os.close(descriptor)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('action', choices=('preview', 'apply', 'status'))
+    parser.add_argument('--prefix', required=True, type=Path)
+    parser.add_argument('--operation', choices=('install', 'update', 'uninstall'), default='install')
+    parser.add_argument('--review')
+    args = parser.parse_args(argv)
+    try:
+        if sys.version_info < (3, 11):
+            raise ValueError('Python 3.11+ is required')
+        if args.action == 'status':
+            manifest, _ = load(normalize(args.prefix))
+            result = {'version': manifest['version'], 'release': manifest['active'], 'integrity': 'verified'}
+        elif args.action == 'preview':
+            result = plan(args.prefix, args.operation)
+        else:
+            if not args.review:
+                raise ValueError('Apply requires the review token from preview')
+            result = apply(args.prefix, args.operation, args.review)
+        print(json.dumps(result, indent=2))
+        return 0
+    except (ValueError, OSError, KeyError, TypeError) as exc:
+        print(json.dumps({'error': str(exc) if isinstance(exc, ValueError) else type(exc).__name__}))
+        return 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

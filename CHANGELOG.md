@@ -2,6 +2,8 @@
 
 ## 0.1.0-alpha.3 — Unreleased
 
+- Added an explicit-prefix, standard-library installer with reviewed content-addressed updates, integrity checks, atomic active-version selection and manifest-owned uninstall. Project data and unknown installation files are preserved.
+
 - Added existing-project onboarding preview/apply with content-bound reviews, cooperative initialization locking and preserved owner instructions. Conflicting templates are private manual-review candidates; existing runtime state is never reset.
 
 - Added bounded system/user service and timer, mount/device, package/tool, explicit-project and optional local Docker metadata adapters.
