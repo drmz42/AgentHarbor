@@ -55,3 +55,7 @@ without discarding files or scopes. See [workspace contracts](workspaces.md).
 restore protective locking and retention after a recorded ready release was
 interrupted. Both require owner, path and complete retention fields; see
 [recovery contract](recovery.md).
+
+`cleanup discover [--limit N]` reports bounded registered-path metadata, Git/workspace
+protection and visible cwd/fd use. All paths remain ineligible for deletion; see
+[maintenance](maintenance.md).

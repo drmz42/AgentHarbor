@@ -18,6 +18,7 @@ import resource_guard
 import host_inventory
 import workspace_lifecycle
 import web_panel
+import maintenance
 
 VERSION = '0.1.0-alpha.3'
 SOURCE = Path(__file__).resolve().parent
@@ -403,7 +404,10 @@ def parser():
     for name in ('reason', 'owner'):
         register.add_argument('--' + name, required=True)
     register.add_argument('--release-when', default=''); register.add_argument('--recipe', default='')
-    commands.add_parser('cleanup').add_subparsers(dest='action', required=True).add_parser('preview')
+    cleanup = commands.add_parser('cleanup').add_subparsers(dest='action', required=True)
+    cleanup.add_parser('preview')
+    discovery = cleanup.add_parser('discover')
+    discovery.add_argument('--limit', type=int, choices=range(1, 101), default=20)
     return p
 
 
@@ -423,6 +427,8 @@ def main(argv=None):
             result = tasks(root, args)
         elif args.command == 'workspace':
             result = workspace(root, args)
+        elif args.command == 'cleanup' and args.action == 'discover':
+            result = maintenance.discover(root, args, confined, database)
         elif args.command in ('artifacts', 'cleanup'):
             result = artifacts(root, args)
         elif args.command == 'docs':

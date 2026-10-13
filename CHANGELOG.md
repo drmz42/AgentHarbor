@@ -2,6 +2,9 @@
 
 ## 0.1.0-alpha.3 — Unreleased
 
+- Added exact-reviewed orphan update recovery that verifies the complete staged source payload before manifest adoption. Unknown, modified, incomplete or linked data is preserved and refused.
+- Added bounded registered-artifact discovery with partial size/age metrics, sensitive/mount/symlink markers, Git/workspace protection and positive cwd/fd observations. No deletion eligibility is inferred.
+
 - Added a paged task board with next/previous navigation, state filters and Unicode literal-title search. Signed filter-bound cursors support queues beyond 100 tasks without timestamp-tie gaps; legacy list APIs remain compatible. Pages explicitly expose live-read semantics.
 
 - Added owner-reviewed recovery for recorded ready work left unlocked by an interrupted release. Restores the Git lock and retention while preserving files and edit scopes; other or foreign states fail closed. Includes injected failures on both release and recovery.
