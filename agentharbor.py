@@ -25,6 +25,7 @@ import project_doctor
 import init_recovery
 import template_upgrade
 import work_cycle
+import operator_reports
 
 VERSION = '0.1.0-alpha.3'
 SOURCE = Path(__file__).resolve().parent
@@ -471,6 +472,27 @@ def parser():
         note.add_argument('--' + name, default='')
     commands.add_parser('hook').add_argument('event', nargs='?', default='')
     commands.add_parser('mcp').add_subparsers(dest='action', required=True).add_parser('serve')
+    secrets = commands.add_parser('secrets').add_subparsers(dest='action', required=True)
+    scan = secrets.add_parser('scan'); scan.add_argument('--staged', action='store_true')
+    scan.add_argument('--path', action='append')
+    commands.add_parser('githooks').add_subparsers(dest='action', required=True).add_parser('install')
+    githook = commands.add_parser('githook')
+    githook.add_argument('kind', choices=('pre-commit', 'pre-push'))
+    githook.add_argument('git_args', nargs=argparse.REMAINDER)  # remote name/URL passed by Git; unused
+    commands.add_parser('agents')
+    commands.add_parser('audit').add_subparsers(dest='action', required=True).add_parser('host')
+    commands.add_parser('updates')
+    gate = commands.add_parser('gate'); gate.add_argument('--url', action='append', required=True)
+    usage = commands.add_parser('usage').add_subparsers(dest='action', required=True)
+    usage.add_parser('report').add_argument('--days', type=int, choices=range(1, 366), default=7)
+    n = commands.add_parser('notify').add_subparsers(dest='action', required=True)
+    for action in ('status', 'disable'):
+        n.add_parser(action)
+    n.add_parser('test').add_argument('--message', default='')
+    configure = n.add_parser('setup')
+    configure.add_argument('--format', choices=('json', 'slack', 'discord', 'telegram'), required=True)
+    configure.add_argument('--chat-id', default='')
+    configure.add_argument('--event', action='append', choices=('incident', 'manual'))
     return p
 
 
@@ -480,6 +502,13 @@ def main(argv=None):
         import harness_hooks  # reads hook JSON from stdin; always exits 0
         return harness_hooks.main()
     root = args.project.resolve()
+    if args.command == 'githook':
+        import secret_guard  # Git hook protocol: stderr messages and exit status only
+        try:
+            return secret_guard.githook(root, args.kind, '' if args.kind == 'pre-commit' else sys.stdin.read(1048576))
+        except (ValueError, OSError, subprocess.SubprocessError) as exc:
+            print('AgentHarbor githook failed closed: ' + type(exc).__name__, file=sys.stderr)
+            return 1
     if args.command == 'mcp':
         import harness_hooks, mcp_server
         if not (root / '.agentharbor').is_dir():
@@ -511,10 +540,33 @@ def main(argv=None):
             result = artifacts(root, args)
         elif args.command == 'cycle':
             result = work_cycle.execute(root, args, database, confined)
+            if args.action == 'incident-open':
+                import notify
+                try:
+                    result['notified'] = notify.send(root, 'incident', 'Incident opened: %s (%s)'
+                                                     % (args.title.strip()[:200], result['created']))['sent']
+                except (ValueError, OSError):
+                    result['notified'] = False
         elif args.command == 'handoff':
             result = work_cycle.handoff(root, args, database)
         elif args.command == 'docs':
             result = documentation(root)
+        elif args.command in ('secrets', 'githooks'):
+            import secret_guard
+            result = secret_guard.execute(root, args)
+        elif args.command == 'agents':
+            result = operator_reports.agents(root, database)
+        elif args.command == 'audit':
+            result = operator_reports.host_audit()
+        elif args.command == 'updates':
+            result = operator_reports.updates()
+        elif args.command == 'gate':
+            result = operator_reports.gate(args.url)
+        elif args.command == 'usage':
+            result = operator_reports.usage_report(root, database, args.days)
+        elif args.command == 'notify':
+            import notify
+            result = notify.execute(root, args)
         elif args.command == 'inventory':
             result = host_inventory.execute(root, args)
         elif args.command == 'inventory-schedule':
@@ -536,7 +588,7 @@ def main(argv=None):
         output(result)
         if args.command == 'guard' and args.action == 'run':
             return result['exit_code'] if 0 <= result['exit_code'] <= 255 else 1
-        return 1 if args.command == 'docs' and not result['ok'] else 0
+        return 1 if args.command in ('docs', 'secrets', 'gate') and not result['ok'] else 0
     except (ValueError, OSError, sqlite3.Error, subprocess.SubprocessError, KeyError, TypeError) as exc:
         # Never dump command output: it may contain private repository configuration.
         output({'error': str(exc) if isinstance(exc, ValueError) else type(exc).__name__, 'command': args.command})

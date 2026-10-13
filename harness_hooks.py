@@ -215,10 +215,30 @@ def automatic_handoff(event, root):
         finally:
             db.close()
     work_cycle.write_handoff(root, packet)
+    if event.get('hook_event_name') == 'SessionEnd' and event.get('transcript_path'):
+        import operator_reports
+        try:
+            operator_reports.record_session_usage(root, event.get('session_id'), event['transcript_path'])
+        except (OSError, ValueError, sqlite3.Error):
+            pass  # usage is advisory; never fail session end
     return None
 
 
-HANDLERS = {'PreToolUse': pre_tool_use, 'SessionStart': session_start,
+def post_tool_use(event, root):
+    """Warn when a tool result looks like it contains a credential; the value is never echoed."""
+    import secret_guard
+    response = event.get('tool_response')
+    text = response if isinstance(response, str) else json.dumps(response, ensure_ascii=False)[:200000]
+    findings = secret_guard.scan_text(text[:200000], 'tool output')
+    if not findings:
+        return None
+    kinds = sorted({f['pattern'] for f in findings})
+    return {'hookSpecificOutput': {'hookEventName': 'PostToolUse', 'additionalContext':
+            'AgentHarbor: the last tool output looks like it contains a credential (%s). Do not repeat, log, '
+            'commit or send it; tell the owner it may need rotation if it was exposed.' % ', '.join(kinds)}}
+
+
+HANDLERS = {'PreToolUse': pre_tool_use, 'PostToolUse': post_tool_use, 'SessionStart': session_start,
             'PreCompact': automatic_handoff, 'SessionEnd': automatic_handoff}
 
 

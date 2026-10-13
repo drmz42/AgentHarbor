@@ -1,5 +1,5 @@
 ---
-description: Check AgentHarbor runtime, project state, docs and resources
+description: Check AgentHarbor runtime, project, host hardening and updates
 ---
 
-Call `ah_doctor`, `ah_docs_check` and `ah_resources`. Report in at most 6 lines: what is wrong, the exact next command to fix it, and what is fine. Do not change anything.
+Call `ah_doctor`, `ah_docs_check`, `ah_resources`, `ah_host_audit` and `ah_updates`. Report in at most 8 lines: each problem in plain language with the exact next command, then one line of what is fine. Change nothing; SSH/firewall advice must remind the owner to keep a second session open.

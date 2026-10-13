@@ -2,6 +2,8 @@
 
 ## 0.1.0-alpha.3 — Unreleased
 
+- Added operator tools: credential-pattern scanning with installable pre-commit/pre-push Git hooks (also blocking force pushes and ref deletion), a PostToolUse credential-output warning, agent coordination view, read-only host hardening audit and update report, single-shot deploy HTTP gate with a deploy recipe template, per-task token usage from session transcripts, and opt-in private webhook notifications for incidents. Plugin commands `/ah-onboard` and `/ah-status`.
+
 - Added reviewed existing-project template/default upgrades, private preserved originals and forward recovery of complete staged interrupted upgrades. Owner edits remain merge candidates; databases and existing configuration values are preserved.
 
 - Added reviewed recovery for interrupted journaled initialization/onboarding. Only missing recorded templates are created; runtime state and existing owner files stay intact. Unknown or changed inputs are preserved and refused.

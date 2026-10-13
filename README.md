@@ -20,6 +20,7 @@ Tasks, workspaces, documentation and safe maintenance for AI coding agents on sh
 - Advisory resource policy and preservation reports.
 - Work cycle: task intent (why/success), specs, review evidence before done, incident reviews that close only with a follow-up, and handoff packets. See [the work cycle](docs/work-cycle.md).
 - Local stdio MCP server, a Claude Code plugin (hooks, commands, skills) and a destructive-command/edit-scope guard. See [harness integration](docs/harnesses.md).
+- Beginner guards and reports: secret scanning with Git pre-commit/pre-push hooks, agent coordination view, host hardening audit, update report, deploy HTTP gate, token usage per task and opt-in webhook notifications. See [operator tools](docs/operator-tools.md).
 - Opt-in Resource Guard: a shared per-user FIFO admission queue, configurable reserves and budgets, CPU/RAM/PID/runtime limits, and an in-unit check before executing the requested command.
 
 ## Quick start

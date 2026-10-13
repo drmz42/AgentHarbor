@@ -94,6 +94,22 @@ TOOLS = {
     'ah_handoff_latest': ('Read the latest handoff packet.', {}, [], lambda a: ['handoff', 'latest']),
     'ah_docs_check': ('Check instruction/skill budgets and local links.', {}, [], lambda a: ['docs', 'check']),
     'ah_resources': ('Advisory memory/load snapshot against project thresholds.', {}, [], lambda a: ['resources']),
+    'ah_agents': ('Who is working: agent processes, claimed tasks, open workspaces and their reserved scopes.',
+                  {}, [], lambda a: ['agents']),
+    'ah_secrets_scan': ('Scan staged changes or project paths for credential patterns; values are never shown.',
+                        {'staged': {'type': 'boolean'},
+                         'paths': {'type': 'array', 'items': {'type': 'string'}, 'minItems': 1, 'maxItems': 20}}, [],
+                        lambda a: ['secrets', 'scan'] + (['--staged'] if a.get('staged') else [])
+                        + [x for p in a.get('paths', []) for x in ('--path', p)]),
+    'ah_host_audit': ('Read-only host hardening advice: SSH, firewall, open ports, security updates, swap.',
+                      {}, [], lambda a: ['audit', 'host']),
+    'ah_updates': ('Read-only count of pending OS package and security updates.', {}, [], lambda a: ['updates']),
+    'ah_gate_check': ('Single-shot HTTP status gate, e.g. before/after a deploy. Items: URL or URL=STATUS.',
+                      {'urls': {'type': 'array', 'items': {'type': 'string'}, 'minItems': 1, 'maxItems': 20}},
+                      ['urls'], lambda a: ['gate'] + [x for u in a['urls'] for x in ('--url', u)]),
+    'ah_usage_report': ('Token usage recorded from harness sessions, per claimed task.',
+                        {'days': {'type': 'integer', 'minimum': 1, 'maximum': 365}}, [],
+                        lambda a: ['usage', 'report', '--days', str(a.get('days', 7))]),
 }
 
 

@@ -21,6 +21,7 @@ Invoke `python3 agentharbor.py --project PROJECT COMMAND`. Project selection pre
 | `handoff write`, `handoff latest` | Private handoff packets under `.agentharbor/handoffs/` |
 | `hook` | Harness hook event on stdin, decision JSON on stdout; always exits 0; see [harness integration](harnesses.md) |
 | `mcp serve` | Local stdio MCP server over the same CLI transactions |
+| `secrets scan`, `githooks install`, `agents`, `audit host`, `updates`, `gate`, `usage report`, `notify ...` | Operator reports and guards; see [operator tools](operator-tools.md) |
 | `docs check` | Checks bundled documentation paths, budgets, local file links and skill frontmatter |
 | `inventory [scan] [--project-root PATH] [--containers] [--save] [--full]` | Bounded local metadata adapters; compact default, optional private snapshot or raw JSON |
 | `inventory preview --snapshot PATH [--limit N] [--full]` | Read-only complete-update token, changes and explicit omitted count |

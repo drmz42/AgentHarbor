@@ -189,13 +189,14 @@ SHA rather than treating the implementation SHA as the repository's future tip.
 10. Prepare the exact reviewed alpha.3 tag, changelog and subsequent v0.1.0 release
     when acceptance is satisfied. Public visibility, public announcement and
     external publication remain separate owner decisions; no silent promotion.
-11. Owner additions 2026-10-13, beginner modules: plain-language `doctor` with
-    next commands; secret guard for commits and agent output; backups with
-    restore proof; exact-SHA deploy recipe with HTTP gates and rollback;
-    read-only host hardening audit; agent coordination view; token/cost meter;
-    opt-in notifications; onboarding interview; self-update/dependency report.
-    Git-hook equivalents of the guard for harnesses without hooks. Work cycle,
-    MCP server, Claude Code plugin and automatic handoff are implemented above.
+11. Owner additions 2026-10-13, beginner modules. Implemented: plain-language
+    `doctor`, private checkpoints, work cycle, MCP server, Claude Code plugin,
+    automatic handoff, secret guard with Git hooks, agent coordination view,
+    host hardening audit, update report, deploy HTTP gate and recipe template,
+    token usage per task, opt-in notifications and the `/ah-onboard` interview.
+    Remaining: restore proof for checkpoints into a disposable project, a
+    measured context benchmark, Codex/Gemini transcript usage import and
+    AgentHarbor self-update notice.
 
 ## Scope, safety and working rules
 

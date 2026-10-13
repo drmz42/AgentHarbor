@@ -22,7 +22,7 @@ class PluginPackageTests(unittest.TestCase):
 
     def test_hooks_and_mcp_use_the_shim(self):
         hooks = json.loads((PLUGIN / 'hooks/hooks.json').read_text())['hooks']
-        self.assertEqual(set(hooks), {'SessionStart', 'PreToolUse', 'PreCompact', 'SessionEnd'})
+        self.assertEqual(set(hooks), {'SessionStart', 'PreToolUse', 'PostToolUse', 'PreCompact', 'SessionEnd'})
         for groups in hooks.values():
             for group in groups:
                 for hook in group['hooks']:

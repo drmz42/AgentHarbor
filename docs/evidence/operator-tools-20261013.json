@@ -1,0 +1,26 @@
+{
+  "kind": "operator-tools-acceptance",
+  "recorded_at": "2026-10-13T19:35:16.595378+00:00",
+  "source_sha256": {
+    "secret_guard.py": "7829cb262b34370f601261324e6c6ecc4eeaefb9a5b7a48d180d55777f0db5d2",
+    "operator_reports.py": "c730cbfacc06be00c8f45269182ed5a1ee4240e1d6dac315f33b218717ac1e89",
+    "notify.py": "bb424a9e8f5e183ea169e82b564cbb1da66e2d6b05f7991909492f817702a476",
+    "harness_hooks.py": "89845b054cbb60bbf9be49dd9bac4d864674cabab36bcc3ba4a9f529efdb22b2",
+    "mcp_server.py": "8b0b54ec62bd1ce774265cc227b3941b5156d37b5bbd34754cf13c0daf0f8a2c",
+    "agentharbor.py": "8a9ba9b40c0b8d362abaa03fdbca40fc0bbe127ee49560a69391901b649b08d1",
+    "plugins/claude-code/hooks/hooks.json": "89ab8bd79c43dc12a1771b1d43abd5c89ecca0df48ed25cf7bf51fd2996d489b"
+  },
+  "checks": {
+    "unit_tests": 205,
+    "claude_plugin_validate": "passed",
+    "projected_always_on_tokens": 720,
+    "headless_post_tool_use_credential_warning": true,
+    "credential_value_not_repeated": true,
+    "mcp_ah_agents": true,
+    "git_pre_commit_blocked_credential": true,
+    "session_usage_recorded": true,
+    "installed_runtime_git_hooks": true,
+    "false_positive_check": "0 findings on a real ops/scripts/docs tree after code-literal rule"
+  },
+  "scope": "disposable Git project, temporary runtime prefix and synthetic credential; no operational data"
+}

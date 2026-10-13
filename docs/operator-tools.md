@@ -1,0 +1,25 @@
+# Operator tools
+
+Read-only reports and guards that remove common beginner pain. None of them
+changes the host; outbound network use is limited to `gate` and opt-in `notify`.
+
+| Command | What it does |
+| --- | --- |
+| `secrets scan [--staged] [--path P]...` | Credential-pattern scan of staged files or paths (AWS, GitHub, Anthropic/OpenAI, Slack, Google, Stripe, Telegram, JWT, URL passwords, private keys, assigned secrets, credential file names). Shows file, line and pattern, never the value. Exit 1 on findings. Mark a false positive with `agentharbor:allow-secret` on the line. |
+| `githooks install` | Adds `pre-commit` (staged secret scan) and `pre-push` (blocks force pushes, ref deletion and new commits with credential patterns) to the repository's hooks directory. Existing hooks are kept unchanged and reported. These hooks give Codex, Gemini CLI and humans the guard Claude Code gets from plugin hooks. Owner bypass for one run: `AGENTHARBOR_SKIP_GITHOOK=1`. |
+| `agents` | Running agent CLIs (claude, codex, gemini, opencode, aider, cursor-agent, goose, amp, qwen) with user, minutes and working directory where readable; claimed tasks; open workspaces with reserved scopes and whether the path still exists. Owner labels are not authenticated identities. |
+| `audit host` | SSH root/password login, firewall state, services listening on all interfaces, automatic security updates, brute-force protection, pending reboot and swap, each with plain advice and the next command. Root-only facts are reported as unknown. |
+| `updates` | Count of pending apt/dnf updates and security updates from the existing package lists, plus reboot flag. Nothing is refreshed or installed. |
+| `gate --url URL[=STATUS]...` | One GET per URL (1-20), 10 s timeout, redirects not followed, no retries; exit 1 if any status differs. Use before and after a deploy; see `docs/agentharbor/deploy.md`. |
+| `usage report [--days N]` | Token totals (input, output, cache write/read) recorded by the Claude Code plugin at session end from the session transcript, grouped by the tasks claimed at that time. No prices are assumed. |
+| `notify setup --format json\|slack\|discord\|telegram [--chat-id ID] [--event incident\|manual]` | Reads one https webhook URL from stdin into private `.agentharbor/notify.json` (0600; refused if readable by others). `notify test`, `notify status` (never shows the URL), `notify disable`. Incidents notify automatically when enabled. |
+
+The Claude Code plugin adds a `PostToolUse` warning when Bash, Read or WebFetch
+output looks like it contains a credential (the value is never repeated), and
+the `/ah-onboard`, `/ah-status` and extended `/ah-doctor` commands. MCP tools:
+`ah_agents`, `ah_secrets_scan`, `ah_host_audit`, `ah_updates`, `ah_gate_check`,
+`ah_usage_report`. Notification setup is deliberately not an MCP tool.
+
+Limits: pattern scans cannot prove absence of secrets; process discovery sees
+only names and may miss renamed binaries; usage covers harnesses that report
+transcripts (Claude Code today).
