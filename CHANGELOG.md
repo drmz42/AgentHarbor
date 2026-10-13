@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-alpha.3 — Unreleased
+
+- Added bounded system/user service and timer, mount/device, package/tool, explicit-project and optional local Docker metadata adapters.
+- Added private snapshots, compact summaries and exact-reviewed, locked atomic inventory registry updates.
+- Preserved human annotations and historical records; partial/unavailable or changed-scope observations do not infer absence.
+- Added inventory owner/skill templates and tests for confidentiality boundaries, scope drift, concurrent updates, stale previews and metadata budgets.
+- Bare inventory output is now compact; use `inventory scan --full` for the complete schema-v1 snapshot. No task-schema migration or VPS service change.
+
 ## 0.1.0-alpha.2 — 2026-10-13
 
 - Added opt-in Resource Guard with per-user FIFO admission, memory reserve, aggregate CPU/memory budgets and concurrency limits.

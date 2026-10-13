@@ -17,7 +17,10 @@ Invoke `python3 agentharbor.py --project PROJECT COMMAND`. Project selection pre
 | `artifacts register --path RELATIVE --policy reproducible --reason TEXT --owner NAME --recipe TEXT` | Records an explicit recipe as metadata; never executes it |
 | `artifacts list`, `cleanup preview` | Returns at most 100 registered policies; no sizing or deletion eligibility assessment |
 | `docs check` | Checks bundled documentation paths, budgets, local file links and skill frontmatter |
-| `inventory` | Reads local hardware and up to 200 systemd service names/states with a 10-second command timeout |
+| `inventory [scan] [--project-root PATH] [--containers] [--save] [--full]` | Bounded local metadata adapters; compact default, optional private snapshot or raw JSON |
+| `inventory preview --snapshot PATH [--limit N] [--full]` | Read-only complete-update token, changes and explicit omitted count |
+| `inventory apply --snapshot PATH --review TOKEN` | Locked atomic update of private machine facts, preserving human annotations and unseen partial-scope records |
+| `inventory status [--full]` | Compact reviewed-registry counts or explicit raw state |
 | `resources` | Applies configurable minimum available host memory and load-per-host-CPU thresholds to an advisory snapshot |
 | `guard [--state-dir PATH] init` | Creates private per-user queue and policy; no service installation |
 | `guard [--state-dir PATH] status` | Shows up to 100 recent jobs and admission policy |
@@ -29,3 +32,5 @@ Budgets and resource thresholds live in `.agentharbor/config.json`. Defaults are
 That paragraph describes the older advisory `resources` command. Resource Guard has a separate per-user `policy.json` and ancestor-cgroup-aware admission; see [its contract](resource-guard.md).
 
 Init can leave partial local state if a filesystem write fails. It deliberately refuses a retry that would overwrite that state; inspect the exact project paths and recover manually. State is not a backup. Copy it securely before a future schema upgrade; unknown schema versions are refused.
+
+Inventory lives under `.agentharbor/inventory/` and does not change the task schema. Its compact default differs from alpha.2 bare inventory; use `--full` for raw data. See [the inventory contract](inventory.md).

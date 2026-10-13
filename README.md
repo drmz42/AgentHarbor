@@ -2,16 +2,17 @@
 
 Tasks, workspaces, documentation and safe maintenance for AI coding agents on shared servers.
 
-**Version: 0.1.0-alpha.2.** This is a development foundation, not a complete VPS management platform. Python 3.11+ and Git are required; Linux is the initial target. No third-party Python packages, root privileges, daemon installation or network exposure are required. Optional guarded jobs additionally require systemd 254+, a reachable user manager and functioning cgroup v2 CPU/memory/PID controllers.
+**Version: 0.1.0-alpha.3.** This is a development foundation, not a complete VPS management platform. Python 3.11+ and Git are required; Linux is the initial target. No third-party Python packages, root privileges, daemon installation or network exposure are required. Optional guarded jobs additionally require systemd 254+, a reachable user manager and functioning cgroup v2 CPU/memory/PID controllers.
 
 ## What works
 
 - Local SQLite task transactions, stable IDs, exclusive cooperative claims, completion and event history.
 - Locked, isolated Git worktree creation and workspace discovery.
 - Artifact registration with reproducibility recipes or preservation conditions.
-- Project instruction, map, registry, handoff and four demand-loaded skill templates.
+- Project instruction, map, registry, handoff and five demand-loaded skill templates.
 - Configurable documentation character budgets, byte/word counts, local link and skill metadata checks.
-- Bounded read-only Linux memory, load, disk and systemd-service inventory.
+- Bounded local host, service/timer, mount/device, package/tool, explicit-project and optional container inventory.
+- Private inventory snapshots and reviewed atomic registry updates, preserving annotations and partial observations.
 - Advisory resource policy and preservation reports.
 - Opt-in Resource Guard: a shared per-user FIFO admission queue, configurable reserves and budgets, CPU/RAM/PID/runtime limits, and an in-unit check before executing the requested command.
 
@@ -31,6 +32,8 @@ python3 agentharbor.py --project /absolute/path/to/your/project tasks list
 The project directory must already exist. Init refuses existing generated template files or state; it never overwrites your AGENTS.md. Existing projects should review and merge the templates manually until merge-mode support is available. For Git projects, init adds only the private state exclusion to local Git info/exclude.
 
 Use the returned task ID with `tasks claim ID --owner YOUR_NAME`, then `tasks done ID --owner YOUR_NAME` after acceptance checks. See [the CLI guide](docs/cli.md) and [Russian quick start](docs/quickstart-ru.md).
+
+For server/project discovery, start with `inventory scan --save` after init. Then review the saved snapshot with `inventory preview` and apply its exact token when authorized. See [inventory coverage and privacy](docs/inventory.md). No real server snapshots or application data are included in this repository.
 
 ## Boundaries
 

@@ -13,8 +13,9 @@ import sys
 import time
 import uuid
 import resource_guard
+import host_inventory
 
-VERSION = '0.1.0-alpha.2'
+VERSION = '0.1.0-alpha.3'
 SOURCE = Path(__file__).resolve().parent
 
 
@@ -273,7 +274,15 @@ def parser():
     commands = p.add_subparsers(dest='command', required=True)
     commands.add_parser('init')
     commands.add_parser('doctor')
-    commands.add_parser('inventory')
+    inventory_command = commands.add_parser('inventory')
+    inventory_command.add_argument('action', choices=('scan', 'preview', 'apply', 'status'), nargs='?', default='scan')
+    inventory_command.add_argument('--project-root', action='append', default=[], type=Path)
+    inventory_command.add_argument('--containers', action='store_true')
+    inventory_command.add_argument('--save', action='store_true')
+    inventory_command.add_argument('--snapshot', type=Path)
+    inventory_command.add_argument('--review')
+    inventory_command.add_argument('--full', action='store_true')
+    inventory_command.add_argument('--limit', type=int, choices=range(1, 101), default=20)
     commands.add_parser('resources')
     guard = commands.add_parser('guard')
     guard.add_argument('--state-dir', type=Path)
@@ -329,7 +338,7 @@ def main(argv=None):
         elif args.command == 'docs':
             result = documentation(root)
         elif args.command == 'inventory':
-            result = inventory()
+            result = host_inventory.execute(root, args)
         elif args.command == 'resources':
             config = json.loads(confined(root, '.agentharbor/config.json').read_text())
             metrics = inventory()
@@ -349,7 +358,7 @@ def main(argv=None):
         if args.command == 'guard' and args.action == 'run':
             return result['exit_code'] if 0 <= result['exit_code'] <= 255 else 1
         return 1 if args.command == 'docs' and not result['ok'] else 0
-    except (ValueError, OSError, sqlite3.Error, subprocess.SubprocessError, KeyError) as exc:
+    except (ValueError, OSError, sqlite3.Error, subprocess.SubprocessError, KeyError, TypeError) as exc:
         # Never dump command output: it may contain private repository configuration.
         output({'error': str(exc) if isinstance(exc, ValueError) else type(exc).__name__, 'command': args.command})
         return 1
