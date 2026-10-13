@@ -23,6 +23,7 @@ EDIT_TOOLS = {'Edit', 'Write', 'MultiEdit', 'NotebookEdit'}
 # (decision, reason, pattern) evaluated against each shell command segment.
 BUILTIN_RULES = [
     ('deny', 'Hard reset discards uncommitted work; commit or stash first', r'\bgit\b.*\breset\b.*--hard\b'),
+    ('ask', 'Permanent cleanup purge requires explicit owner approval and a retained recovery copy', r'\bcleanup\s+purge\b'),
     ('deny', 'git clean deletes untracked files', r'\bgit\b.*\bclean\b.*\s-[a-zA-Z]*f'),
     ('deny', 'Force push rewrites shared history', r'\bgit\b.*\bpush\b.*(\s--force(-with-lease)?\b|\s-[a-zA-Z]*f\b|\s\+\S)'),
     ('deny', 'Branch deletion needs the owner', r'\bgit\b.*\bbranch\b.*\s(-D|-[a-zA-Z]*D[a-zA-Z]*|--delete\s+--force|--force\s+--delete)(\s|$)'),

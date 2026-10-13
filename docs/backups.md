@@ -39,3 +39,7 @@ authority from a review date, age or a successful checksum check.
 Schema-v1 checkpoints include the declared optional `task_dependencies` table.
 Isolated verification preserves dependency edges together with tasks; unsupported
 new tables still refuse capture and preserve the active database.
+
+The declared optional `cleanup_log` table is also captured, including pending
+recovery paths/hashes. This preserves obligations, not the external trash or
+recovery-file bytes: those copies need independent retention/recovery proof.

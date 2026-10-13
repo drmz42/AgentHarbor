@@ -116,3 +116,17 @@ class BackupTests(unittest.TestCase):
         before=state.read_bytes()
         with self.assertRaises(ValueError): self.create()
         self.assertEqual(state.read_bytes(),before)
+
+    def test_checkpoint_preserves_cleanup_recovery_obligations(self):
+        import cleanup_guard
+        with closing(ah.database(self.root)) as db, db:
+            cleanup_guard.tables(db)
+            db.execute('INSERT INTO cleanup_log(path,trash,owner,fingerprint,bytes,state,moved) VALUES (?,?,?,?,?,?,?)',
+                       ('build','.agentharbor/trash/example','fixture','a'*64,10,'trashed',1))
+        before=(self.root/'.agentharbor/state.sqlite3').read_bytes()
+        result=self.create();path=Path(result['created'])
+        self.assertEqual(b.verify(path)['rows']['cleanup_log'],1)
+        with closing(sqlite3.connect(path/'state.sqlite3')) as db:
+            self.assertEqual(db.execute('SELECT path,trash,state FROM cleanup_log').fetchone(),
+                             ('build','.agentharbor/trash/example','trashed'))
+        self.assertEqual((self.root/'.agentharbor/state.sqlite3').read_bytes(),before)

@@ -474,6 +474,8 @@ def parser():
     for action in ('restore', 'preview-purge', 'purge'):
         item = cleanup.add_parser(action)
         item.add_argument('--id', type=int, required=True); item.add_argument('--owner', required=True)
+        if action in ('preview-purge', 'purge'):
+            item.add_argument('--recovery-copy', type=Path)
         if action == 'purge':
             item.add_argument('--review', required=True)
     c = commands.add_parser('cycle').add_subparsers(dest='action', required=True)

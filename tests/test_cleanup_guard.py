@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import shutil
 import sys
 import tempfile
 import time
@@ -64,12 +65,15 @@ class CleanupGuardTests(unittest.TestCase):
         plan = self.preview()
         moved = self.call('cleanup', 'delete', '--path', 'build', '--owner', 'agent', '--review', plan['review'])[1]
         self.assertEqual(self.call('cleanup', 'preview-purge', '--id', str(moved['id']), '--owner', 'agent')[0], 1)
+        recovery = self.base / 'retained-copy'
+        held = self.root / '.agentharbor/trash'
+        shutil.copytree(next(held.iterdir()), recovery, symlinks=True)
         later = time.time() + cleanup_guard.HOLD_SECONDS + 5
         with patch('cleanup_guard.time.time', return_value=later):
-            purge = self.call('cleanup', 'preview-purge', '--id', str(moved['id']), '--owner', 'agent')[1]
-            self.assertEqual(self.call('cleanup', 'purge', '--id', str(moved['id']), '--owner', 'agent',
+            purge = self.call('cleanup', 'preview-purge', '--id', str(moved['id']), '--owner', 'agent', '--recovery-copy', str(recovery))[1]
+            self.assertEqual(self.call('cleanup', 'purge', '--id', str(moved['id']), '--owner', 'agent', '--recovery-copy', str(recovery),
                                        '--review', plan['review'])[0], 1)
-            self.assertEqual(self.call('cleanup', 'purge', '--id', str(moved['id']), '--owner', 'agent',
+            self.assertEqual(self.call('cleanup', 'purge', '--id', str(moved['id']), '--owner', 'agent', '--recovery-copy', str(recovery),
                                        '--review', purge['review'])[0], 0)
         self.assertEqual(list((self.root / '.agentharbor/trash').iterdir()), [])
         self.assertTrue(Path('/etc').is_dir())
@@ -127,21 +131,114 @@ class CleanupGuardTests(unittest.TestCase):
         self.assertEqual(status, 1)  # symlinked paths cannot even be registered
         self.assertEqual(self.call('cleanup', 'preview-delete', '--path', 'alias', '--owner', 'agent')[0], 1)
 
-    def test_uninspectable_other_users_block_only_reachable_paths(self):
+    def test_uninspectable_other_users_preserve_even_private_paths(self):
         with patch('cleanup_guard.processes_using', return_value=([], 0, 3)):
             os.chmod(self.base, 0o755)
             with patch('cleanup_guard.closed_to_others', return_value=False):
                 self.refused('cannot be inspected')
             with patch('cleanup_guard.closed_to_others', return_value=True):
-                self.assertTrue(self.preview()['eligible'])
+                self.assertFalse(self.preview()['eligible'])
         with patch('cleanup_guard.processes_using', return_value=([], 1, 0)):
-            plan = self.preview()
-            self.assertTrue(plan['eligible'])
-            self.assertIn('could not be inspected', plan['warnings'][0])
+            self.refused('your own processes')
         with patch('cleanup_guard.processes_using', return_value=([4242], 0, 0)):
             self.refused('in use by process ids [4242]')
         os.chmod(self.base, 0o700)
         self.assertTrue(cleanup_guard.closed_to_others(self.build))
+
+    def test_equal_size_change_with_restored_mtime_invalidates_review(self):
+        plan = self.preview()
+        file = self.build / 'sub/out.js'
+        before = file.stat()
+        file.write_text('y' * 1000)
+        os.utime(file, ns=(before.st_atime_ns, before.st_mtime_ns))
+        status, _ = self.call('cleanup', 'delete', '--path', 'build', '--owner', 'agent', '--review', plan['review'])
+        self.assertEqual(status, 1)
+        self.assertEqual(file.read_text(), 'y' * 1000)
+
+    def test_content_fingerprint_budget_refuses_without_moving(self):
+        with patch.object(cleanup_guard, 'MAX_FINGERPRINT_BYTES', 1):
+            plan = self.preview()
+        self.assertFalse(plan['eligible'])
+        self.assertTrue((self.build / 'sub/out.js').is_file())
+
+    def move_and_copy(self, hardlinks=False):
+        plan = self.preview()
+        status, moved = self.call('cleanup', 'delete', '--path', 'build', '--owner', 'agent', '--review', plan['review'])
+        self.assertEqual(status, 0)
+        held = next((self.root / '.agentharbor/trash').iterdir())
+        recovery = self.base / 'retained-copy'
+        shutil.copytree(held, recovery, symlinks=True, copy_function=os.link if hardlinks else shutil.copy2)
+        return moved, held, recovery
+
+    def test_purge_without_independent_matching_copy_preserves_trash(self):
+        moved, held, recovery = self.move_and_copy()
+        later = time.time() + cleanup_guard.HOLD_SECONDS + 5
+        with patch('cleanup_guard.time.time', return_value=later):
+            self.assertEqual(self.call('cleanup', 'preview-purge', '--id', str(moved['id']), '--owner', 'agent')[0], 1)
+            (recovery / 'sub/out.js').write_text('Changed copy')
+            self.assertEqual(self.call('cleanup', 'preview-purge', '--id', str(moved['id']), '--owner', 'agent',
+                                       '--recovery-copy', str(recovery))[0], 1)
+        self.assertEqual((held / 'sub/out.js').read_text(), 'x' * 1000)
+
+    def test_hardlinked_recovery_copy_is_refused(self):
+        moved, held, recovery = self.move_and_copy(hardlinks=True)
+        with patch('cleanup_guard.time.time', return_value=time.time() + cleanup_guard.HOLD_SECONDS + 5):
+            self.assertEqual(self.call('cleanup', 'preview-purge', '--id', str(moved['id']), '--owner', 'agent',
+                                       '--recovery-copy', str(recovery))[0], 1)
+        self.assertTrue(held.exists())
+
+    def test_active_or_unknown_trash_and_new_sensitive_data_preserved(self):
+        moved, held, recovery = self.move_and_copy()
+        command = ('cleanup', 'preview-purge', '--id', str(moved['id']), '--owner', 'agent', '--recovery-copy', str(recovery))
+        with patch('cleanup_guard.time.time', return_value=time.time() + cleanup_guard.HOLD_SECONDS + 5):
+            with (held / 'sub/out.js').open() as handle:
+                self.assertEqual(self.call(*command)[0], 1)
+            with (recovery / 'sub/out.js').open() as handle:
+                self.assertEqual(self.call(*command)[0], 1)
+            with patch.object(cleanup_guard, 'processes_using', return_value=([], 0, 1)):
+                self.assertEqual(self.call(*command)[0], 1)
+            (held / '.env').write_text('Preserve sensitive state')
+            self.assertEqual(self.call(*command)[0], 1)
+        self.assertTrue(held.exists())
+
+    def test_trash_listing_and_purge_preview_leave_database_unchanged(self):
+        state = self.root / '.agentharbor/state.sqlite3'
+        before = state.read_bytes()
+        self.assertEqual(self.call('cleanup', 'trash')[1]['trash'], [])
+        self.assertEqual(state.read_bytes(), before)
+        moved, held, recovery = self.move_and_copy()
+        before = state.read_bytes()
+        with patch('cleanup_guard.time.time', return_value=time.time() + cleanup_guard.HOLD_SECONDS + 5):
+            self.assertEqual(self.call('cleanup', 'preview-purge', '--id', str(moved['id']), '--owner', 'agent',
+                                       '--recovery-copy', str(recovery))[0], 0)
+        self.assertEqual(state.read_bytes(), before)
+
+    def test_interrupted_purge_keeps_discoverable_recovery_obligation(self):
+        moved, held, recovery = self.move_and_copy()
+        fields = ('--id', str(moved['id']), '--owner', 'agent', '--recovery-copy', str(recovery))
+        with patch('cleanup_guard.time.time', return_value=time.time() + cleanup_guard.HOLD_SECONDS + 5):
+            plan = self.call('cleanup', 'preview-purge', *fields)[1]
+            with patch.object(cleanup_guard.shutil, 'rmtree', side_effect=OSError('Injected interruption')):
+                self.assertEqual(self.call('cleanup', 'purge', *fields, '--review', plan['review'])[0], 1)
+        row = self.call('cleanup', 'trash')[1]['trash'][0]
+        self.assertEqual(row['state'], 'purge-pending')
+        self.assertEqual(row['recovery_path'], str(recovery))
+        self.assertTrue(recovery.exists())
+        self.assertTrue(held.exists())
+
+    def test_closed_descriptor_does_not_hide_another_active_descriptor(self):
+        proc = self.base / 'proc'; process = proc / '123'; descriptors = process / 'fd'
+        descriptors.mkdir(parents=True)
+        (process / 'cwd').symlink_to(self.base, target_is_directory=True)
+        (descriptors / '4').symlink_to(self.build / 'sub/out.js')
+        (descriptors / '5').symlink_to(self.base / 'missing')
+        original = os.readlink
+        def read(path, *args, **kwargs):
+            if Path(path) == descriptors / '5': raise FileNotFoundError('Closed descriptor')
+            return original(path, *args, **kwargs)
+        with patch.object(cleanup_guard.os, 'readlink', read):
+            users, _, _ = cleanup_guard.processes_using(self.build, proc)
+        self.assertEqual(users, [123])
 
 
 if __name__ == '__main__':
