@@ -16,6 +16,7 @@ import time
 import uuid
 import resource_guard
 import host_inventory
+import inventory_schedule
 import workspace_lifecycle
 import web_panel
 import maintenance
@@ -344,7 +345,7 @@ def parser():
     serve = web.add_parser('serve')
     serve.add_argument('--port', type=web_panel.port_number, default=8765)
     inventory_command = commands.add_parser('inventory')
-    inventory_command.add_argument('action', choices=('scan', 'preview', 'apply', 'status'), nargs='?', default='scan')
+    inventory_command.add_argument('action', choices=('scan', 'observe', 'preview', 'apply', 'status'), nargs='?', default='scan')
     inventory_command.add_argument('--project-root', action='append', default=[], type=Path)
     inventory_command.add_argument('--containers', action='store_true')
     inventory_command.add_argument('--save', action='store_true')
@@ -352,6 +353,11 @@ def parser():
     inventory_command.add_argument('--review')
     inventory_command.add_argument('--full', action='store_true')
     inventory_command.add_argument('--limit', type=int, choices=range(1, 101), default=20)
+    schedule = commands.add_parser('inventory-schedule')
+    schedule.add_argument('action', choices=('preview', 'apply'))
+    schedule.add_argument('--minutes', type=int, choices=range(5, 1441), default=60)
+    schedule.add_argument('--review')
+    schedule.add_argument('--guard-state-dir', type=Path)
     commands.add_parser('resources')
     guard = commands.add_parser('guard')
     guard.add_argument('--state-dir', type=Path)
@@ -444,6 +450,8 @@ def main(argv=None):
             result = documentation(root)
         elif args.command == 'inventory':
             result = host_inventory.execute(root, args)
+        elif args.command == 'inventory-schedule':
+            result = inventory_schedule.execute(root, args)
         elif args.command == 'resources':
             config = json.loads(confined(root, '.agentharbor/config.json').read_text())
             metrics = inventory()

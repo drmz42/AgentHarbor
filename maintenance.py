@@ -18,7 +18,7 @@ def mount_points():
     try:
         with Path('/proc/self/mountinfo').open('rb') as handle:
             raw = handle.read(2 * 1024 * 1024 + 1)
-        if len(raw) > 2 * 1024 * 1024:
+        if not raw or len(raw) > 2 * 1024 * 1024:
             return None
         result = set()
         for line in raw.decode().splitlines():

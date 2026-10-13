@@ -64,3 +64,7 @@ protection and visible cwd/fd use. All paths remain ineligible for deletion; see
 creates a private online database/config checkpoint and proves an isolated reopen.
 `backup list` and `backup verify ID` inspect retained checkpoints; active restore
 is not enabled. See [project backups](backups.md).
+
+`inventory observe` updates one private replaceable observation without modifying
+the reviewed registry. `inventory-schedule preview|apply --minutes N [--review TOKEN]`
+reviews/generates guarded user units without activation. See [periodic inventory](inventory-schedule.md).

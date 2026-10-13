@@ -17,8 +17,8 @@ operator's credentials, private configuration or real host/user data.
 
 Repository: https://github.com/drmz42/AgentHarbor . It is currently private.
 Runtime candidate version: `0.1.0-alpha.3`, still unreleased.
-Latest recorded implementation before this recovery increment: `39cadde6871917ca990aeb8c59000eccc472a459`.
-Recovery is included in the commit updating this task; inspect Git for its exact SHA.
+Checkpoint implementation: `8e2d069cfd9fb824e3e0f4a793a853ef6bf5707f`.
+Periodic observation and timer generation are included in the commit updating this report; inspect Git for its exact SHA.
 The commit adding this task changes documentation only; inspect Git for its exact
 SHA rather than treating the implementation SHA as the repository's future tip.
 
@@ -40,7 +40,7 @@ SHA rather than treating the implementation SHA as the repository's future tip.
   dirty files and scopes remain intact. Foreign locks, changed HEAD, missing paths
   and already released records are refused. See `docs/recovery.md`.
 - Artifact passports: retain with owner/release condition or a reproducibility
-  recipe stored as metadata. Cleanup currently reports policies, never deletes.
+  recipe stored as metadata. Cleanup now discovers bounded sizes, mount/symlink/sensitive markers, Git/workspace protection and positive process cwd/fd use. It never authorizes deletion.
 - Compact AGENTS starter; project map, service/artifact/decision/handoff/inventory
   owners; six demand-loaded skills for tasks, workspaces, maintenance, docs,
   resource jobs and inventory. Templates contain no original VPS/project data.
@@ -72,7 +72,24 @@ SHA rather than treating the implementation SHA as the repository's future tip.
   bounded JSON, no-store/CSP/framing protection and literal title rendering.
   No command runner, cleanup, deployment, public proxy or daemon routes.
 
+- Exact-reviewed orphan executable-update recovery verifies the complete staged
+  payload before adopting it; prior releases, unknown files and runtime data survive.
+- Private online database/config checkpoints with hashes, owner/retention receipts,
+  bounded creation and isolated reopen verification; no active restore.
+- One bounded private inventory observation cache and reviewed user timer files.
+  Generated jobs enroll through Guard; no registry auto-apply or service activation.
+
 ## Validation and evidence
+
+- This maintenance/checkpoint/scheduling increment: 140 native unit tests passed.
+  32 targeted installation/checkpoint/maintenance/scheduling tests and five orphan
+  recovery tests passed in a bounded networkless Python 3.12 container. User unit
+  syntax passed with a disposable runtime directory; no actual manager was started.
+  Fresh documentation/skill budgets passed. Evidence is source-bound in
+  `docs/evidence/maintenance-checkpoints-schedule-20261013.json`.
+- The disposable Systemd CI harness now includes a real timer -> Guard -> private
+  observation case, with exact fixture cleanup and preservation on uncertainty.
+  The latest CI result remains pending; generated unit syntax is not runtime acceptance.
 
 - Task-board pagination increment: 115 local tests passed; browser next/previous,
   state/search filtering and mobile width checks passed on 137 synthetic tasks.
@@ -116,7 +133,7 @@ SHA rather than treating the implementation SHA as the repository's future tip.
    broader Git unlock/database states and lost job runners. Ready-but-unlocked
    workspace preservation now has a tested reviewed recovery path. Preserve
    ambiguous files/locks/claims; test explicit owner-reviewed recovery paths.
-3. Build cleanup discovery and opt-in guarded deletion only after preservation
+3. Extend bounded cleanup discovery to opt-in guarded deletion only after preservation
    fixtures prove Git/process/lock/path/retention checks. Age, size, released state
    and a recorded recipe do not authorize deletion. Protect unique sources,
    active agents, credentials, project data and recovery points.
@@ -124,11 +141,12 @@ SHA rather than treating the implementation SHA as the repository's future tip.
    policy, capacity/reserves and disposable acceptance. Current Guard protects
    enrolled workloads, not arbitrary already-running processes or the entire VPS.
    Do not silently kill unknown workloads or claim overload can never occur.
-5. Extend inventory coverage with needed adapters and opt-in periodic scheduling,
+5. Confirm disposable periodic-scheduling acceptance and extend inventory adapters,
    owner/evidence review and drift detection. Partial discovery remains explicit;
    keep raw operational facts private and avoid remote/contact assumptions.
 6. Provide reviewed template/config upgrades for existing projects, supported
-   schema migrations and recovery backups. Executable update currently leaves
+   schema migrations and reviewed active restore. Online private checkpoints now
+   prove isolated reopening; external state recovery is still separate. Executable update leaves
    project templates and all runtime data untouched.
 7. Improve task-board pagination/filtering, evidence and dependency handling,
    crash/retry ergonomics and multi-user identity if needed. The local panel now supports paged task views, Unicode title search and state

@@ -14,6 +14,9 @@ Tasks, workspaces, documentation and safe maintenance for AI coding agents on sh
 - Configurable documentation character budgets, byte/word counts, local link and skill metadata checks.
 - Bounded local host, service/timer, mount/device, package/tool, explicit-project and optional container inventory.
 - Private inventory snapshots and reviewed atomic registry updates, preserving annotations and partial observations.
+- A bounded observation cache and reviewed optional periodic inventory units; activation is explicit.
+- Private online task/config checkpoints with hashes and isolated verification.
+- Bounded artifact sizing and Git/workspace/process-use discovery, with preservation by default.
 - Advisory resource policy and preservation reports.
 - Opt-in Resource Guard: a shared per-user FIFO admission queue, configurable reserves and budgets, CPU/RAM/PID/runtime limits, and an in-unit check before executing the requested command.
 

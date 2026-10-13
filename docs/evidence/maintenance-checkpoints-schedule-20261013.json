@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "date": "2026-10-13",
+  "scope": "local synthetic maintenance, private checkpoints and optional scheduling; no VPS daemon activation",
+  "source_sha256": {
+    "agentharbor.py": "5d11d875f1ab3384b212a5b9e845803a7c0cb74ab8e2f74958f0cdb4fd06dec8",
+    "host_inventory.py": "015a73e553a3221e27373897d339294dfb35d78541cc371bf0e632d692dddc5c",
+    "install.py": "986467e8a8cecf2f438c481ba934d689906d9e89bb8ea6ede325884c28f2d0d7",
+    "inventory_schedule.py": "6f0c7685e6268923ce562d86eb55257fa724ad58bbfa2917765babb53ab7936b",
+    "maintenance.py": "2766b51b434d480dd6460bbd554587f1bd80620127da7d644a1b133b991c3534",
+    "project_backup.py": "3c997386eb054bcdc150094b3328e25e01e06956a7a981ffe321b78a7b6f3893",
+    "resource_guard.py": "e6055eece3317a6ab695daa104d64fe0876d32cb00254164b0eb2275acbf4199",
+    "tests/systemd_acceptance.py": "bfa610819a59d3b652a7196fc649536c6648f412b711c6da217ec7823366c677",
+    "tests/test_agentharbor.py": "d1ac493451c3201316298303e520a04f773b18f48f1e6a9546d2a954d9582c02",
+    "tests/test_edit_scopes.py": "18fded64c2d08afc97897e29f877bad432b8f26f83c750533036c85db4fbbdb5",
+    "tests/test_host_inventory.py": "b352892e8b515a7c68cb4fedbc8db3a8a26508b63a36135c6e2abb1eebee467c",
+    "tests/test_install.py": "b9b64dbd660b879a6ade9c770b2fdca7ecbebb18cebb1401af1b8512c632ac82",
+    "tests/test_install_recovery.py": "62ec5a26aa474494a24ce9c77561d6753453457ea736378c129b5b25bf2f453f",
+    "tests/test_inventory_schedule.py": "99fc846efe44c684c85c8e6d0e4dfa7340c9f310940b5c8eaa55a845b358db59",
+    "tests/test_maintenance.py": "b3cea583073d5021c6d0d678b7f2b43cd85e9b3756cf58ad32830f78fbfb5163",
+    "tests/test_onboarding.py": "d2d39f96ba1841a23fa4e830c5b39d755952aa07f742e7fdf21ce4869572ecec",
+    "tests/test_project_backup.py": "07afbd26d87d0ef0a45fe4d16494a0cbfb4b3af81b6044f261a286d310484d66",
+    "tests/test_resource_guard.py": "177e0b962b34d3fb5ee952898d9ef147377909dbccde732e3118940d325f03b6",
+    "tests/test_systemd_acceptance.py": "a2ef6215e3b94a6c71240e6e52fdc3eb2bdf16fff08926dad0085a971087a9fc",
+    "tests/test_systemd_report.py": "81a32db63cc8d445e09060d7d554becfede0ef6e925b52e685602c0f9b4fec96",
+    "tests/test_task_pages.py": "a29282a34f279f0d96cfc450a7a9f4b0fd02f7f310759d391391d21e17b9881f",
+    "tests/test_web_panel.py": "139dacb1ad8e06394391b4c5d4260c9209cf2efbda0f7959e102e6a5e77f3548",
+    "tests/test_workspace_lifecycle.py": "c210bc4b154431c1b80c5e15e6614cb3c83613f319508b0a4ca7a225b9545726",
+    "tests/test_workspace_recovery.py": "ec5fc617d35aaba89dea98d4918b2fbaa9cf82801e8bcefe0daed7e634a5ed95",
+    "web_panel.py": "78ec564d90b4c6df897348536fa835964ff970a24b226ebc263f98a4c2b1ef81",
+    "workspace_lifecycle.py": "7664f9e7161104cd95779f65b644f23e550c1550f0cda1d05909b0c83188f3a1"
+  },
+  "native": {
+    "python": "3.14.4",
+    "tests": 140,
+    "passed": true
+  },
+  "portable": {
+    "python": "3.12",
+    "selected_tests": 37,
+    "passed": true,
+    "note": "32 selected tests plus five orphan update recovery tests. Final schedule follow-up is recorded separately; network disabled, read-only source, .5 CPU, 256 MiB, 64 PIDs.",
+    "final_schedule_followup": {
+      "tests": 6,
+      "passed": true
+    }
+  },
+  "unit_syntax": {
+    "user_units": 2,
+    "exit_code": 0,
+    "disposable_runtime_directory": true,
+    "service_started": false
+  },
+  "templates": {
+    "fresh_project_budgets_passed": true,
+    "tokens_measured": false
+  },
+  "systemd_runtime": {
+    "latest_candidate_confirmed": false,
+    "case_added": "timer -> Guard -> private observation",
+    "historical_confirmed_candidate": "329d10f6170668c7f47fb203dc63e95ed3e5871c"
+  }
+}

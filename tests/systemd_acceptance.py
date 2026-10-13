@@ -14,6 +14,10 @@ import time
 SOURCE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SOURCE))
 import resource_guard as guard
+import agentharbor as ah
+import host_inventory as inventory
+import inventory_schedule as schedule
+from types import SimpleNamespace
 from kernel_acceptance import CPU, PIDS
 
 
@@ -166,6 +170,56 @@ def acceptance(root, state, report):
         if interrupted.poll() is None:
             interrupted.kill(); interrupted.communicate(timeout=5)
 
+    scheduled_acceptance(root, report)
+
+
+def scheduled_acceptance(root, report):
+    report['scheduled_cleanup_complete'] = False
+    project = root / 'scheduled-project'
+    project.mkdir()
+    ah.initialize(project)
+    state = root / 'scheduled-guard'
+    guard.initialize(state)
+    policy = dict(guard.DEFAULT_POLICY, reserve_memory_mib=128, max_load_per_cpu=1000)
+    (state / 'policy.json').write_text(json.dumps(policy) + '\n')
+    planned = schedule.plan(project, 5, state)
+    generated = schedule.execute(project, SimpleNamespace(action='apply', minutes=5,
+                                 guard_state_dir=state, review=planned['review_token']))
+    directory = Path(generated['directory'])
+    units = list(generated['files'])
+    timer = next(name for name in units if name.endswith('.timer'))
+    service = next(name for name in units if name.endswith('.service'))
+    assert all(re.fullmatch(r'agentharbor-inventory-[a-f0-9]{24}\.(timer|service)', name) for name in units)
+    try:
+        subprocess.run(['systemd-analyze', '--user', 'verify', *[str(directory / name) for name in units]],
+                       check=True, capture_output=True, timeout=15)
+        subprocess.run(['systemctl', '--user', 'link', *[str(directory / name) for name in units]],
+                       check=True, capture_output=True, timeout=15)
+        subprocess.run(['systemctl', '--user', 'start', timer], check=True, capture_output=True, timeout=10)
+        path = project / '.agentharbor/inventory/observation.json'
+        cached = await_file(path, timeout=160)
+        observed = inventory.observation(cached)
+        deadline = time.monotonic() + 15
+        rows = status(state)
+        while not rows or rows[-1]['state'] != 'finished':
+            assert time.monotonic() < deadline, 'Scheduled Guard job did not finish'
+            time.sleep(0.1); rows = status(state)
+        assert len(rows) == 1 and rows[0]['exit_code'] == 0
+        assert not (path.parent / 'registry.json').exists()
+        report['cases'].append({'case': 'timer-guarded-private-observation', 'passed': True,
+                                'timer': timer, 'unit': rows[0]['unit'],
+                                'snapshot_id': observed['snapshot_id'], 'registry_unchanged': True})
+    finally:
+        # Exact fixture identities only; failure preserves the fixture for review.
+        subprocess.run(['systemctl', '--user', 'stop', timer, service], check=True,
+                       capture_output=True, timeout=15)
+        cleanup_units(status(state))
+        subprocess.run(['systemctl', '--user', 'disable', timer, service], check=True,
+                       capture_output=True, timeout=15)
+        subprocess.run(['systemctl', '--user', 'daemon-reload'], check=True,
+                       capture_output=True, timeout=15)
+        report['scheduled_cleanup_complete'] = True
+
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
@@ -181,6 +235,8 @@ def main(argv=None):
               'python': sys.version.split()[0], 'guard_sha256': hashlib.sha256((SOURCE / 'resource_guard.py').read_bytes()).hexdigest(),
               'cli_sha256': hashlib.sha256((SOURCE / 'agentharbor.py').read_bytes()).hexdigest(),
               'runner_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+              'schedule_sha256': hashlib.sha256((SOURCE / 'inventory_schedule.py').read_bytes()).hexdigest(),
+              'inventory_sha256': hashlib.sha256((SOURCE / 'host_inventory.py').read_bytes()).hexdigest(),
               'candidate': os.environ.get('GITHUB_SHA', 'local-unpinned'), 'passed': False}
     try:
         root = Path(tempfile.mkdtemp(prefix='agentharbor-systemd-')); state = root / 'guard'
@@ -192,6 +248,8 @@ def main(argv=None):
             try:
                 if (state / 'queue.sqlite3').is_file():
                     cleanup_units(status(state))
+                if report.get('scheduled_cleanup_complete') is False:
+                    raise AssertionError('Scheduled fixture cleanup unproven; preserve its data')
                 safe = True
             finally:
                 report['fixture_retained'] = not safe

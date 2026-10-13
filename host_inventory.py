@@ -439,9 +439,40 @@ def apply(root, report, review):
         os.close(fd)
 
 
+def observation(value):
+    if (not isinstance(value, dict) or set(value) != {'kind', 'snapshot'}
+            or value['kind'] != 'agentharbor-observation-cache-v1'):
+        raise ValueError('Unknown observation cache; preserved')
+    return validate_snapshot(value['snapshot'])
+
+
+def observe(root, report):
+    validate_snapshot(report)
+    directory = store(root, create=True)
+    target = directory / 'observation.json'
+    fd = os.open(directory / '.lock', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        if target.exists() or target.is_symlink():
+            info = target.lstat()
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                    or info.st_uid != os.getuid() or info.st_mode & 0o077):
+                raise ValueError('Unsafe observation cache; preserved')
+            observation(read_json(target))
+        atomic(target, {'kind': 'agentharbor-observation-cache-v1', 'snapshot': report})
+        return {'observation': str(target), 'snapshot_id': report['snapshot_id'],
+                'registry_updated': False, 'retained_observations': 1}
+    finally:
+        os.close(fd)
+
+
 def execute(root, args):
-    if args.action == 'scan':
+    if args.action in ('scan', 'observe'):
         result = scan(args.project_root or [root], args.containers)
+        if args.action == 'observe':
+            if args.save:
+                raise ValueError('observe uses one replaceable cache; use scan --save for retention')
+            return observe(root, result)
         if args.save:
             directory = store(root, create=True)
             target = directory / ('snapshot-' + result['snapshot_id'] + '.json')
@@ -465,7 +496,8 @@ def execute(root, args):
                              for name, rows in current['sections'].items()}}
     if args.snapshot is None:
         raise ValueError('Snapshot path is required')
-    report = validate_snapshot(read_json(args.snapshot))
+    value = read_json(args.snapshot)
+    report = observation(value) if isinstance(value, dict) and 'kind' in value else validate_snapshot(value)
     if args.action == 'apply':
         return apply(root, report, args.review)
     result = preview(root, report)
