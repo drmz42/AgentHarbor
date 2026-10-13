@@ -1,0 +1,343 @@
+#!/usr/bin/env python3
+"""AgentHarbor alpha: local coordination, documentation and bounded discovery."""
+import argparse
+from contextlib import closing
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import sqlite3
+import subprocess
+import sys
+import time
+import uuid
+
+VERSION = '0.1.0-alpha.1'
+SOURCE = Path(__file__).resolve().parent
+
+
+def output(value):
+    print(json.dumps(value, ensure_ascii=False, indent=2))
+
+
+def git(root, *args):
+    return subprocess.check_output(['git', '-C', str(root), *args], text=True,
+                                   stderr=subprocess.PIPE, timeout=30).strip()
+
+
+def confined(root, relative):
+    path = Path(relative)
+    if path.is_absolute() or '..' in path.parts or not path.parts:
+        raise ValueError('Expected a relative path inside the project')
+    candidate = root / path
+    for parent in [candidate, *candidate.parents]:
+        if parent == root:
+            break
+        if parent.is_symlink():
+            raise ValueError('Symlink paths are not supported')
+    if not candidate.resolve().is_relative_to(root):
+        raise ValueError('Path escapes the project')
+    return candidate
+
+
+def database(root):
+    state = root / '.agentharbor'
+    if state.is_symlink() or not state.is_dir():
+        raise ValueError('Run init for this project first')
+    path = state / 'state.sqlite3'
+    if path.is_symlink() or not path.is_file():
+        raise ValueError('Missing or unsafe state database')
+    connection = sqlite3.connect(path, timeout=10)
+    connection.row_factory = sqlite3.Row
+    if connection.execute('PRAGMA user_version').fetchone()[0] != 1:
+        connection.close()
+        raise ValueError('Unsupported state schema')
+    return connection
+
+
+def initialize(root):
+    if not root.is_dir():
+        raise ValueError('Project directory must already exist')
+    files = [p for p in (SOURCE / 'templates').rglob('*') if p.is_file()]
+    destinations = [(p, confined(root, str(p.relative_to(SOURCE / 'templates')))) for p in files]
+    collisions = [str(dst.relative_to(root)) for _, dst in destinations if dst.exists()]
+    if collisions or (root / '.agentharbor').exists() or (root / '.agentharbor').is_symlink():
+        raise ValueError('Init refuses existing files/state: ' + ', '.join(collisions))
+    # Explicitly protect state from accidental Git publication without rewriting .gitignore.
+    if (root / '.git').exists():
+        exclude = Path(git(root, 'rev-parse', '--path-format=absolute', '--git-path', 'info/exclude'))
+        existing = exclude.read_text() if exclude.exists() else ''
+        if '/.agentharbor/' not in existing.splitlines():
+            with exclude.open('a') as handle:
+                handle.write('\n/.agentharbor/\n')
+    state = root / '.agentharbor'
+    state.mkdir(mode=0o700)
+    config = {'schema_version': 1, 'version': VERSION,
+              'budgets': {'AGENTS.md': 8000, 'skill': 3000, 'doc': 12000},
+              'resources': {'min_available_mib': 512, 'max_load_per_cpu': 1.0}}
+    (state / 'config.json').write_text(json.dumps(config, indent=2) + '\n')
+    with closing(sqlite3.connect(state / 'state.sqlite3')) as db, db:
+        db.executescript('''
+        PRAGMA user_version=1;
+        CREATE TABLE tasks(id TEXT PRIMARY KEY,title TEXT NOT NULL,status TEXT NOT NULL,
+                           owner TEXT,created INTEGER NOT NULL);
+        CREATE TABLE events(seq INTEGER PRIMARY KEY,id TEXT NOT NULL,action TEXT NOT NULL,
+                            owner TEXT,created INTEGER NOT NULL);
+        CREATE TABLE workspaces(path TEXT PRIMARY KEY,base TEXT NOT NULL,owner TEXT NOT NULL,
+                                status TEXT NOT NULL);
+        CREATE TABLE artifacts(path TEXT PRIMARY KEY,policy TEXT NOT NULL,reason TEXT NOT NULL,
+                               owner TEXT NOT NULL,release_when TEXT NOT NULL,recipe TEXT NOT NULL);
+        ''')
+    for src, dst in destinations:
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        with dst.open('x') as handle:
+            handle.write(src.read_text())
+    return {'initialized': str(root), 'version': VERSION, 'templates': len(files)}
+
+
+def tasks(root, args):
+    db = database(root)
+    try:
+        with db:
+            if args.action in ('list', 'history'):
+                if args.action == 'history':
+                    rows = db.execute('SELECT * FROM events ORDER BY seq DESC LIMIT ?', (args.limit,))
+                else:
+                    rows = db.execute("SELECT * FROM tasks WHERE (? OR status!='done') ORDER BY created,id LIMIT ?",
+                                      (args.all, args.limit))
+                return [dict(row) for row in rows]
+            db.execute('BEGIN IMMEDIATE')
+            if args.action == 'add':
+                if not args.title.strip() or len(args.title) > 500:
+                    raise ValueError('Title must contain 1–500 characters')
+                task_id = 'AH-' + uuid.uuid4().hex[:12].upper()
+                db.execute('INSERT INTO tasks VALUES (?,?,?,?,?)',
+                           (task_id, args.title.strip(), 'open', None, int(time.time())))
+                owner = None
+            else:
+                task_id = args.id
+                row = db.execute('SELECT * FROM tasks WHERE id=?', (task_id,)).fetchone()
+                if row is None:
+                    raise ValueError('Unknown task ID')
+                owner = args.owner.strip()
+                if not owner:
+                    raise ValueError('Owner is required')
+                if args.action == 'claim':
+                    if row['status'] != 'open':
+                        raise ValueError('Task is already claimed or completed')
+                    db.execute("UPDATE tasks SET status='doing',owner=? WHERE id=?", (owner, task_id))
+                else:
+                    if row['status'] != 'doing' or row['owner'] != owner:
+                        raise ValueError('Only the recorded owner can complete a claimed task')
+                    db.execute("UPDATE tasks SET status='done' WHERE id=?", (task_id,))
+            db.execute('INSERT INTO events(id,action,owner,created) VALUES (?,?,?,?)',
+                       (task_id, args.action, owner, int(time.time())))
+            return dict(db.execute('SELECT * FROM tasks WHERE id=?', (task_id,)).fetchone())
+    finally:
+        db.close()
+
+
+def workspace(root, args):
+    db = database(root)
+    try:
+        if args.action == 'list':
+            return [dict(row) for row in db.execute('SELECT * FROM workspaces ORDER BY path LIMIT 100')]
+        if not args.owner.strip():
+            raise ValueError('Owner is required')
+        if args.base.startswith('-'):
+            raise ValueError('Invalid base ref')
+        target = Path(args.path).absolute()
+        if target.exists() or target.is_symlink() or not target.parent.is_dir():
+            raise ValueError('Workspace must be a new path in an existing parent directory')
+        base = git(root, 'rev-parse', '--verify', args.base + '^{commit}')
+        with db:
+            db.execute('INSERT INTO workspaces VALUES (?,?,?,?)', (str(target), base, args.owner, 'creating'))
+        try:
+            git(root, 'worktree', 'add', '--detach', '--lock', '--reason', 'agentharbor-active', str(target), base)
+        except Exception:
+            with db:
+                db.execute("UPDATE workspaces SET status='needs-review' WHERE path=?", (str(target),))
+            raise
+        with db:
+            db.execute("UPDATE workspaces SET status='active' WHERE path=?", (str(target),))
+        return {'path': str(target), 'base': base, 'owner': args.owner, 'locked': True}
+    finally:
+        db.close()
+
+
+def artifacts(root, args):
+    db = database(root)
+    try:
+        if args.command == 'cleanup' or args.action == 'list':
+            rows = [dict(row) for row in db.execute('SELECT * FROM artifacts ORDER BY path LIMIT 100')]
+            return {'artifacts': rows, 'mode': 'report-only', 'deletion_supported': False,
+                    'note': 'Registration is not proof that a path is safe to remove.'}
+        confined(root, args.path)
+        if not args.reason.strip() or not args.owner.strip():
+            raise ValueError('Reason and owner must be nonempty')
+        if args.policy == 'retain' and not args.release_when.strip():
+            raise ValueError('Retained artifacts require a release condition')
+        if args.policy == 'reproducible' and not args.recipe.strip():
+            raise ValueError('Reproducible artifacts require a recipe; it is never executed')
+        with db:
+            db.execute('INSERT INTO artifacts VALUES (?,?,?,?,?,?)',
+                       (args.path, args.policy, args.reason, args.owner, args.release_when, args.recipe))
+        return {'registered': args.path, 'policy': args.policy}
+    finally:
+        db.close()
+
+
+def documentation(root):
+    config_path = confined(root, '.agentharbor/config.json')
+    config = json.loads(config_path.read_text())
+    expected = {root / p.relative_to(SOURCE / 'templates')
+                for p in (SOURCE / 'templates').rglob('*.md')}
+    paths = sorted(expected | set((root / 'docs/agentharbor').glob('*.md')) |
+                   set((root / '.agents/skills').glob('agentharbor-*/SKILL.md')))
+    if len(paths) > 100:
+        raise ValueError('Documentation scan exceeds 100 files; split the project scope')
+    results, failures = [], []
+    for path in paths:
+        relative = str(path.relative_to(root))
+        confined(root, relative)
+        if not path.is_file() or path.stat().st_size > 2 * 1024 * 1024:
+            issue = 'missing-file' if not path.is_file() else 'file-too-large'
+            results.append({'path': relative, 'issues': [issue]})
+            failures.append(issue)
+            continue
+        text = path.read_text()
+        kind = 'AGENTS.md' if relative == 'AGENTS.md' else 'skill' if path.name == 'SKILL.md' else 'doc'
+        budget = config['budgets'][kind]
+        issues = []
+        if len(text) > budget:
+            issues.append('character-budget-exceeded')
+        for target in re.findall(r'\]\(([^)]+)\)', text):
+            target = target.split('#')[0]
+            if target and not re.match(r'^[a-zA-Z][a-zA-Z0-9+.-]*:', target):
+                destination = (path.parent / target).resolve()
+                if not destination.is_relative_to(root) or not destination.is_file():
+                    issues.append('invalid-local-link:' + target)
+        if kind == 'skill' and not re.match(r'\A---\nname: [a-z0-9-]+\ndescription: .+\n---\n', text):
+            issues.append('invalid-skill-frontmatter')
+        record = {'path': relative, 'characters': len(text), 'bytes': len(text.encode()),
+                  'words': len(text.split()), 'budget': budget, 'issues': issues}
+        results.append(record)
+        failures.extend(issues)
+    return {'files': results, 'ok': not failures, 'tokens': 'not measured',
+            'freshness': 'Links and sizes checked; factual accuracy needs evidence and review.'}
+
+
+def inventory():
+    result = {'scope': 'local read-only metadata', 'cpu_count': os.cpu_count(),
+              'platform': sys.platform, 'services': [], 'unknown': []}
+    if sys.platform != 'linux':
+        result['unknown'].append('Linux /proc metrics and systemd are unavailable')
+        return result
+    try:
+        values = {}
+        for line in Path('/proc/meminfo').read_text().splitlines():
+            key, value = line.split(':', 1)
+            if key in ('MemTotal', 'MemAvailable', 'SwapTotal', 'SwapFree'):
+                values[key] = int(value.strip().split()[0]) // 1024
+        result['memory_mib'] = values
+        result['load_1m'] = os.getloadavg()[0]
+        disk = shutil.disk_usage('/')
+        result['root_disk_mib'] = {'total': disk.total // 1048576, 'free': disk.free // 1048576}
+    except (OSError, ValueError) as exc:
+        result['unknown'].append(type(exc).__name__ + ': metrics unavailable')
+    if shutil.which('systemctl'):
+        try:
+            # No unit contents, command lines, logs, process environments or remote probes.
+            text = subprocess.check_output(['systemctl', 'list-units', '--type=service', '--all',
+                                            '--no-pager', '--no-legend', '--plain'],
+                                           text=True, stderr=subprocess.PIPE, timeout=10)
+            lines = text.splitlines()
+            for line in lines[:200]:
+                fields = line.split()
+                if len(fields) >= 4:
+                    result['services'].append(dict(zip(('unit', 'load', 'active', 'sub'), fields[:4])))
+            result['services_truncated'] = len(lines) > 200
+        except (OSError, subprocess.SubprocessError):
+            result['unknown'].append('systemd inventory unavailable')
+    else:
+        result['unknown'].append('systemctl not installed')
+    return result
+
+
+def parser():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--version', action='version', version=VERSION)
+    p.add_argument('--project', type=Path, default=Path.cwd())
+    commands = p.add_subparsers(dest='command', required=True)
+    commands.add_parser('init')
+    commands.add_parser('doctor')
+    commands.add_parser('inventory')
+    commands.add_parser('resources')
+    docs = commands.add_parser('docs').add_subparsers(dest='action', required=True)
+    docs.add_parser('check')
+    t = commands.add_parser('tasks').add_subparsers(dest='action', required=True)
+    add = t.add_parser('add'); add.add_argument('--title', required=True)
+    for action in ('list', 'history'):
+        q = t.add_parser(action); q.add_argument('--limit', type=int, choices=range(1, 101), default=20)
+        q.add_argument('--all', action='store_true')
+    for action in ('claim', 'done'):
+        q = t.add_parser(action); q.add_argument('id'); q.add_argument('--owner', required=True)
+    w = commands.add_parser('workspace').add_subparsers(dest='action', required=True)
+    w.add_parser('list')
+    create = w.add_parser('create')
+    create.add_argument('--path', required=True); create.add_argument('--owner', required=True)
+    create.add_argument('--base', default='HEAD')
+    a = commands.add_parser('artifacts').add_subparsers(dest='action', required=True)
+    a.add_parser('list')
+    register = a.add_parser('register')
+    register.add_argument('--path', required=True)
+    register.add_argument('--policy', choices=('retain', 'reproducible'), required=True)
+    for name in ('reason', 'owner'):
+        register.add_argument('--' + name, required=True)
+    register.add_argument('--release-when', default=''); register.add_argument('--recipe', default='')
+    commands.add_parser('cleanup').add_subparsers(dest='action', required=True).add_parser('preview')
+    return p
+
+
+def main(argv=None):
+    args = parser().parse_args(argv)
+    root = args.project.resolve()
+    try:
+        if args.command == 'init':
+            result = initialize(root)
+        elif args.command == 'tasks':
+            result = tasks(root, args)
+        elif args.command == 'workspace':
+            result = workspace(root, args)
+        elif args.command in ('artifacts', 'cleanup'):
+            result = artifacts(root, args)
+        elif args.command == 'docs':
+            result = documentation(root)
+        elif args.command == 'inventory':
+            result = inventory()
+        elif args.command == 'resources':
+            config = json.loads(confined(root, '.agentharbor/config.json').read_text())
+            metrics = inventory()
+            available = metrics.get('memory_mib', {}).get('MemAvailable')
+            load = metrics.get('load_1m')
+            cpus = metrics.get('cpu_count')
+            policy = config['resources']
+            allowed = (available is not None and load is not None and cpus is not None
+                       and available >= policy['min_available_mib']
+                       and load / cpus <= policy['max_load_per_cpu'])
+            result = {'metrics': metrics, 'policy': policy, 'new_job_recommended': allowed,
+                      'enforcement': False, 'note': 'Advisory host metrics; not cgroup-aware admission control.'}
+        else:
+            result = {'version': VERSION, 'python': sys.version.split()[0],
+                      'git_available': bool(shutil.which('git')), 'initialized': (root / '.agentharbor').is_dir()}
+        output(result)
+        return 1 if args.command == 'docs' and not result['ok'] else 0
+    except (ValueError, OSError, sqlite3.Error, subprocess.SubprocessError, KeyError) as exc:
+        # Never dump command output: it may contain private repository configuration.
+        output({'error': str(exc) if isinstance(exc, ValueError) else type(exc).__name__, 'command': args.command})
+        return 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

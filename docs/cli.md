@@ -1,0 +1,25 @@
+# CLI contracts
+
+Invoke `python3 agentharbor.py --project PROJECT COMMAND`. Project selection precedes the command. Commands return JSON; errors return exit code 1. Use `--help` for argument syntax.
+
+| Command | Behavior |
+| --- | --- |
+| `doctor` | Reports Python, Git availability and state-directory existence; not operational readiness |
+| `init` | Creates private schema-v1 state and unpopulated documentation/skill templates; refuses collisions |
+| `tasks add --title TEXT` | Adds an open task and event atomically |
+| `tasks list [--all] [--limit N]` | Returns up to N tasks, excluding completed by default; N is 1–100 |
+| `tasks claim ID --owner NAME` | Claims an open task under a serialized transaction; competing claims fail |
+| `tasks done ID --owner NAME` | Completes a doing task only for its recorded owner; no reopening |
+| `tasks history [--limit N]` | Returns recent transition events |
+| `workspace create --path NEW_PATH --owner NAME [--base REF]` | Adds a locked detached worktree at the resolved local base commit |
+| `workspace list` | Reports at most 100 recorded workspaces; no remote fetch or lifecycle release |
+| `artifacts register --path RELATIVE --policy retain --reason TEXT --owner NAME --release-when TEXT` | Registers a preservation contract inside the selected project |
+| `artifacts register --path RELATIVE --policy reproducible --reason TEXT --owner NAME --recipe TEXT` | Records an explicit recipe as metadata; never executes it |
+| `artifacts list`, `cleanup preview` | Returns at most 100 registered policies; no sizing or deletion eligibility assessment |
+| `docs check` | Checks bundled documentation paths, budgets, local file links and skill frontmatter |
+| `inventory` | Reads local hardware and up to 200 systemd service names/states with a 10-second command timeout |
+| `resources` | Applies configurable minimum available host memory and load-per-host-CPU thresholds to an advisory snapshot |
+
+Budgets and resource thresholds live in `.agentharbor/config.json`. Defaults are examples, not recommended capacity guarantees. The memory reserve must be tuned to the actual workloads. Container quotas, per-job estimates and CPU affinity are not accounted for yet.
+
+Init can leave partial local state if a filesystem write fails. It deliberately refuses a retry that would overwrite that state; inspect the exact project paths and recover manually. State is not a backup. Copy it securely before a future schema upgrade; unknown schema versions are refused.

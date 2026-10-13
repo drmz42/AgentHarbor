@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+.agentharbor/
+__pycache__/
+*.py[cod]
+.venv/
+*.log
+node_modules/
+dist/
+coverage/
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+.DS_Store
