@@ -377,6 +377,12 @@ def parser():
     backups = commands.add_parser('backup').add_subparsers(dest='action', required=True)
     backups.add_parser('list')
     backups.add_parser('verify').add_argument('id')
+    backups.add_parser('restore-test').add_argument('id')
+    for action in ('preview-restore', 'restore'):
+        item = backups.add_parser(action)
+        item.add_argument('id'); item.add_argument('--owner', required=True)
+        if action == 'restore':
+            item.add_argument('--review', required=True)
     checkpoint = backups.add_parser('create')
     for name in ('owner', 'reason', 'release-when', 'review-on'):
         checkpoint.add_argument('--' + name, required=True)
@@ -570,6 +576,9 @@ def main(argv=None):
                 result = onboarding_plan(root) if args.action == 'preview' else initialize(root, args.review)
         elif args.command == 'upgrade':
             result = template_upgrade.execute(root, args, SOURCE, confined, default_config())
+        elif args.command == 'backup' and args.action in ('restore-test', 'preview-restore', 'restore'):
+            import checkpoint_restore
+            result = checkpoint_restore.execute(root, args, confined, database)
         elif args.command == 'backup':
             result = project_backup.execute(root, args, confined, database)
         elif args.command == 'web':

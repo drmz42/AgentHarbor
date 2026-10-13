@@ -243,8 +243,8 @@ notes permitting hidden processes are superseded by `docs/cleanup.md`.
     token usage per task, opt-in notifications and the `/ah-onboard` interview.
     Context measurement per harness with measured session medians, Codex
     usage import and installed-runtime update check are implemented.
-    Gemini usage import is implemented (verified against real local chats).
-    Remaining: restore proof for checkpoints into a disposable project.
+    Gemini usage import, checkpoint restore proof into a throwaway project and
+    reviewed active restore with rollback checkpoint are implemented.
 
 ## Scope, safety and working rules
 
@@ -377,3 +377,13 @@ visible button height44; disconnect hid the project. Only dummy synthetic
 fixture authentication was used. Own tab and foreground server were closed;
 other tabs and private synthetic evidence were preserved. Source fingerprints
 and limits: `docs/evidence/web-panel-current-20261013.json`.
+
+## Continuation 2026-10-13 — restore and Gemini usage
+
+`backup restore-test` proves a checkpoint by running the real CLI on a throwaway
+copy; `backup preview-restore`/`restore` swap state and config under an exclusive
+lock with an owner token bound to checkpoint and current state, refuse while
+another process holds the database, and keep an automatic pre-restore
+checkpoint for rollback (tested round trip). Gemini CLI usage import verified
+against real local chats. 270 native tests.
+

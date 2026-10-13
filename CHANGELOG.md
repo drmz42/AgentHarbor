@@ -4,6 +4,8 @@
 
 - Added durable uninstall journals and explicit reviewed `recover-uninstall`, preserving unknown files and project state after interruption.
 
+- Added checkpoint restore proof into a throwaway project and reviewed active restore with an automatic pre-restore checkpoint, exclusive swap and refusal while the database is open elsewhere.
+
 - Added Gemini CLI session usage import matched by recorded project directory.
 
 - Fixed guarded cleanup on hosts with non-dumpable own processes (ssh-agent, CI runners): hidden own descriptors now warn instead of refusing, visible use still refuses, and purge re-checks visible use. Tests were red on GitHub runners since 8e5e267.

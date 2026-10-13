@@ -23,6 +23,8 @@ Invoke `python3 agentharbor.py --project PROJECT COMMAND`. Project selection pre
 | `handoff write`, `handoff latest` | Private handoff packets under `.agentharbor/handoffs/` |
 | `hook` | Harness hook event on stdin, decision JSON on stdout; always exits 0; see [harness integration](harnesses.md) |
 | `mcp serve` | Local stdio MCP server over the same CLI transactions |
+| `backup restore-test ID` | Copies a verified checkpoint into a throwaway project, runs the CLI (tasks, history, doctor) against it and removes it; the active project is untouched |
+| `backup preview-restore ID --owner O`, `backup restore ID --owner O --review TOKEN` | Reviewed active restore of project state and config: token bound to checkpoint and current state, refused while another process holds the database open, automatic pre-restore checkpoint for rollback; workspaces, Git and external state untouched |
 | `cleanup preview-delete`, `cleanup delete`, `cleanup trash`, `cleanup restore`, `cleanup preview-purge`, `cleanup purge` | Opt-in reviewed removal of one registered reproducible artifact into restorable trash; see [guarded cleanup](cleanup.md) |
 | `watch [--state-dir DIR] sample\|status\|schedule-preview\|schedule-apply` | Opt-in host pressure watch whose hold defers new Guard jobs; see [host watch](host-watch.md) |
 | `secrets scan`, `githooks install`, `agents`, `audit host`, `updates`, `gate`, `usage report`, `usage import-codex`, `usage import-gemini`, `context measure`, `update check`, `notify ...` | Operator reports and guards; see [operator tools](operator-tools.md) |
