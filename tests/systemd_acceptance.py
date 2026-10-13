@@ -177,7 +177,38 @@ def acceptance(root, state, report):
         if interrupted.poll() is None:
             interrupted.kill(); interrupted.communicate(timeout=5)
 
+    report['current_case'] = 'host-watch-hold-defers-admission'
+    watch_hold_acceptance(root, state, cases)
     scheduled_acceptance(root, report)
+
+
+def watch_cli(state, *args):
+    result = subprocess.run([sys.executable, str(SOURCE / 'agentharbor.py'), 'watch', '--state-dir', str(state), *args],
+                            text=True, capture_output=True, timeout=30)
+    assert result.returncode == 0, result.stdout[-500:]
+    return json.loads(result.stdout)
+
+
+def watch_hold_acceptance(root, state, cases):
+    # Force sustained pressure with an unreachable disk threshold, then release it.
+    (state / 'watch.json').write_text(json.dumps({'trigger_samples': 1, 'clear_samples': 1,
+                                                  'min_disk_free_mib': 10 ** 12}) + '\n')
+    held = watch_cli(state, 'sample')
+    assert held['hold'] and 'disk-low' in held['reasons'], held
+    deferred, result = run(root, state, 'print("must not run")', expect_success=False)
+    assert result.returncode == 75 and deferred['reason'] == 'host-pressure-hold', deferred
+    preview = watch_cli(state, 'schedule-preview', '--minutes', '5')
+    written = watch_cli(state, 'schedule-apply', '--minutes', '5', '--review', preview['review'])
+    units = sorted(Path(written['directory']).iterdir())
+    subprocess.run(['systemd-analyze', '--user', 'verify', *map(str, units)], check=True, capture_output=True, timeout=15)
+    (state / 'watch.json').write_text(json.dumps({'trigger_samples': 1, 'clear_samples': 1,
+                                                  'min_disk_free_mib': 0}) + '\n')
+    cleared = watch_cli(state, 'sample')
+    assert not cleared['hold'] and cleared['transition'] == 'clear', cleared
+    normal, _ = run(root, state, 'print("admitted")')
+    (state / 'watch.json').unlink()
+    cases.append({'case': 'host-watch-hold-defers-admission', 'passed': True, 'unit': normal['unit'],
+                  'units_verified': len(units), 'activated': False})
 
 
 def scheduled_acceptance(root, report):

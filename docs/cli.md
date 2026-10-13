@@ -24,6 +24,7 @@ Invoke `python3 agentharbor.py --project PROJECT COMMAND`. Project selection pre
 | `hook` | Harness hook event on stdin, decision JSON on stdout; always exits 0; see [harness integration](harnesses.md) |
 | `mcp serve` | Local stdio MCP server over the same CLI transactions |
 | `cleanup preview-delete`, `cleanup delete`, `cleanup trash`, `cleanup restore`, `cleanup preview-purge`, `cleanup purge` | Opt-in reviewed removal of one registered reproducible artifact into restorable trash; see [guarded cleanup](cleanup.md) |
+| `watch [--state-dir DIR] sample\|status\|schedule-preview\|schedule-apply` | Opt-in host pressure watch whose hold defers new Guard jobs; see [host watch](host-watch.md) |
 | `secrets scan`, `githooks install`, `agents`, `audit host`, `updates`, `gate`, `usage report`, `usage import-codex`, `context measure`, `update check`, `notify ...` | Operator reports and guards; see [operator tools](operator-tools.md) |
 | `docs check` | Checks bundled documentation paths, budgets, local file links and skill frontmatter |
 | `inventory [scan] [--project-root PATH] [--containers] [--save] [--full]` | Bounded local metadata adapters; compact default, optional private snapshot or raw JSON |

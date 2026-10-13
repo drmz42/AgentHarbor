@@ -12,7 +12,7 @@ import inventory_schedule as schedule
 SOURCE = Path(__file__).resolve().parents[1]
 CASES = {'guard-run-and-literal-arguments', 'cpu', 'pids', 'memory-oom', 'runtime-limit',
          'serialized-admission-and-defer', 'interrupted-runner-preserves-reservation',
-         'timer-guarded-private-observation'}
+         'timer-guarded-private-observation', 'host-watch-hold-defers-admission'}
 
 
 def validate(report, candidate):

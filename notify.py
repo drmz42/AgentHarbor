@@ -12,7 +12,7 @@ import urllib.error
 import urllib.request
 
 FORMATS = ('json', 'slack', 'discord', 'telegram')
-EVENTS = ('incident', 'manual')
+EVENTS = ('incident', 'pressure', 'manual')
 
 
 def path(root):

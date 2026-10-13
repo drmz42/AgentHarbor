@@ -210,7 +210,7 @@ def launch_command(root, unit, request, command):
             str(request['memory_mib']), str(request['pids']), '--', *command]
 
 
-def admit(db, policy, job_id, metrics, request):
+def admit(db, policy, job_id, metrics, request, hold=None):
     with db:
         db.execute('BEGIN IMMEDIATE')
         reap_waiters(db)
@@ -218,7 +218,8 @@ def admit(db, policy, job_id, metrics, request):
         if not first or first['id'] != job_id:
             return 'queue-order'
         active = [dict(row) for row in db.execute("SELECT * FROM jobs WHERE state IN ('launching','running','needs-review')")]
-        reason = decision(policy, metrics, active, request)
+        # An opt-in host watch hold defers new jobs only; running jobs are never touched.
+        reason = hold or decision(policy, metrics, active, request)
         if reason:
             db.execute('UPDATE jobs SET reason=? WHERE id=?', (reason, job_id))
             return reason
@@ -264,7 +265,8 @@ def run(root, path, args):
                     metrics = sample()
                 except (OSError, ValueError, KeyError):
                     metrics = {}
-                reason = admit(db, policy, job_id, metrics, request)
+                import host_watch
+                reason = admit(db, policy, job_id, metrics, request, host_watch.hold_reason(path))
                 if reason is None:
                     break
                 if time.monotonic() >= deadline:

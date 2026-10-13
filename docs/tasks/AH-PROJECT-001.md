@@ -300,3 +300,12 @@ into private trash, restore, and purge only after 24 hours with its own review.
 Shared hosts: other users' uninspectable processes block removal unless a
 parent directory denies them access. Seven preservation fixtures; 259 tests.
 
+## Continuation 2026-10-13 — host pressure watch
+
+Item 4: `watch` samples memory, swap, load, disk and PSI with hysteresis; a fresh
+hold defers new Guard jobs (`host-pressure-hold`), a stale hold is ignored and
+nothing is killed. Reviewed user timer units are generated, not activated.
+Six unit tests plus a new real-systemd acceptance case
+(`host-watch-hold-defers-admission`); see `docs/host-watch.md`. Host-wide
+control of non-Guard workloads remains intentionally out of scope.
+

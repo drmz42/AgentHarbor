@@ -508,6 +508,13 @@ def parser():
     commands.add_parser('agents')
     commands.add_parser('audit').add_subparsers(dest='action', required=True).add_parser('host')
     commands.add_parser('updates')
+    watch = commands.add_parser('watch')
+    watch.add_argument('--state-dir', type=Path)
+    watch_actions = watch.add_subparsers(dest='action', required=True)
+    watch_actions.add_parser('sample'); watch_actions.add_parser('status')
+    watch_actions.add_parser('schedule-preview').add_argument('--minutes', type=int, default=5)
+    apply_watch = watch_actions.add_parser('schedule-apply')
+    apply_watch.add_argument('--minutes', type=int, default=5); apply_watch.add_argument('--review', required=True)
     gate = commands.add_parser('gate'); gate.add_argument('--url', action='append', required=True)
     usage = commands.add_parser('usage').add_subparsers(dest='action', required=True)
     usage.add_parser('report').add_argument('--days', type=int, choices=range(1, 366), default=7)
@@ -526,7 +533,7 @@ def parser():
     configure = n.add_parser('setup')
     configure.add_argument('--format', choices=('json', 'slack', 'discord', 'telegram'), required=True)
     configure.add_argument('--chat-id', default='')
-    configure.add_argument('--event', action='append', choices=('incident', 'manual'))
+    configure.add_argument('--event', action='append', choices=('incident', 'pressure', 'manual'))
     return p
 
 
@@ -595,6 +602,9 @@ def main(argv=None):
             result = operator_reports.agents(root, database)
         elif args.command == 'audit':
             result = operator_reports.host_audit()
+        elif args.command == 'watch':
+            import host_watch
+            result = host_watch.execute(args)
         elif args.command == 'updates':
             result = operator_reports.updates()
         elif args.command == 'gate':
