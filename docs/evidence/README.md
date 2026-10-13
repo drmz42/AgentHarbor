@@ -12,3 +12,7 @@ The report is bound to `resource_guard.py` and `tests/kernel_acceptance.py` by S
 All temporary containers were identity-checked and removed. The public Python image remains a locally cached reproducible dependency; this task does not remove shared Docker images.
 
 Full-systemd CI reports are initially diagnostic artifacts in GitHub Actions, retained for 14 days. The owning workflow and discovery route are documented in [Resource Guard](../resource-guard.md). After verifying the exact candidate and source hashes, copy accepted reports here without altering their contents. The successful owner-provided log summary is retained here; the original full report is not yet archived. Do not reconstruct its detailed measurements from the short log.
+
+`web-panel-acceptance-20261013.json` records direct browser task-flow and
+layout observations on a disposable loopback project, bound to the CLI, panel
+and HTML source hashes. It contains no operational task data or credentials.

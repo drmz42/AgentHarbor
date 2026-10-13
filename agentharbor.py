@@ -17,6 +17,7 @@ import uuid
 import resource_guard
 import host_inventory
 import workspace_lifecycle
+import web_panel
 
 VERSION = '0.1.0-alpha.3'
 SOURCE = Path(__file__).resolve().parent
@@ -330,6 +331,10 @@ def parser():
     onboarding.add_parser('preview')
     onboarding.add_parser('apply').add_argument('--review', required=True)
     commands.add_parser('doctor')
+    web = commands.add_parser('web').add_subparsers(dest='action', required=True)
+    web.add_parser('init')
+    serve = web.add_parser('serve')
+    serve.add_argument('--port', type=web_panel.port_number, default=8765)
     inventory_command = commands.add_parser('inventory')
     inventory_command.add_argument('action', choices=('scan', 'preview', 'apply', 'status'), nargs='?', default='scan')
     inventory_command.add_argument('--project-root', action='append', default=[], type=Path)
@@ -396,6 +401,8 @@ def main(argv=None):
             result = initialize(root)
         elif args.command == 'onboard':
             result = onboarding_plan(root) if args.action == 'preview' else initialize(root, args.review)
+        elif args.command == 'web':
+            result = web_panel.execute(root, args, confined, database, tasks)
         elif args.command == 'guard':
             result = resource_guard.execute(root, args)
         elif args.command == 'tasks':

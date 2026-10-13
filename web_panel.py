@@ -1,0 +1,159 @@
+"""Opt-in loopback task panel; no daemon, reverse proxy or public listener."""
+import argparse
+from contextlib import closing
+import hmac
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import json
+import os
+from pathlib import Path
+import secrets
+import sqlite3
+
+
+def port_number(value):
+    try:
+        number = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError('Port must be an integer') from None
+    if not 0 <= number <= 65535:
+        raise argparse.ArgumentTypeError('Port must be between 0 and 65535')
+    return number
+
+
+def token_path(root, confined):
+    return confined(root, '.agentharbor/web-token')
+
+
+def initialize(root, confined, database):
+    with closing(database(root)):
+        pass
+    path = token_path(root, confined)
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(descriptor, 'w') as handle:
+        handle.write(secrets.token_hex(32) + '\n')
+        handle.flush()
+        os.fsync(handle.fileno())
+    return {'token_file': str(path), 'listen': '127.0.0.1 only',
+            'note': 'Read the private file locally; paste its value into the panel. Token is never returned by this command.'}
+
+
+def load_token(root, confined):
+    path = token_path(root, confined)
+    stat = path.stat()
+    if not path.is_file() or stat.st_uid != os.getuid() or stat.st_mode & 0o077 or stat.st_size != 65:
+        raise ValueError('Web token must be a private user-owned 64-hex file; run web init')
+    token = path.read_text().strip()
+    if len(token) != 64 or any(c not in '0123456789abcdef' for c in token):
+        raise ValueError('Invalid web token file')
+    return token
+
+
+class PanelServer(HTTPServer):
+    def get_request(self):
+        connection, address = super().get_request()
+        connection.settimeout(3)
+        return connection, address
+
+
+def make_server(root, port, confined, database, tasks):
+    with closing(database(root)):
+        pass
+    token = load_token(root, confined)
+    nonce = secrets.token_hex(16)
+    ui = (Path(__file__).with_name('web_ui.html')).read_text().replace('__NONCE__', nonce).encode()
+
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = 'HTTP/1.0'
+        server_version = 'AgentHarbor'
+        sys_version = ''
+
+        def log_message(self, *_):
+            pass  # Headers, task titles and tokens never enter access logs.
+
+        def send(self, code, value, html=False):
+            data = value if html else json.dumps(value, ensure_ascii=False).encode()
+            self.send_response(code)
+            self.send_header('Content-Type', 'text/html; charset=utf-8' if html else 'application/json; charset=utf-8')
+            self.send_header('Content-Length', str(len(data)))
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            self.send_header('X-Frame-Options', 'DENY')
+            self.send_header('Referrer-Policy', 'no-referrer')
+            self.send_header('Content-Security-Policy',
+                             "default-src 'none'; script-src 'nonce-" + nonce + "'; style-src 'nonce-" + nonce + "'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def allowed(self, authenticated=True):
+            expected_host = '127.0.0.1:' + str(self.server.server_port)
+            if self.headers.get_all('Host', []) != [expected_host]:
+                self.send(403, {'error': 'Use the exact loopback URL printed by web serve'})
+                return False
+            origin = self.headers.get('Origin')
+            if origin is not None and origin != 'http://' + expected_host:
+                self.send(403, {'error': 'Cross-origin requests are refused'})
+                return False
+            if authenticated:
+                authorization = self.headers.get_all('Authorization', [])
+                if len(authorization) != 1 or not hmac.compare_digest(authorization[0].encode('utf-8'), ('Bearer ' + token).encode()):
+                    self.send(401, {'error': 'Project token required'})
+                    return False
+            return True
+
+        def do_GET(self):
+            if self.path == '/':
+                if self.allowed(False):
+                    self.send(200, ui, html=True)
+                return
+            if not self.allowed():
+                return
+            if self.path not in ('/api/tasks', '/api/tasks/all', '/api/history'):
+                self.send(404, {'error': 'Unknown route'})
+                return
+            try:
+                args = argparse.Namespace(action='history' if self.path == '/api/history' else 'list',
+                                          limit=100, all=self.path == '/api/tasks/all')
+                self.send(200, tasks(root, args))
+            except (ValueError, OSError, sqlite3.Error):
+                self.send(409, {'error': 'Project state unavailable; inspect it locally'})
+
+        def do_POST(self):
+            if not self.allowed():
+                return
+            if self.path != '/api/tasks':
+                self.send(404, {'error': 'Unknown route'})
+                return
+            if self.headers.get('Transfer-Encoding') or self.headers.get_all('Content-Type', []) != ['application/json']:
+                self.send(400, {'error': 'Expected fixed-length JSON'})
+                return
+            try:
+                lengths = self.headers.get_all('Content-Length', [])
+                if len(lengths) != 1 or not lengths[0].isdigit() or not 1 <= int(lengths[0]) <= 8192:
+                    raise ValueError('Request must contain at most 8192 bytes')
+                body = json.loads(self.rfile.read(int(lengths[0])))
+                if not isinstance(body, dict) or body.get('action') not in ('add', 'claim', 'done'):
+                    raise ValueError('Expected add, claim or done')
+                fields = ('title',) if body['action'] == 'add' else ('id', 'owner')
+                if set(body) != {'action', *fields} or any(not isinstance(body.get(name), str) or len(body[name]) > 500 for name in fields):
+                    raise ValueError('Invalid task fields')
+                self.send(200, tasks(root, argparse.Namespace(**body)))
+            except (ValueError, RecursionError):
+                # JSON parse messages may include untrusted contents; return a bounded generic error.
+                self.send(409, {'error': 'Invalid request or task transition; refresh and verify title, owner and state'})
+            except (OSError, sqlite3.Error):
+                self.send(409, {'error': 'Project state unavailable; inspect it locally'})
+
+    return PanelServer(('127.0.0.1', port), Handler)
+
+
+def execute(root, args, confined, database, tasks):
+    if args.action == 'init':
+        return initialize(root, confined, database)
+    with make_server(root, args.port, confined, database, tasks) as server:
+        print(json.dumps({'url': 'http://127.0.0.1:' + str(server.server_port),
+                          'scope': 'single project; foreground loopback server', 'stop': 'Ctrl-C'}), flush=True)
+        try:
+            server.serve_forever(poll_interval=0.5)
+        except KeyboardInterrupt:
+            pass
+    return {'web_panel': 'stopped'}

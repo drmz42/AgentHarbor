@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "kind": "disposable-browser-acceptance",
+  "recorded_at": "2026-10-13T12:21:18.496687+00:00",
+  "source_sha256": {
+    "agentharbor.py": "0e4b3353bdccae111e4b93f7df5c4429d4a16a0906ad96a68ee966b55449b266",
+    "web_panel.py": "767d3cb3806d7dfa760fd872851b1c5166d47d62d890e49a0fdc2d92f5d868cc",
+    "web_ui.html": "fdcb75536f3ae46bac120f9e6bff81096d8f04979e1ac52efa36853b903de2af"
+  },
+  "environment": {
+    "listener": "loopback-only",
+    "project": "synthetic disposable fixture",
+    "viewports": [
+      [
+        1280,
+        900
+      ],
+      [
+        390,
+        844
+      ]
+    ]
+  },
+  "checks": {
+    "create_claim_complete": true,
+    "default_excludes_completed": true,
+    "completed_toggle": true,
+    "literal_title_rendering": true,
+    "injected_elements": 0,
+    "token_input_cleared": true,
+    "desktop_horizontal_overflow": false,
+    "mobile_horizontal_overflow": false,
+    "visible_mobile_buttons_at_least_44px": true,
+    "disconnect_clears_task_dom": true
+  },
+  "limitations": [
+    "Loopback task board only; no public deployment or high-traffic acceptance.",
+    "No production project data used."
+  ]
+}

@@ -7,6 +7,7 @@ Tasks, workspaces, documentation and safe maintenance for AI coding agents on sh
 ## What works
 
 - Local SQLite task transactions, stable IDs, exclusive cooperative claims, completion and event history.
+- An opt-in loopback web task board with a private project token and no host-service changes.
 - Locked, isolated Git worktrees, owner-recorded retention and reviewed unlock-only release.
 - Artifact registration with reproducibility recipes or preservation conditions.
 - Project instruction, map, registry, handoff and six demand-loaded skill templates.
@@ -68,3 +69,5 @@ Existing project with its own instructions? See [reviewed onboarding](docs/onboa
 For a user-owned executable, see [installation, updates and uninstall](docs/installation.md).
 
 For owner-recorded retention and reviewed Git-lock release, see [workspace lifecycle](docs/workspaces.md).
+
+For the local browser task board, see [web panel setup](docs/web-panel.md).

@@ -4,6 +4,9 @@ import io
 import json
 from pathlib import Path
 import shutil
+import http.client
+import selectors
+import signal
 import subprocess
 import sys
 import tempfile
@@ -39,6 +42,42 @@ class InstallerTests(unittest.TestCase):
         self.assertFalse(self.prefix.exists())
         self.assertEqual((project / '.agentharbor/state.sqlite3').read_bytes(), state)
         self.assertIn(task['id'].encode(), state)
+
+    def test_installed_cli_panel_serves_authenticated_project(self):
+        self.apply()
+        project = self.base / 'panel-project'
+        project.mkdir()
+        command = [str(self.prefix / 'bin/agentharbor'), '--project', str(project)]
+        subprocess.run([*command, 'init'], check=True, capture_output=True, timeout=10)
+        initialized = subprocess.run([*command, 'web', 'init'], check=True,
+                                     capture_output=True, text=True, timeout=10)
+        token = (project / '.agentharbor/web-token').read_text().strip()
+        self.assertNotIn(token, initialized.stdout)
+        process = subprocess.Popen([*command, 'web', 'serve', '--port', '0'],
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            with selectors.DefaultSelector() as selector:
+                selector.register(process.stdout, selectors.EVENT_READ)
+                self.assertTrue(selector.select(timeout=10), 'Installed panel failed to start')
+            started = json.loads(process.stdout.readline())
+            port = int(started['url'].rsplit(':', 1)[1])
+            with contextlib.closing(http.client.HTTPConnection('127.0.0.1', port, timeout=5)) as connection:
+                connection.request('GET', '/')
+                response = connection.getresponse()
+                self.assertEqual(response.status, 200)
+                self.assertIn(b'Project tasks', response.read())
+            with contextlib.closing(http.client.HTTPConnection('127.0.0.1', port, timeout=5)) as connection:
+                connection.request('POST', '/api/tasks', json.dumps({'action': 'add', 'title': 'Installed panel task'}),
+                                   {'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'})
+                response = connection.getresponse()
+                self.assertEqual(response.status, 200)
+                self.assertEqual(json.loads(response.read())['title'], 'Installed panel task')
+        finally:
+            process.send_signal(signal.SIGINT)
+            process.communicate(timeout=5)
+        self.assertEqual(process.returncode, 0)
+        self.apply('uninstall')
+        self.assertTrue((project / '.agentharbor/state.sqlite3').is_file())
 
     def test_preview_writes_nothing_and_stale_review_refused(self):
         plan = installer.plan(self.prefix, 'install')

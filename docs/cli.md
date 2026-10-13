@@ -41,3 +41,6 @@ Inventory lives under `.agentharbor/inventory/` and does not change the task sch
 `workspace status`, `retain`, `ready`, `preview-release` and `release` add
 owner-recorded retention contracts and reviewed unlock-only transitions; see
 [workspace lifecycle](workspaces.md). No directory deletion is implemented.
+
+`web init` creates a private project token once. `web serve [--port PORT]`
+runs the foreground loopback task panel; see [web panel](web-panel.md).
