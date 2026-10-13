@@ -18,7 +18,7 @@ def save(db, path, contract):
                (path, json.dumps(contract, sort_keys=True)))
 
 
-def verified_worktree(root, target, git):
+def inspect_worktree(root, target, git):
     if not target.is_dir() or target != target.resolve():
         raise ValueError('Workspace is missing or uses symlink components')
     root_common = git(root, 'rev-parse', '--path-format=absolute', '--git-common-dir')
@@ -32,10 +32,45 @@ def verified_worktree(root, target, git):
         fields = block.split('\0')
         if fields and fields[0] == 'worktree ' + str(target):
             lock = next((field for field in fields if field.startswith('locked')), None)
-            if lock != 'locked agentharbor-active':
-                raise ValueError('Expected the exact AgentHarbor workspace lock')
-            return git(target, 'rev-parse', '--verify', 'HEAD^{commit}')
+            return {'head': git(target, 'rev-parse', '--verify', 'HEAD^{commit}'), 'lock': lock}
     raise ValueError('Workspace registration is missing')
+
+
+def verified_worktree(root, target, git):
+    observed = inspect_worktree(root, target, git)
+    if observed['lock'] != 'locked agentharbor-active':
+        raise ValueError('Expected the exact AgentHarbor workspace lock')
+    return observed['head']
+
+
+def retention_fields(args):
+    for name in ('reason', 'dependency', 'release_when'):
+        value = getattr(args, name)
+        if not value.strip() or any(c in value for c in '\n\r') or len(value) > 500:
+            raise ValueError('Retention fields must be nonempty single lines of at most 500 characters')
+    if date.fromisoformat(args.review_on) < date.today():
+        raise ValueError('Review date must be today or later')
+    return {name: getattr(args, name) for name in ('reason', 'dependency', 'release_when', 'review_on')}
+
+
+def recovery_plan(root, target, row, args, db, git):
+    contract = metadata(db, str(target))
+    if row['status'] != 'ready' or not contract or contract.get('state') != 'ready':
+        raise ValueError('Recovery only supports recorded ready work whose release was interrupted')
+    observed = inspect_worktree(root, target, git)
+    if observed['lock'] is not None:
+        raise ValueError('Recovery requires an unlocked worktree; existing locks are never replaced')
+    if observed['head'] != contract.get('head'):
+        raise ValueError('Workspace HEAD changed since ready; preserve it for manual review')
+    fields = retention_fields(args)
+    status = git(target, 'status', '--porcelain=v1', '--untracked-files=all', '--ignored=matching')
+    result = {'operation': 'restore-lock-and-retain', 'root': str(root), 'path': str(target),
+              'record': dict(row), 'contract': contract, 'scopes': scopes(db, str(target)),
+              'head': observed['head'], 'dirty': bool(status),
+              'status_sha256': hashlib.sha256(status.encode()).hexdigest(), 'retention': fields,
+              'deletion_supported': False, 'note': 'Preserves files and reservations; never completes a release.'}
+    result['review'] = hashlib.sha256(json.dumps(result, sort_keys=True).encode()).hexdigest()
+    return result
 
 
 def clean(target, git):
@@ -146,6 +181,8 @@ def execute(root, args, git, database):
             return {**dict(row), 'contract': metadata(db, str(target)), 'deletion_supported': False}
         if not args.owner.strip() or args.owner != row['owner']:
             raise ValueError('Only the recorded workspace owner can change its lifecycle')
+        if args.action == 'preview-recover-lock':
+            return recovery_plan(root, target, row, args, db, git)
         if args.action == 'preview-release':
             return release_plan(root, target, row, metadata(db, str(target)), args.retain_ref, git, db)
         with db:
@@ -153,6 +190,17 @@ def execute(root, args, git, database):
             row = db.execute('SELECT * FROM workspaces WHERE path=?', (str(target),)).fetchone()
             if row['status'] not in ('active', 'retain', 'ready'):
                 raise ValueError('Workspace lifecycle needs manual review or is already released')
+            if args.action == 'recover-lock':
+                proposed = recovery_plan(root, target, row, args, db, git)
+                if proposed['review'] != args.review:
+                    raise ValueError('Stale recovery review; preview again')
+                git(root, 'worktree', 'lock', '--reason', 'agentharbor-active', str(target))
+                contract = {'state': 'retain', 'head': proposed['head'], 'owner': args.owner,
+                            **proposed['retention'], 'recovery': 'restored-lock-after-unconfirmed-release'}
+                save(db, str(target), contract)
+                db.execute("UPDATE workspaces SET status='retain' WHERE path=?", (str(target),))
+                return {'path': str(target), 'contract': contract, 'locked': True,
+                        'scopes_preserved': True, 'files_preserved': True}
             if args.action == 'preflight':
                 return claim_scopes(root, target, row, args, db, git)
             if args.action == 'resume':
@@ -170,12 +218,7 @@ def execute(root, args, git, database):
                 return {'path': str(target), 'contract': contract, 'locked': True, 'scopes_preserved': True}
             if args.action in ('retain', 'ready'):
                 head = verified_worktree(root, target, git)
-                for name in ('reason', 'dependency', 'release_when'):
-                    value = getattr(args, name)
-                    if not value.strip() or '\n' in value or '\r' in value or len(value) > 500:
-                        raise ValueError('Retention fields must be nonempty single lines of at most 500 characters')
-                if date.fromisoformat(args.review_on) < date.today():
-                    raise ValueError('Review date must be today or later')
+                retention_fields(args)
                 if args.action == 'ready':
                     clean(target, git)
                 contract = {'state': args.action, 'head': head, 'owner': args.owner,

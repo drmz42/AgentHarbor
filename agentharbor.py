@@ -380,6 +380,12 @@ def parser():
         lifecycle = w.add_parser(action)
         for name in ('path', 'owner', 'reason', 'dependency', 'release-when', 'review-on'):
             lifecycle.add_argument('--' + name, required=True)
+    for action in ('preview-recover-lock', 'recover-lock'):
+        recovery = w.add_parser(action)
+        for name in ('path', 'owner', 'reason', 'dependency', 'release-when', 'review-on'):
+            recovery.add_argument('--' + name, required=True)
+        if action == 'recover-lock':
+            recovery.add_argument('--review', required=True)
     for action in ('preview-release', 'release'):
         lifecycle = w.add_parser(action)
         for name in ('path', 'owner', 'retain-ref'):

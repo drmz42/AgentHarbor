@@ -2,6 +2,8 @@
 
 ## 0.1.0-alpha.3 — Unreleased
 
+- Added owner-reviewed recovery for recorded ready work left unlocked by an interrupted release. Restores the Git lock and retention while preserving files and edit scopes; other or foreign states fail closed. Includes injected failures on both release and recovery.
+
 - Added local-base edit preflight, atomic file/directory scope reservations, bounded claim discovery and explicit retained-work resume. Scope overlaps fail as a complete batch; reservations survive interrupted work and close only through reviewed release.
 
 - Added an opt-in single-project loopback task web panel with private-token authentication, bounded JSON routes, literal-text rendering and CLI-equivalent atomic transitions. No public listener, proxy or service installation.

@@ -50,3 +50,8 @@ reserves a clean workspace edit batch atomically; repeat `--target` up to 20 tim
 `workspace claims --path PATH` inspects reservations.
 `workspace resume --path PATH --owner OWNER --reason TEXT` resumes retained work
 without discarding files or scopes. See [workspace contracts](workspaces.md).
+
+`workspace preview-recover-lock` and `workspace recover-lock --review TOKEN`
+restore protective locking and retention after a recorded ready release was
+interrupted. Both require owner, path and complete retention fields; see
+[recovery contract](recovery.md).

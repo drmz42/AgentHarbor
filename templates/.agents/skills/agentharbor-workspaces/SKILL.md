@@ -14,3 +14,5 @@ After actual acceptance and code retention, use `workspace preview-release --pat
 Owner names are cooperative labels, not authentication. Never edit SQLite, unlock via raw Git to bypass a failed gate, or treat age, released state or missing metadata as deletion authority. Lost locks, paths or interrupted transitions need manual review. Existing project approvals still govern publication, deployment and data deletion.
 
 Resume retained work explicitly with `workspace resume --path PATH --owner OWNER --reason TEXT`; it preserves scopes and files. Missing workspaces and elapsed time never free reservations. Reviewed release closes them; older clients do not understand this scope lifecycle.
+
+If a recorded ready release left its registered folder unlocked, use `workspace preview-recover-lock` and exact-reviewed `recover-lock` with full retention fields. They restore preservation, not completion. Foreign locks, changed HEAD, missing paths and committed releases require manual review; never force-unlock or edit SQLite.

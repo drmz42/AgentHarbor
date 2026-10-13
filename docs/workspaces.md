@@ -107,3 +107,7 @@ merges. Project-specific edit permissions, acceptance, merge/publication and cle
 authority still apply. An additive `workspace_edit_scopes` table preserves the
 existing schema-v1 task/event/workspace data. Use the updated client for this
 coordination domain: older clients do not understand reservation release.
+
+For a recorded ready workspace left unlocked by an interrupted release, see
+[reviewed lock recovery](recovery.md). It restores retention and preserves every
+file and edit reservation; it never completes or authorizes cleanup.

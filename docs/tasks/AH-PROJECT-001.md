@@ -16,7 +16,8 @@ operator's credentials, private configuration or real host/user data.
 
 Repository: https://github.com/drmz42/AgentHarbor . It is currently private.
 Runtime candidate version: `0.1.0-alpha.3`, still unreleased.
-Latest implementation candidate: `39cadde6871917ca990aeb8c59000eccc472a459`.
+Latest recorded implementation before this recovery increment: `39cadde6871917ca990aeb8c59000eccc472a459`.
+Recovery is included in the commit updating this task; inspect Git for its exact SHA.
 The commit adding this task changes documentation only; inspect Git for its exact
 SHA rather than treating the implementation SHA as the repository's future tip.
 
@@ -34,6 +35,9 @@ SHA rather than treating the implementation SHA as the repository's future tip.
   and HEAD ancestry, literal file/directory targets and overlap rejection.
   A batch succeeds wholly or not at all. No timeout-based reservation expiry.
   Release closes scopes; missing folders and interrupted work preserve them.
+- Reviewed recovery restores locking/retention after a ready release was interrupted;
+  dirty files and scopes remain intact. Foreign locks, changed HEAD, missing paths
+  and already released records are refused. See `docs/recovery.md`.
 - Artifact passports: retain with owner/release condition or a reproducibility
   recipe stored as metadata. Cleanup currently reports policies, never deletes.
 - Compact AGENTS starter; project map, service/artifact/decision/handoff/inventory
@@ -69,7 +73,10 @@ SHA rather than treating the implementation SHA as the repository's future tip.
 
 ## Validation and evidence
 
-- Latest implementation: 105 local tests passed, including competing processes,
+- Current recovery increment: 110 local tests passed, including injected interrupted
+  release/recovery failures and owner-reviewed protective re-locking. Other partial
+  installation/creation states remain outside this recovery contract.
+- Previous edit-scope implementation: 105 local tests passed, including competing processes,
   atomic overlap rollback, unsafe paths, stale bases, sticky reservations and
   closure on reviewed release. Fresh template/documentation/skill budgets passed.
 - Earlier installer/panel candidate: 98 local tests passed; 12 installed-runtime
@@ -102,7 +109,8 @@ SHA rather than treating the implementation SHA as the repository's future tip.
    archive full reports with source/checker fingerprints. Obtain read-only Actions
    access or owner-provided reports without changing existing account/key access.
 2. Finish recovery contracts for partial init/onboarding/install/uninstall,
-   interrupted Git unlock/database transitions and lost job runners. Preserve
+   broader Git unlock/database states and lost job runners. Ready-but-unlocked
+   workspace preservation now has a tested reviewed recovery path. Preserve
    ambiguous files/locks/claims; test explicit owner-reviewed recovery paths.
 3. Build cleanup discovery and opt-in guarded deletion only after preservation
    fixtures prove Git/process/lock/path/retention checks. Age, size, released state
