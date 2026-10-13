@@ -196,8 +196,8 @@ SHA rather than treating the implementation SHA as the repository's future tip.
     token usage per task, opt-in notifications and the `/ah-onboard` interview.
     Context measurement per harness with measured session medians, Codex
     usage import and installed-runtime update check are implemented.
-    Remaining: restore proof for checkpoints into a disposable project and
-    Gemini usage import (no stable local session format verified yet).
+    Gemini usage import is implemented (verified against real local chats).
+    Remaining: restore proof for checkpoints into a disposable project.
 
 ## Scope, safety and working rules
 

@@ -80,6 +80,25 @@ class InsightTests(unittest.TestCase):
         self.assertEqual(report['tokens'], {'input': 700, 'output': 40, 'cache_write': 0, 'cache_read': 300})
         self.assertEqual(self.call('usage', 'import-codex', '--sessions-dir', str(self.base / 'none'))[0], 1)
 
+    def test_gemini_import_matches_project_and_dedupes_streamed_messages(self):
+        gemini = self.base / 'gemini'
+        chats = gemini / 'tmp/proj/chats'; chats.mkdir(parents=True)
+        (gemini / 'tmp/other/chats').mkdir(parents=True)
+        (gemini / 'projects.json').write_text(json.dumps({'projects': {str(self.root): 'proj',
+                                                                       str(self.base / 'x'): 'other'}}))
+        tokens = {'input': 1000, 'output': 10, 'cached': 400, 'thoughts': 5}
+        lines = [{'sessionId': 'g1', 'kind': 'main'}, {'id': 'm1', 'type': 'gemini', 'model': 'gemini-x', 'tokens': tokens},
+                 {'id': 'm1', 'type': 'gemini', 'model': 'gemini-x', 'tokens': tokens},
+                 {'id': 'm2', 'type': 'gemini', 'model': 'gemini-x', 'tokens': {'input': 100, 'output': 1}}, 'bad{']
+        (chats / 'session-1.jsonl').write_text('\n'.join(l if isinstance(l, str) else json.dumps(l) for l in lines) + '\n')
+        (gemini / 'tmp/other/chats/session-2.jsonl').write_text(json.dumps({'sessionId': 'g2'}) + '\n')
+        for _ in range(2):
+            status, result = self.call('usage', 'import-gemini', '--gemini-dir', str(gemini))
+            self.assertEqual((status, result['imported_sessions'], result['matched_projects']), (0, 1, 1))
+        report = self.call('usage', 'report')[1]
+        self.assertEqual(report['tokens'], {'input': 700, 'output': 16, 'cache_write': 0, 'cache_read': 400})
+        self.assertEqual(self.call('usage', 'import-gemini', '--gemini-dir', str(self.base / 'none'))[0], 1)
+
     def test_update_check_compares_installed_release_with_source(self):
         source = self.base / 'source'
         shutil.copytree(ah.SOURCE, source, ignore=shutil.ignore_patterns('.git', '__pycache__', 'tests', 'docs'))

@@ -13,6 +13,7 @@ changes the host; outbound network use is limited to `gate` and opt-in `notify`.
 | `gate --url URL[=STATUS]...` | One GET per URL (1-20), 10 s timeout, redirects not followed, no retries; exit 1 if any status differs. Use before and after a deploy; see `docs/agentharbor/deploy.md`. |
 | `usage report [--days N]` | Token totals (input, output, cache write/read) recorded by the Claude Code plugin at session end from the session transcript, grouped by the tasks claimed at that time. No prices are assumed. |
 | `usage import-codex [--sessions-dir DIR] [--days N]` | Imports Codex session totals (default `~/.codex/sessions`, last 30 days) for sessions whose working directory is this project or a recorded workspace. Idempotent; not linked to tasks. Cached input is reported as cache reads. |
+| `usage import-gemini [--gemini-dir DIR] [--days N]` | Imports Gemini CLI chat totals (default `~/.gemini`) for projects whose recorded directory is this project or a workspace; streamed message updates are deduplicated, thoughts count as output. Idempotent; not linked to tasks. |
 | `context measure` | Per harness (Claude Code: `CLAUDE.md` with `@` imports and `.claude/skills`; Codex: `AGENTS.md` and `.agents/skills`; Gemini: `GEMINI.md`): estimated always-on tokens (characters/4) and on-invoke skill cost, plus measured 30-day medians from recorded sessions: context per session, cache-read share and uncached tokens per completed task. Harness system prompts and plugin schemas are not included. |
 | `update check --source CHECKOUT [--prefix P] [--fetch]` | Compares the installed runtime release with a local AgentHarbor checkout through the installer's own preview; prints the exact reviewed `install.py apply --operation update` command when newer. `--fetch` also runs `git fetch` in the checkout and reports how far it is behind. Installs nothing. |
 | `notify setup --format json\|slack\|discord\|telegram [--chat-id ID] [--event incident\|manual]` | Reads one https webhook URL from stdin into private `.agentharbor/notify.json` (0600; refused if readable by others). `notify test`, `notify status` (never shows the URL), `notify disable`. Incidents notify automatically when enabled. |
@@ -25,4 +26,4 @@ the `/ah-onboard`, `/ah-status` and extended `/ah-doctor` commands. MCP tools:
 
 Limits: pattern scans cannot prove absence of secrets; process discovery sees
 only names and may miss renamed binaries; usage covers harnesses that report
-transcripts (Claude Code today).
+transcripts (Claude Code) or local session logs (Codex, Gemini CLI).

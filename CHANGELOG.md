@@ -2,6 +2,8 @@
 
 ## 0.1.0-alpha.3 — Unreleased
 
+- Added Gemini CLI session usage import matched by recorded project directory.
+
 - Fixed guarded cleanup on hosts with non-dumpable own processes (ssh-agent, CI runners): hidden own descriptors now warn instead of refusing, visible use still refuses, and purge re-checks visible use. Tests were red on GitHub runners since 8e5e267.
 
 - Fixed first install on fresh accounts: missing `~/.local/share` parents inside the home directory are created (0700) on apply and listed in the preview. Added a beginner walkthrough script and CI workflow for Python 3.11-3.13 and a supported-platforms table.

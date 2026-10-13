@@ -171,6 +171,69 @@ def import_codex(root, sessions_dir, days):
                     'Codex sessions are not linked to tasks.'}
 
 
+def gemini_session(path):
+    """Return (session_id, model set, totals) from a Gemini CLI chat JSONL, or None.
+
+    Messages are rewritten as they stream, so the last record per message id wins.
+    """
+    session, messages = None, {}
+    with path.open(encoding='utf-8', errors='replace') as handle:
+        for line in handle:
+            try:
+                record = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(record, dict):
+                continue
+            session = session or record.get('sessionId')
+            tokens = record.get('tokens')
+            if isinstance(tokens, dict) and record.get('id'):
+                messages[record['id']] = (str(record.get('model', 'unknown'))[:60], tokens)
+    if not session or not messages:
+        return None
+    totals = {'input': 0, 'output': 0, 'cache_read': 0}
+    for _, tokens in messages.values():
+        cached = int(tokens.get('cached') or 0)
+        totals['input'] += max(0, int(tokens.get('input') or 0) - cached)
+        totals['cache_read'] += cached
+        totals['output'] += int(tokens.get('output') or 0) + int(tokens.get('thoughts') or 0)
+    return session, sorted({model for model, _ in messages.values()}), totals
+
+
+def import_gemini(root, gemini_dir, days):
+    gemini_dir = Path(gemini_dir).expanduser().resolve()
+    projects = gemini_dir / 'projects.json'
+    if not projects.is_file():
+        raise ValueError('Gemini projects.json not found (usually ~/.gemini)')
+    mapping = json.loads(projects.read_text()[:1048576]).get('projects', {})
+    since = time.time() - days * 86400
+    db = sqlite3.connect(root / '.agentharbor/state.sqlite3', timeout=5)
+    try:
+        bases = [root] + [Path(r[0]) for r in db.execute('SELECT path FROM workspaces')]
+        names = {name for path, name in mapping.items() if isinstance(name, str) and re.fullmatch(r'[\w.-]{1,200}', name)
+                 and any(Path(path) == base or base in Path(path).parents for base in bases)}
+        imported = scanned = 0
+        with db:
+            operator_reports.usage_tables(db)
+            for name in sorted(names):
+                for chat in sorted((gemini_dir / 'tmp' / name / 'chats').glob('*.jsonl'))[:MAX_SESSION_FILES]:
+                    if chat.is_symlink() or chat.stat().st_mtime < since or chat.stat().st_size > MAX_SESSION_BYTES:
+                        continue
+                    scanned += 1
+                    parsed = gemini_session(chat)
+                    if parsed is None:
+                        continue
+                    session, models, totals = parsed
+                    db.execute('INSERT OR REPLACE INTO session_usage VALUES (?,?,?,?,?,?,?,?,?)',
+                               ('gemini:' + str(session)[:72], 'gemini', int(chat.stat().st_mtime), json.dumps(models),
+                                totals['input'], totals['output'], 0, totals['cache_read'], '[]'))
+                    imported += 1
+    finally:
+        db.close()
+    return {'imported_sessions': imported, 'scanned_files': scanned, 'matched_projects': len(names),
+            'note': 'Gemini projects are matched by recorded directory; thoughts count as output. Not linked to tasks.'}
+
+
 def installed_prefix():
     source = Path(__file__).resolve().parent
     if source.parent.name == 'releases' and (source.parent.parent / 'manifest.json').is_file():

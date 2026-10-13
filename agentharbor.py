@@ -521,6 +521,9 @@ def parser():
     codex_import = usage.add_parser('import-codex')
     codex_import.add_argument('--sessions-dir', type=Path, default=Path.home() / '.codex/sessions')
     codex_import.add_argument('--days', type=int, choices=range(1, 366), default=30)
+    gemini_import = usage.add_parser('import-gemini')
+    gemini_import.add_argument('--gemini-dir', type=Path, default=Path.home() / '.gemini')
+    gemini_import.add_argument('--days', type=int, choices=range(1, 366), default=30)
     commands.add_parser('context').add_subparsers(dest='action', required=True).add_parser('measure')
     upgrade = commands.add_parser('update').add_subparsers(dest='action', required=True).add_parser('check')
     upgrade.add_argument('--source', type=Path, required=True)
@@ -609,6 +612,10 @@ def main(argv=None):
             result = operator_reports.updates()
         elif args.command == 'gate':
             result = operator_reports.gate(args.url)
+        elif args.command == 'usage' and args.action == 'import-gemini':
+            import insights
+            database(root).close()
+            result = insights.import_gemini(root, args.gemini_dir, args.days)
         elif args.command == 'usage' and args.action == 'import-codex':
             import insights
             database(root).close()
