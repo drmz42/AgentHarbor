@@ -8,7 +8,7 @@ Working local task transactions, locked worktrees, artifact metadata, instructio
 
 - Guided project-template upgrades and interrupted-install recovery. Alpha.3 adds reviewed first-time onboarding, a user-owned installer, atomic executable updates and manifest-owned uninstall; manual instruction merges remain explicit.
 - Task web panel with scoped authentication and acceptance evidence; crash/retry and recovery improvements.
-- Workspace lifecycle, overlap preflight, exact retention owners/review dates and guarded release.
+- Workspace overlap preflight and guarded disposable cleanup. Alpha.3 adds owner-recorded retention/review dates, clean readiness and branch-retention-verified unlock-only release; no worktree deletion.
 - Cleanup discovery with independent Git/process/lock/path revalidation; destructive modes require disposable preservation tests and explicit opt-in.
 - Inventory follow-up: periodic scheduling/review UI, more adapters and controlled existing-project onboarding. Alpha.3 adds local adapters and private reviewed updates, with explicit partial coverage and no arbitrary file-content crawling.
 - Resource guardian acceptance: real cgroup CPU/OOM/PID/runtime stress tests on a disposable host, robust ambiguous-launch recovery, and an optional continuously monitored multi-user service. Alpha.2 introduces per-user admission and verified transient limits; it does not install the host service. Limits apply only to enrolled workloads.

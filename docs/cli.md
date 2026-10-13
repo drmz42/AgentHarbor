@@ -12,7 +12,7 @@ Invoke `python3 agentharbor.py --project PROJECT COMMAND`. Project selection pre
 | `tasks done ID --owner NAME` | Completes a doing task only for its recorded owner; no reopening |
 | `tasks history [--limit N]` | Returns recent transition events |
 | `workspace create --path NEW_PATH --owner NAME [--base REF]` | Adds a locked detached worktree at the resolved local base commit |
-| `workspace list` | Reports at most 100 recorded workspaces; no remote fetch or lifecycle release |
+| `workspace list` | Reports at most 100 recorded workspaces; no remote fetch |
 | `artifacts register --path RELATIVE --policy retain --reason TEXT --owner NAME --release-when TEXT` | Registers a preservation contract inside the selected project |
 | `artifacts register --path RELATIVE --policy reproducible --reason TEXT --owner NAME --recipe TEXT` | Records an explicit recipe as metadata; never executes it |
 | `artifacts list`, `cleanup preview` | Returns at most 100 registered policies; no sizing or deletion eligibility assessment |
@@ -37,3 +37,7 @@ Inventory lives under `.agentharbor/inventory/` and does not change the task sch
 
 `onboard preview` lists proposed template creation/preservation without writes.
 `onboard apply --review TOKEN` initializes once with existing files preserved; see [onboarding](onboarding.md).
+
+`workspace status`, `retain`, `ready`, `preview-release` and `release` add
+owner-recorded retention contracts and reviewed unlock-only transitions; see
+[workspace lifecycle](workspaces.md). No directory deletion is implemented.

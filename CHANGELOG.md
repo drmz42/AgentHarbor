@@ -2,6 +2,8 @@
 
 ## 0.1.0-alpha.3 — Unreleased
 
+- Added workspace retention/readiness contracts, status and content-reviewed Git-lock release with clean-file, exact-lock and retained-branch checks. Release preserves directories and never authorizes deletion. Added the workspace skill and additive schema-v1 metadata.
+
 - Added an explicit-prefix, standard-library installer with reviewed content-addressed updates, integrity checks, atomic active-version selection and manifest-owned uninstall. Project data and unknown installation files are preserved.
 
 - Added existing-project onboarding preview/apply with content-bound reviews, cooperative initialization locking and preserved owner instructions. Conflicting templates are private manual-review candidates; existing runtime state is never reset.

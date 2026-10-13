@@ -7,9 +7,9 @@ Tasks, workspaces, documentation and safe maintenance for AI coding agents on sh
 ## What works
 
 - Local SQLite task transactions, stable IDs, exclusive cooperative claims, completion and event history.
-- Locked, isolated Git worktree creation and workspace discovery.
+- Locked, isolated Git worktrees, owner-recorded retention and reviewed unlock-only release.
 - Artifact registration with reproducibility recipes or preservation conditions.
-- Project instruction, map, registry, handoff and five demand-loaded skill templates.
+- Project instruction, map, registry, handoff and six demand-loaded skill templates.
 - Configurable documentation character budgets, byte/word counts, local link and skill metadata checks.
 - Bounded local host, service/timer, mount/device, package/tool, explicit-project and optional container inventory.
 - Private inventory snapshots and reviewed atomic registry updates, preserving annotations and partial observations.
@@ -66,3 +66,5 @@ Apache-2.0; see LICENSE. Existing project-specific scripts and private data are 
 Existing project with its own instructions? See [reviewed onboarding](docs/onboarding.md).
 
 For a user-owned executable, see [installation, updates and uninstall](docs/installation.md).
+
+For owner-recorded retention and reviewed Git-lock release, see [workspace lifecycle](docs/workspaces.md).

@@ -16,6 +16,7 @@ import time
 import uuid
 import resource_guard
 import host_inventory
+import workspace_lifecycle
 
 VERSION = '0.1.0-alpha.3'
 SOURCE = Path(__file__).resolve().parent
@@ -189,6 +190,8 @@ def tasks(root, args):
 
 
 def workspace(root, args):
+    if args.action not in ('create', 'list'):
+        return workspace_lifecycle.execute(root, args, git, database)
     db = database(root)
     try:
         if args.action == 'list':
@@ -198,6 +201,8 @@ def workspace(root, args):
         if args.base.startswith('-'):
             raise ValueError('Invalid base ref')
         target = Path(args.path).absolute()
+        if target != target.resolve():
+            raise ValueError('Workspace path must use its canonical absolute spelling')
         if target.exists() or target.is_symlink() or not target.parent.is_dir():
             raise ValueError('Workspace must be a new path in an existing parent directory')
         base = git(root, 'rev-parse', '--verify', args.base + '^{commit}')
@@ -357,6 +362,17 @@ def parser():
         q = t.add_parser(action); q.add_argument('id'); q.add_argument('--owner', required=True)
     w = commands.add_parser('workspace').add_subparsers(dest='action', required=True)
     w.add_parser('list')
+    status = w.add_parser('status'); status.add_argument('--path', required=True)
+    for action in ('retain', 'ready'):
+        lifecycle = w.add_parser(action)
+        for name in ('path', 'owner', 'reason', 'dependency', 'release-when', 'review-on'):
+            lifecycle.add_argument('--' + name, required=True)
+    for action in ('preview-release', 'release'):
+        lifecycle = w.add_parser(action)
+        for name in ('path', 'owner', 'retain-ref'):
+            lifecycle.add_argument('--' + name, required=True)
+        if action == 'release':
+            lifecycle.add_argument('--review', required=True)
     create = w.add_parser('create')
     create.add_argument('--path', required=True); create.add_argument('--owner', required=True)
     create.add_argument('--base', default='HEAD')

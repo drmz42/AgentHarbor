@@ -13,7 +13,8 @@ import tempfile
 SOURCE = Path(__file__).resolve().parent
 MAX_FILE = 2 * 1024 * 1024
 MAX_FILES = 200
-MODULES = ('agentharbor.py', 'resource_guard.py', 'host_inventory.py', 'LICENSE')
+MODULES = ('agentharbor.py', 'resource_guard.py', 'host_inventory.py', 'workspace_lifecycle.py', 'LICENSE')
+REQUIRED_LEGACY_MODULES = ('agentharbor.py', 'resource_guard.py', 'host_inventory.py', 'LICENSE')
 
 
 def digest(data):
@@ -102,7 +103,7 @@ def load(prefix):
     if manifest['files'].get('bin/agentharbor') != digest(launcher()):
         raise ValueError('Unrecognized launcher')
     for identity, files in releases.items():
-        if not set(MODULES).issubset(files) or digest(json.dumps(files, sort_keys=True).encode()) != identity:
+        if not set(REQUIRED_LEGACY_MODULES).issubset(files) or digest(json.dumps(files, sort_keys=True).encode()) != identity:
             raise ValueError('Release contents do not match their identity')
     if manifest['active'] not in releases:
         raise ValueError('Active release is missing')

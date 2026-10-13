@@ -87,6 +87,20 @@ class InstallerTests(unittest.TestCase):
         self.apply('uninstall')
         self.assertFalse(self.prefix.exists())
 
+    def test_legacy_installation_updates_without_new_module_in_old_release(self):
+        files, version = installer.payload()
+        files.pop('workspace_lifecycle.py')
+        files['agentharbor.py'] = files['agentharbor.py'].replace(b'import workspace_lifecycle\n', b'')
+        with patch.object(installer, 'payload', return_value=(files, version)):
+            first = self.apply()
+        self.assertNotIn('releases/' + first['release'] + '/workspace_lifecycle.py',
+                         installer.load(self.prefix)[0]['files'])
+        result = self.apply('update')
+        self.assertNotEqual(first['release'], result['release'])
+        self.assertTrue((self.prefix / 'releases' / result['release'] / 'workspace_lifecycle.py').is_file())
+        self.apply('uninstall')
+        self.assertFalse(self.prefix.exists())
+
     def test_symlink_file_and_prefix_refused(self):
         self.apply()
         manifest, _ = installer.load(self.prefix)
