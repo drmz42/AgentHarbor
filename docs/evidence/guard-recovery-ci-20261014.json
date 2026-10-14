@@ -1,0 +1,99 @@
+{
+  "schema": 1,
+  "candidate": "dc7258415d4d8b1268191760645fc56cc86804cb",
+  "repository": "drmz42/AgentHarbor",
+  "provenance": "Authenticated read-only metadata and original zipped artifact retrieved by maintainer; original report archived privately; exact source/checker compatibility verified",
+  "runs": {
+    "tests": 38490921593,
+    "systemd": 38490921815,
+    "beginner_walkthrough": 38490921765
+  },
+  "conclusions": {
+    "tests": "success",
+    "systemd": "success",
+    "beginner_walkthrough": "success"
+  },
+  "artifact_id": 11862086047,
+  "archive_sha256": "b9029d9f988c457a7257e93bf32f0621751fd557114ba00ed0be0e12af857929",
+  "report_sha256": "13de40fe704fa4b2f50c1d8e7d27d5fab931832d763c3dc35cc8b6f662c974ca",
+  "cases": [
+    {
+      "case": "guard-run-and-literal-arguments",
+      "passed": true
+    },
+    {
+      "case": "cpu",
+      "passed": true
+    },
+    {
+      "case": "pids",
+      "passed": true
+    },
+    {
+      "case": "memory-oom",
+      "passed": true
+    },
+    {
+      "case": "runtime-limit",
+      "passed": true
+    },
+    {
+      "case": "serialized-admission-and-defer",
+      "passed": true
+    },
+    {
+      "case": "interrupted-runner-preserves-reservation",
+      "passed": true
+    },
+    {
+      "case": "journaled-pre-dispatch-recovery",
+      "passed": true,
+      "never_dispatched": true,
+      "payload_ran": false,
+      "reservation_cancelled": true,
+      "signals_sent": false
+    },
+    {
+      "case": "host-watch-hold-defers-admission",
+      "passed": true
+    },
+    {
+      "case": "timer-guarded-private-observation",
+      "passed": true
+    }
+  ],
+  "fixture_retained": false,
+  "scheduled_cleanup_complete": true,
+  "source_fingerprints": {
+    "cli_sha256": "31ad4bc53c20115e5a3d3dd869b6fc1cd6f765972b24d01d10bdacdb3b317945",
+    "executable_sha256": {
+      "agentharbor.py": "31ad4bc53c20115e5a3d3dd869b6fc1cd6f765972b24d01d10bdacdb3b317945",
+      "checkpoint_restore.py": "227fa98f7612724988e297a08399854b3b5311750c05bb86974e50165b378c74",
+      "cleanup_guard.py": "5b0af22308652b2e93372242c98419c3c5de8a33b6ccfb6e154abf90eb73b3f7",
+      "harness_hooks.py": "2f8b801d0d739eaca87f51fa343ffa31359187ad8fad492637da64e319937abc",
+      "host_inventory.py": "a2646919c03d880bb1cab4a53488a24f6a52fd9c70db46530c9b37ee64dd4678",
+      "host_watch.py": "ff9eaa6ea50df7fcff89f3306524c6d6711db14cf8e0c2f75c54650c35cbb6af",
+      "init_recovery.py": "42b9bd1d75bb67887490560013b79e9cbf5bda0026db649747bdebba9e79acb4",
+      "insights.py": "b83dc173444a5a9107b899e59374348cedc986b5aa0dcc6a984f877d983a1bd9",
+      "install.py": "c77a42234d3bb5b13fc701f9ec9a1613f43559cae9b1be292aa7ebb9cf06fe17",
+      "inventory_schedule.py": "a448aca15bf07a87231972d50547f9f973dbaf78f7dfc2ddbe5843e8f4d1b284",
+      "maintenance.py": "2766b51b434d480dd6460bbd554587f1bd80620127da7d644a1b133b991c3534",
+      "mcp_server.py": "bc9f17dcbe0d40318c6d152ea7b8681517b4cbe677caf154be4bb33925ccae00",
+      "notify.py": "00630c953d33dbd4a8a22197d9b87caac4dcf1f7924b3751dd9e4be7541d2bb1",
+      "operator_reports.py": "c9573901b2a2e820217048c584363f56f011d5e4e1cd87c2486264bbb96ded44",
+      "project_backup.py": "83c19fef38eb5eed195b7a3011357f811c902ec3677b4a35ec956ace4d25430b",
+      "project_doctor.py": "0c5dd8e0e50b7f0bc5159e58cd74879720d14f78f0748ca29b7471f03007c50a",
+      "resource_guard.py": "3fc30805851e395d8c98f53904e9f8daf89f06cacdd0b9a3af17e34d462c123a",
+      "secret_guard.py": "7829cb262b34370f601261324e6c6ecc4eeaefb9a5b7a48d180d55777f0db5d2",
+      "template_upgrade.py": "4c3fc44d13fc85fa26efc21e33eceff329a46c53216202763432e2338c9d996a",
+      "web_panel.py": "78ec564d90b4c6df897348536fa835964ff970a24b226ebc263f98a4c2b1ef81",
+      "work_cycle.py": "c2aa204ac79e03002cb1a0a09c96315449fbd7be788d0a64d180cc79a4b30609",
+      "workspace_lifecycle.py": "7664f9e7161104cd95779f65b644f23e550c1550f0cda1d05909b0c83188f3a1"
+    },
+    "guard_sha256": "3fc30805851e395d8c98f53904e9f8daf89f06cacdd0b9a3af17e34d462c123a",
+    "inventory_sha256": "a2646919c03d880bb1cab4a53488a24f6a52fd9c70db46530c9b37ee64dd4678",
+    "runner_sha256": "3b8c02811d028d3de62a3f70885fbce1a315a9d65593a7464695af69e38d9652",
+    "schedule_sha256": "a448aca15bf07a87231972d50547f9f973dbaf78f7dfc2ddbe5843e8f4d1b284"
+  },
+  "scope": "Disposable real-systemd acceptance; no application-host activation, history rewriting or publication"
+}

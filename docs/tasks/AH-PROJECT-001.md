@@ -415,3 +415,15 @@ that no payload ran. Exact candidate CI is pending. Source-bound evidence:
 `docs/evidence/guard-recovery-20261014.json`. Existing alpha.3 remote tag points
 `c65b20983781b925bcd80144f29b4cb17d5a37cf`; the repository remains private.
 This increment does not publish/move tags or activate Guard on application hosts.
+
+## Journaled recovery CI confirmation — 2026-10-14
+
+Exact `dc7258415d4d8b1268191760645fc56cc86804cb` passed Tests `38490921593`,
+Systemd `38490921815` (all ten cases), and Beginner walkthrough `38490921765`.
+The new case exits a real child after admission but before dispatch, proves no
+payload ran, and cancels only that reservation without signals. Original zipped
+artifact `11862086047` is privately retained; report SHA256
+`13de40fe704fa4b2f50c1d8e7d27d5fab931832d763c3dc35cc8b6f662c974ca`.
+Exact-candidate source compatibility checker passed. Safe provenance:
+`docs/evidence/guard-recovery-ci-20261014.json`. No tag, service activation or
+publication was performed; unknown/already-dispatched reservations remain held.
