@@ -503,3 +503,10 @@ actual permitted CLI execution and unchanged protected fixture/prompt inputs.
 Offline preservation/counter/acceptance regressions passed. Additional model
 sessions require explicit owner authorization; prepared fixtures are not measured
 usage evidence. The actual-session efficiency item remains open.
+
+
+Prepared measurement candidate `6c2ea9ea78d1a64ef95acedaeabf7be6696a46ae`
+passed332 native tests, Tests `38500686162`, Systemd `38500686171` (ten cases),
+and Beginner walkthrough `38500686177`. Original artifact `11865149559`
+privately retained; exact-source checker passed. Safe provenance:
+`docs/evidence/paired-context-ci-20261014.json`. No model session was activated.

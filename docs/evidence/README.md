@@ -24,6 +24,7 @@ Git owns the reviewed evidence files in this directory. Evidence identifies a su
 | [context-payload-benchmark-20261014.json](context-payload-benchmark-20261014.json) | Three repeatable synthetic document-payload comparisons with actual CLI assertions | Source-bound bytes/characters/words and labeled token estimates; no model calls or observed session savings. |
 | [context-payload-ci-20261014.json](context-payload-ci-20261014.json) | Exact 517bb15 Tests, ten-case Systemd and beginner/selective setup passed | Original report privately retained; benchmark/model-token distinction remains explicit. |
 | [paired-context-preparation-20261014.json](paired-context-preparation-20261014.json) | Six paired synthetic read-only contexts and strict usage/CLI acceptance parser prepared | 332 native tests; no model sessions activated and no observed token savings claimed. |
+| [paired-context-ci-20261014.json](paired-context-ci-20261014.json) | Exact 6c2ea9e Tests, ten-case Systemd and beginner/selective setup passed | Original report privately retained; actual model sessions await owner authorization. |
 
 
 
