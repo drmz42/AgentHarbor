@@ -43,7 +43,7 @@ retention contract to finish recording preservation. Do not bypass the gate with
 raw Git unlocks or direct SQLite edits.
 
 Other workspace and Guard recovery work remains open: incomplete core init,
-failed workspace creation and broader Guard runner recovery. Journaled installer
+unjournaled failed workspace creation and broader Guard runner recovery. Journaled installer
 uninstall has its own [reviewed recovery contract](installation.md#recover-an-interrupted-uninstall);
 legacy unjournaled partial installations remain refused.
 The workspace command does not repair these states. The installed updater has
@@ -92,3 +92,37 @@ missing ones are filled. A partially written or changed file is protected for
 manual review rather than overwritten. Older unjournaled initialization,
 incomplete core database/config creation and receipt corruption are outside
 this contract. Existing unknown files and all recovery points remain untouched.
+
+
+## Journaled interrupted workspace creation
+
+Current clients record the creator PID, boot/start identity, owner and exact base
+in `workspace_lifecycle` in the same durable transaction as the `creating` row,
+before calling Git. If Git finishes but the final active-state transaction does
+not, the locked worktree and its source remain protected. A caught Git error can
+leave the same record in `needs-review`.
+
+```sh
+agentharbor --project /path/to/project workspace preview-recover-create --path /path/to/workspace --owner agent-1 --reason 'Interrupted creation inspected' --dependency 'Fresh acceptance review' --release-when 'Owner accepts retained work' --review-on YYYY-MM-DD
+agentharbor --project /path/to/project workspace recover-create --path /path/to/workspace --owner agent-1 --reason 'Interrupted creation inspected' --dependency 'Fresh acceptance review' --release-when 'Owner accepts retained work' --review-on YYYY-MM-DD --review TOKEN
+```
+
+Use the same complete retention fields for preview and apply. Preview is read-only.
+The journal must identify the original creator as gone (absent PID, reused PID or
+changed boot); a live or uninspectable creator blocks recovery. The canonical
+worktree must still be registered in the same repository with the exact
+`agentharbor-active` lock and HEAD equal to its recorded creation base. Missing,
+unlocked, foreign, moved, linked or changed-HEAD worktrees require manual review.
+Legacy creation rows without the journal are never adopted. Fresh process inspection
+of both the coordinator project and worktree must find no other holders; incomplete
+visibility blocks recovery, including possibly surviving Git children.
+
+The token binds the project, original row/journal, observed HEAD/status, scopes
+and new retention fields. Apply rechecks under a SQLite write transaction and
+records `retain` atomically. It does not run Git mutations, replace a lock, retry
+creation, edit files, close scopes, signal a process or delete anything. Dirty,
+untracked and ignored files stay in place; their status is not content certification.
+A failed database transaction leaves the original journal and lock for a fresh
+reviewed retry. Explicit `workspace resume` is required before further task work.
+Creation metadata uses the existing protected/checkpointed lifecycle table; schema
+version remains 1. Recovery is cooperative owner review, not authentication.

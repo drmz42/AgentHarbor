@@ -1,9 +1,9 @@
 # AH-PROJECT-001 — Bring AgentHarbor to a usable v0.1.0
 
-Status: open. Priority: P1. Updated: 2026-10-13.
+Status: private v0.1.0 tagged; follow-up maintenance open. Priority: P1. Updated: 2026-10-14.
 Lifecycle: the maintainers' private shared TODO task.
 This tracked document is the product implementation report; shared TODO owns task lifecycle.
-It is not a GitHub Issue or a completed release. Keep it current when scope,
+It is not a GitHub Issue or independent task-closing authority. Keep it current when scope,
 validation, dependencies or readiness change; record exact candidate commits.
 
 ## Goal and audience
@@ -16,7 +16,7 @@ resource limits. Include inventory and safe maintenance without exporting the
 operator's credentials, private configuration or real host/user data.
 
 Repository: https://github.com/drmz42/AgentHarbor . It is currently private.
-Runtime version: `0.1.0-alpha.3`, tagged as a private pre-release (owner request, 2026-10-13); not the stable v0.1.0.
+Runtime version: `0.1.0`. Annotated private release tag `v0.1.0` resolves to `d08314657c0a0e6450addb91c80f157f5a2db853`; its tag message records owner acceptance. Public publication remains separate.
 Maintenance/checkpoint/periodic-inventory candidate: `aeee8ff6b6267c04e53593eb13b176564a1828bc`.
 Work-cycle/MCP/plugin integration is included in the commit updating this report; inspect Git for its exact SHA.
 The commit adding this task changes documentation only; inspect Git for its exact
@@ -152,7 +152,8 @@ No shared-host state restore, service change or stable release was performed.
 - Exact-reviewed orphan executable-update recovery verifies the complete staged
   payload before adopting it; prior releases, unknown files and runtime data survive.
 - Private online database/config checkpoints with hashes, owner/retention receipts,
-  bounded creation and isolated reopen verification; no active restore.
+  bounded creation and isolated reopen verification; constrained reviewed task-state
+  restore is documented above. General external-state restore remains separate.
 - One bounded private inventory observation cache and reviewed user timer files.
   Generated jobs enroll through Guard; no registry auto-apply or service activation.
 
@@ -217,7 +218,7 @@ No shared-host state restore, service change or stable release was performed.
   workflow exercises complete guarded-job behavior. Latest private CI results
   have not been independently retrieved. A deploy key grants Git access only,
   not GitHub Actions/API access; unauthenticated private pages return 404.
-- Tags: `v0.1.0-alpha.2` at `e01339cccbfc19300a5a73a58af4e06be7195230`;
+- Historical tag record (superseded by the current release section): `v0.1.0-alpha.2` at `e01339cccbfc19300a5a73a58af4e06be7195230`;
   annotated `v0.1.0-alpha.3` on the commit that recorded this line (private
   pre-release at the owner's request, after green Tests/Systemd/walkthrough on
   `de3354f` and `8e0e5b9`). No stable tag or GitHub Release has been created.
@@ -225,8 +226,8 @@ No shared-host state restore, service change or stable release was performed.
 
 ## Remaining work, in recommended order
 
-Status 2026-10-14 (alpha.3 tagged at c65b209; Tests, Systemd acceptance and
-Beginner walkthrough green on main). Items 1, 3, 4, 7, 9 and the owner additions
+Status 2026-10-14: private v0.1.0 tagged at d083146; Tests, Systemd acceptance
+and Beginner walkthrough independently confirmed green on that exact commit. Items 1, 3, 4, 7, 9 and the owner additions
 (11) are implemented with evidence in the continuation sections below.
 
 1. Done 2026-10-14: owner accepted the v0.1.0 scope; version 0.1.0 is tagged on
@@ -428,3 +429,30 @@ artifact `11862086047` is privately retained; report SHA256
 Exact-candidate source compatibility checker passed. Safe provenance:
 `docs/evidence/guard-recovery-ci-20261014.json`. No tag, service activation or
 publication was performed; unknown/already-dispatched reservations remain held.
+
+
+## Private release audit — 2026-10-14
+
+Fetched current main and verified descendant ancestry. Claude's release commit
+`d08314657c0a0e6450addb91c80f157f5a2db853` changes version metadata,
+release notes and the installer version-change fixture; recovery behavior is
+unchanged. Annotated `v0.1.0` peels to that commit. Tests `38494372443`,
+Systemd `38494372403` (all ten cases), and Beginner walkthrough `38494372349`
+passed. Original zipped artifact `11863237708` is retained privately; report
+SHA256 `476fa49bad7d7c2b53e5b760c8e0b1b3cfa499a2304b2d07c9cd7e413a006553`.
+The exact-source checker passed before this maintenance increment. Safe provenance:
+`docs/evidence/private-release-ci-20261014.json`. No tag was created or moved by
+this audit; no host activation, public visibility change or announcement occurred.
+Historical sections and evidence retain their original candidate scope.
+
+## Journaled workspace-creation recovery — 2026-10-14
+
+New workspace creation journals its original process identity in the existing
+protected lifecycle table before Git starts. Reviewed recovery retains only a
+registered, exactly locked, unchanged-base tree after the creator is gone.
+Missing proof, live/hidden creators, stale tokens and legacy/foreign/changed
+worktrees refuse. Files, reservations and locks survive; explicit resume follows
+review. Disposable real-child interruption and rollback/checkpoint preservation
+proof is in `docs/evidence/workspace-creation-recovery-20261014.json`.
+326 native tests and eleven focused real-process recovery checks passed.
+No shared-project recovery, automatic retry or deletion is authorized.

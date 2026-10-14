@@ -2,7 +2,7 @@
 
 - Source, tests and release evidence live in this repository. Read `README.md`
   and only the relevant `docs/` owner; `docs/tasks/AH-PROJECT-001.md` records
-  unfinished v0.1 acceptance. A pushed commit/version string is not a release.
+  current release evidence and remaining maintenance work. A pushed commit/version string is not a release.
 - Work in isolated Git workspaces and preserve unrelated changes. Fetch the
   allowed source base, review ancestry, commit focused paths and push exact
   candidates without force/history rewrite. Coordinate overlapping agent scopes.

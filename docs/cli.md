@@ -69,6 +69,11 @@ restore protective locking and retention after a recorded ready release was
 interrupted. Both require owner, path and complete retention fields; see
 [recovery contract](recovery.md).
 
+`workspace preview-recover-create` and `workspace recover-create --review TOKEN`
+retain a journaled interrupted creation only after the original creator is gone
+and the registered lock/base are unchanged. Both require complete retention fields;
+see [creation recovery](recovery.md#journaled-interrupted-workspace-creation).
+
 `cleanup discover [--limit N]` reports bounded registered-path metadata, Git/workspace
 protection and visible cwd/fd use. All paths remain ineligible for deletion; see
 [maintenance](maintenance.md).

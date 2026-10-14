@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "source_base": "d08314657c0a0e6450addb91c80f157f5a2db853",
+  "scope": "Journaled interrupted workspace creation; retain only, no Git mutations or deletion",
+  "source_sha256": {
+    "agentharbor.py": "6f566b608cc082408643163171c2324e6f21900a6252cb900e1ffa61c940fc52",
+    "workspace_lifecycle.py": "2e11867514bcd54051a86d846a19d39d3f240ced432219f125e41691ccec5787",
+    "resource_guard.py": "3fc30805851e395d8c98f53904e9f8daf89f06cacdd0b9a3af17e34d462c123a",
+    "cleanup_guard.py": "5b0af22308652b2e93372242c98419c3c5de8a33b6ccfb6e154abf90eb73b3f7",
+    "project_backup.py": "83c19fef38eb5eed195b7a3011357f811c902ec3677b4a35ec956ace4d25430b",
+    "checkpoint_restore.py": "227fa98f7612724988e297a08399854b3b5311750c05bb86974e50165b378c74",
+    "tests/test_workspace_creation_recovery.py": "689de9514b291011076d6a2c2db3f73aaf2442632862f4bceb9e283f93451f9a"
+  },
+  "checks": {
+    "native": {
+      "command": "python3 -B -m unittest discover -s tests -q",
+      "tests": 326,
+      "seconds": 58.339,
+      "passed": true
+    },
+    "focused": {
+      "command": "python3 -B -m unittest discover -s tests -p test_workspace_creation_recovery.py -q",
+      "tests": 11,
+      "passed": true
+    }
+  },
+  "preservation": [
+    "Real child exits after real Git add; original row and journal survive.",
+    "Read-only preview changes no database bytes; reviewed apply retains lock, files, scopes, config and database inode.",
+    "Actual live child holder, hidden process visibility and live original creator refuse.",
+    "Owner, journal, HEAD, lock, registration, process and token proofs rechecked on apply.",
+    "Interrupted apply transaction rolls back and supports fresh reviewed retry.",
+    "Original creator metadata survives verified checkpoint; lifecycle rows block active restore.",
+    "Legacy, missing, moved, linked, foreign, unlocked and changed-HEAD worktrees stay protected."
+  ],
+  "limits": [
+    "Disposable synthetic fixture process namespace; not shared-host process acceptance.",
+    "No original source files or workspace directories removed; explicit resume follows retention.",
+    "Incomplete creation and legacy SQLite journal repair remain manual review.",
+    "CI for the final maintenance candidate recorded separately; existing private release tag unchanged."
+  ]
+}

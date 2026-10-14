@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "candidate": "d08314657c0a0e6450addb91c80f157f5a2db853",
+  "repository": "drmz42/AgentHarbor",
+  "provenance": "Authenticated read-only metadata and original zipped artifact; exact-source compatibility checker passed before maintenance edits",
+  "runs": {
+    "tests": 38494372443,
+    "systemd": 38494372403,
+    "beginner_walkthrough": 38494372349
+  },
+  "conclusions": {
+    "tests": "success",
+    "systemd": "success",
+    "beginner_walkthrough": "success"
+  },
+  "artifact_id": 11863237708,
+  "archive_sha256": "97f469e3ff86a04f134c124309c5c502187f91fd6ffb0726a27eaeabd504ffde",
+  "report_sha256": "476fa49bad7d7c2b53e5b760c8e0b1b3cfa499a2304b2d07c9cd7e413a006553",
+  "cases": [
+    {
+      "case": "guard-run-and-literal-arguments",
+      "passed": true
+    },
+    {
+      "case": "cpu",
+      "passed": true
+    },
+    {
+      "case": "pids",
+      "passed": true
+    },
+    {
+      "case": "memory-oom",
+      "passed": true
+    },
+    {
+      "case": "runtime-limit",
+      "passed": true
+    },
+    {
+      "case": "serialized-admission-and-defer",
+      "passed": true
+    },
+    {
+      "case": "interrupted-runner-preserves-reservation",
+      "passed": true
+    },
+    {
+      "case": "journaled-pre-dispatch-recovery",
+      "passed": true
+    },
+    {
+      "case": "host-watch-hold-defers-admission",
+      "passed": true
+    },
+    {
+      "case": "timer-guarded-private-observation",
+      "passed": true
+    }
+  ],
+  "fixture_retained": false,
+  "scheduled_cleanup_complete": true,
+  "source_sha256": {
+    "resource_guard.py": "3fc30805851e395d8c98f53904e9f8daf89f06cacdd0b9a3af17e34d462c123a",
+    "agentharbor.py": "9b7074782fb46e2094e06c640a9521aa2010d38ef709ccf0c5224710574e1f39",
+    "tests/systemd_acceptance.py": "3b8c02811d028d3de62a3f70885fbce1a315a9d65593a7464695af69e38d9652",
+    "tests/check_systemd_report.py": "dcc550cf0b8697c18544420ee16ae35847da3a4a564fbcf014628f3755268020",
+    "inventory_schedule.py": "a448aca15bf07a87231972d50547f9f973dbaf78f7dfc2ddbe5843e8f4d1b284",
+    "host_inventory.py": "a2646919c03d880bb1cab4a53488a24f6a52fd9c70db46530c9b37ee64dd4678"
+  },
+  "limits": [
+    "Private tag identity and technical acceptance verified; no tag moved and no public publication or host activation performed.",
+    "Tag message records owner acceptance; this audit does not independently close the private coordination task."
+  ]
+}

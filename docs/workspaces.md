@@ -111,3 +111,9 @@ coordination domain: older clients do not understand reservation release.
 For a recorded ready workspace left unlocked by an interrupted release, see
 [reviewed lock recovery](recovery.md). It restores retention and preserves every
 file and edit reservation; it never completes or authorizes cleanup.
+
+
+Interrupted creation remains protected. Current clients journal the creator before
+Git runs; a complete locked worktree can be explicitly retained only after the
+creator is gone. See [reviewed creation recovery](recovery.md#journaled-interrupted-workspace-creation).
+Unjournaled, missing, unlocked or changed-base trees require manual owner review.

@@ -2,6 +2,10 @@
 from datetime import date
 import hashlib
 import json
+import os
+import re
+import resource_guard
+import cleanup_guard
 from pathlib import Path
 
 
@@ -72,6 +76,62 @@ def recovery_plan(root, target, row, args, db, git):
     result['review'] = hashlib.sha256(json.dumps(result, sort_keys=True).encode()).hexdigest()
     return result
 
+
+
+def creation_intent(owner, base):
+    # Persist in the same FULL-synchronous transaction as the creating row.
+    return {'state': 'creating', 'schema': 1, 'owner': owner, 'base': base,
+            'creator_pid': os.getpid(), 'creator_identity': resource_guard.process_identity(os.getpid())}
+
+
+def creator_gone(contract):
+    pid, identity = contract.get('creator_pid'), contract.get('creator_identity')
+    if (type(pid) is not int or pid <= 0 or not isinstance(identity, str)
+            or not re.fullmatch(r'[a-f0-9-]{36}:[0-9]+', identity)):
+        raise ValueError('Missing or invalid creation identity; preserve for manual review')
+    try:
+        boot = Path('/proc/sys/kernel/random/boot_id').read_text().strip()
+        if not re.fullmatch(r'[a-f0-9-]{36}', boot):
+            raise ValueError('Unknown process visibility; preserve for manual review')
+        if identity.split(':', 1)[0] != boot:
+            return True
+        try:
+            current = resource_guard.process_identity(pid)
+        except FileNotFoundError:
+            # Prove procfs is readable and that this is an absent PID, not a hidden stat file.
+            Path('/proc/self/stat').read_text()
+            if Path(f'/proc/{pid}').exists():
+                raise ValueError('Unknown process visibility; preserve for manual review')
+            return True
+        return current != identity
+    except (OSError, IndexError):
+        raise ValueError('Unknown process visibility; preserve for manual review') from None
+
+
+def creation_recovery_plan(root, target, row, args, db, git):
+    contract = metadata(db, str(target))
+    if (row['status'] not in ('creating', 'needs-review') or not isinstance(contract, dict)
+            or contract.get('state') != 'creating' or contract.get('schema') != 1
+            or contract.get('owner') != row['owner'] or contract.get('base') != row['base']):
+        raise ValueError('Only journaled interrupted creation supports recovery; preserve for manual review')
+    if not creator_gone(contract):
+        raise ValueError('Original workspace creator is still running; preserve its work')
+    observed = inspect_worktree(root, target, git)
+    if observed['lock'] != 'locked agentharbor-active' or observed['head'] != row['base']:
+        raise ValueError('Creation lock or HEAD changed; preserve for manual review')
+    for path in (root, target):
+        users, hidden_same, hidden_other = cleanup_guard.processes_using(path)
+        if any(pid != os.getpid() for pid in users) or hidden_same or hidden_other:
+            raise ValueError('Active or uninspectable project processes; preserve for manual review')
+    fields = retention_fields(args)
+    status = git(target, 'status', '--porcelain=v1', '--untracked-files=all', '--ignored=matching')
+    result = {'operation': 'retain-interrupted-creation', 'root': str(root), 'path': str(target),
+              'record': dict(row), 'contract': contract, 'scopes': scopes(db, str(target)),
+              'head': observed['head'], 'dirty': bool(status),
+              'status_sha256': hashlib.sha256(status.encode()).hexdigest(), 'retention': fields,
+              'deletion_supported': False, 'note': 'Preserves the existing lock, files and reservations; explicit resume is required.'}
+    result['review'] = hashlib.sha256(json.dumps(result, sort_keys=True).encode()).hexdigest()
+    return result
 
 def clean(target, git):
     # Include ignored files: generated data is not automatically disposable.
@@ -181,6 +241,8 @@ def execute(root, args, git, database):
             return {**dict(row), 'contract': metadata(db, str(target)), 'deletion_supported': False}
         if not args.owner.strip() or args.owner != row['owner']:
             raise ValueError('Only the recorded workspace owner can change its lifecycle')
+        if args.action == 'preview-recover-create':
+            return creation_recovery_plan(root, target, row, args, db, git)
         if args.action == 'preview-recover-lock':
             return recovery_plan(root, target, row, args, db, git)
         if args.action == 'preview-release':
@@ -188,6 +250,18 @@ def execute(root, args, git, database):
         with db:
             db.execute('BEGIN IMMEDIATE')
             row = db.execute('SELECT * FROM workspaces WHERE path=?', (str(target),)).fetchone()
+            if args.action == 'recover-create':
+                if row is None or args.owner != row['owner']:
+                    raise ValueError('Workspace record changed; preview again')
+                proposed = creation_recovery_plan(root, target, row, args, db, git)
+                if proposed['review'] != args.review:
+                    raise ValueError('Stale creation recovery review; preview again')
+                contract = {'state': 'retain', 'head': proposed['head'], 'owner': args.owner,
+                            **proposed['retention'], 'recovery': 'retained-interrupted-creation'}
+                save(db, str(target), contract)
+                db.execute("UPDATE workspaces SET status='retain' WHERE path=?", (str(target),))
+                return {'path': str(target), 'contract': contract, 'locked': True,
+                        'scopes_preserved': True, 'files_preserved': True, 'deletion_supported': False}
             if row['status'] not in ('active', 'retain', 'ready'):
                 raise ValueError('Workspace lifecycle needs manual review or is already released')
             if args.action == 'recover-lock':

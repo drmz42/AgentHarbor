@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased after 0.1.0
+
+- Journal workspace creation and support explicit reviewed retention after the creator exits; incomplete, legacy and ambiguous worktrees stay protected.
+- Correct current release status without changing historical evidence or moving tags.
+
 ## 0.1.0 — 2026-10-14 (private release)
 
 First owner-accepted release. Everything from the alpha.3 notes below plus:

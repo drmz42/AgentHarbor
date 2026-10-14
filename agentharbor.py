@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AgentHarbor alpha: local coordination, documentation and bounded discovery."""
+"""AgentHarbor: local coordination, documentation and bounded discovery."""
 import argparse
 import hashlib
 import fcntl
@@ -270,6 +270,7 @@ def workspace(root, args):
         base = git(root, 'rev-parse', '--verify', args.base + '^{commit}')
         with db:
             db.execute('INSERT INTO workspaces VALUES (?,?,?,?)', (str(target), base, args.owner, 'creating'))
+            workspace_lifecycle.save(db, str(target), workspace_lifecycle.creation_intent(args.owner, base))
         try:
             git(root, 'worktree', 'add', '--detach', '--lock', '--reason', 'agentharbor-active', str(target), base)
         except Exception:
@@ -277,6 +278,8 @@ def workspace(root, args):
                 db.execute("UPDATE workspaces SET status='needs-review' WHERE path=?", (str(target),))
             raise
         with db:
+            intent = workspace_lifecycle.metadata(db, str(target))
+            workspace_lifecycle.save(db, str(target), intent | {'state': 'active'})
             db.execute("UPDATE workspaces SET status='active' WHERE path=?", (str(target),))
         return {'path': str(target), 'base': base, 'owner': args.owner, 'locked': True}
     finally:
@@ -482,11 +485,11 @@ def parser():
         lifecycle = w.add_parser(action)
         for name in ('path', 'owner', 'reason', 'dependency', 'release-when', 'review-on'):
             lifecycle.add_argument('--' + name, required=True)
-    for action in ('preview-recover-lock', 'recover-lock'):
+    for action in ('preview-recover-lock', 'recover-lock', 'preview-recover-create', 'recover-create'):
         recovery = w.add_parser(action)
         for name in ('path', 'owner', 'reason', 'dependency', 'release-when', 'review-on'):
             recovery.add_argument('--' + name, required=True)
-        if action == 'recover-lock':
+        if action in ('recover-lock', 'recover-create'):
             recovery.add_argument('--review', required=True)
     for action in ('preview-release', 'release'):
         lifecycle = w.add_parser(action)

@@ -18,6 +18,8 @@ Git owns the reviewed evidence files in this directory. Evidence identifies a su
 | [combined-recovery-ci-20261013.json](combined-recovery-ci-20261013.json) | Exact combined recovery candidate `de3354f`: Tests, nine-case Systemd and beginner walkthrough passed | Original report privately archived, checksum and source fingerprints retained here. No stable/public release or shared-host restore. |
 | [guard-recovery-20261014.json](guard-recovery-20261014.json) | Journaled pre-dispatch runner recovery;315 native and32 portable tests | Source-bound synthetic interruption/refusal proof; real-systemd tenth case requires exact CI confirmation. No host activation or history removal. |
 | [guard-recovery-ci-20261014.json](guard-recovery-ci-20261014.json) | Exact `dc72584` Tests, ten-case Systemd and beginner/selective walkthrough passed | Original zip/report privately retained; checksum and runtime/runner fingerprints verified; no host activation or publication. |
+| [private-release-ci-20261014.json](private-release-ci-20261014.json) | Private 0.1.0 tag on exact d083146; all three workflows and ten Systemd cases passed | Original zip/report retained privately; historical evidence and tags unchanged. |
+| [workspace-creation-recovery-20261014.json](workspace-creation-recovery-20261014.json) | Reviewed retention of journaled interrupted worktree creation | Real child/Git interruption, process visibility and preservation fixtures; no shared-project recovery or automatic retry. |
 
 
 
