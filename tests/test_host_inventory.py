@@ -228,3 +228,24 @@ class InventoryTests(unittest.TestCase):
         with self.assertRaises(ValueError): inventory.read_json(private)
         alias = self.root / 'alias.json'; alias.symlink_to(private)
         with self.assertRaises(ValueError): inventory.read_json(alias)
+
+    def test_drift_reports_changes_against_reviewed_registry_and_notifies_once(self):
+        row = {'id': 'a.service', 'active': 'active'}
+        self.assertIsNone(inventory.drift(self.root)['drift'])
+        first = snapshot([row])
+        inventory.observe(self.root, first)
+        self.assertEqual(inventory.drift(self.root)['counts'], {'services:add': 1})
+        self.apply(first)
+        self.assertFalse(inventory.drift(self.root)['drift'])
+        changed = snapshot([dict(row, active='failed'), dict(row, id='b.service')])
+        inventory.observe(self.root, changed)
+        sent = []
+        with patch('notify.send', side_effect=lambda root, event, text: sent.append((event, text)) or {'sent': True}):
+            report = inventory.drift(self.root, notify_changes=True)
+            self.assertEqual(report['counts'], {'services:update': 1, 'services:add': 1})
+            self.assertTrue(report['notified'])
+            self.assertIn('inventory preview', report['next'])
+            inventory.drift(self.root, notify_changes=True)  # same drift: no second message
+        self.assertEqual([event for event, _ in sent], ['drift'])
+        registry = json.loads((self.root / '.agentharbor/inventory/registry.json').read_text())
+        self.assertEqual(registry['sections']['services']['a.service']['facts']['active'], 'active')

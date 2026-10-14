@@ -225,49 +225,21 @@ No shared-host state restore, service change or stable release was performed.
 
 ## Remaining work, in recommended order
 
-1. Confirm latest Tests and disposable Systemd acceptance for the exact candidate;
-   archive full reports with source/checker fingerprints. Obtain read-only Actions
-   access or owner-provided reports without changing existing account/key access.
-2. Finish recovery contracts for partial init/onboarding/install/uninstall,
-   broader Git unlock/database states and lost job runners. Ready-but-unlocked
-   workspace preservation now has a tested reviewed recovery path. Preserve
-   ambiguous files/locks/claims; test explicit owner-reviewed recovery paths.
-3. Extend bounded cleanup discovery to opt-in guarded deletion only after preservation
-   fixtures prove Git/process/lock/path/retention checks. Age, size, released state
-   and a recorded recipe do not authorize deletion. Protect unique sources,
-   active agents, credentials, project data and recovery points.
-4. Add optional continuous multi-user VPS protection and scheduling with explicit
-   policy, capacity/reserves and disposable acceptance. Current Guard protects
-   enrolled workloads, not arbitrary already-running processes or the entire VPS.
-   Do not silently kill unknown workloads or claim overload can never occur.
-5. Confirm disposable periodic-scheduling acceptance and extend inventory adapters,
-   owner/evidence review and drift detection. Partial discovery remains explicit;
-   keep raw operational facts private and avoid remote/contact assumptions.
-6. Provide reviewed template/config upgrades for existing projects, supported
-   schema migrations and reviewed active restore. Online private checkpoints now
-   prove isolated reopening; external state recovery is still separate. Executable update leaves
-   project templates and all runtime data untouched.
-7. Improve task-board pagination/filtering, evidence and dependency handling,
-   crash/retry ergonomics and multi-user identity if needed. The local panel now supports paged task views, Unicode title search and state
-   filters; history is bounded at 100 records and views are manually refreshed; it is not Internet deployment.
-8. Measure optimized skills/context usage on reproducible tasks; improve factual
-   document maintenance and scoped validation evidence reuse. Report actual
-   measurements instead of assumed token savings or guaranteed agent isolation.
-9. Test a clean beginner walkthrough and experienced selective-module setup on a
-   disposable Linux host. Document supported Python/systemd/cgroup versions,
-   installation, rollback, recovery, limitations and optional prerequisites.
-10. Prepare the subsequent v0.1.0 release (alpha.3 is tagged)
-    when acceptance is satisfied. Public visibility, public announcement and
-    external publication remain separate owner decisions; no silent promotion.
-11. Owner additions 2026-10-13, beginner modules. Implemented: plain-language
-    `doctor`, private checkpoints, work cycle, MCP server, Claude Code plugin,
-    automatic handoff, secret guard with Git hooks, agent coordination view,
-    host hardening audit, update report, deploy HTTP gate and recipe template,
-    token usage per task, opt-in notifications and the `/ah-onboard` interview.
-    Context measurement per harness with measured session medians, Codex
-    usage import and installed-runtime update check are implemented.
-    Gemini usage import, checkpoint restore proof into a throwaway project and
-    reviewed active restore with rollback checkpoint are implemented.
+Status 2026-10-14 (alpha.3 tagged at c65b209; Tests, Systemd acceptance and
+Beginner walkthrough green on main). Items 1, 3, 4, 7, 9 and the owner additions
+(11) are implemented with evidence in the continuation sections below.
+
+1. Owner acceptance of the v0.1.0 scope, then the exact reviewed v0.1.0 tag.
+   Public visibility, announcement and external publication remain separate
+   owner decisions; no silent promotion.
+2. Recovery: lost Guard job runners beyond the reviewed `reconcile` path and
+   SQLite journal states outside the documented contracts stay manual review.
+3. Inventory: more adapters (for example cloud metadata, databases) only on
+   demand; drift detection against the reviewed registry is implemented.
+4. Measurement: publish a reproducible context benchmark built on
+   `context measure` and recorded session usage once enough real sessions exist.
+5. Host protection stays deliberately limited to new Guard jobs: nothing kills,
+   throttles or controls already-running or non-Guard workloads.
 
 ## Scope, safety and working rules
 
@@ -419,3 +391,12 @@ the exact-candidate compatibility checker passed. Source-safe provenance:
 These are scoped technical checks, not general migration, external-state restore,
 universal host protection or stable/public release approval. Keep the umbrella
 open until the owner accepts the documented v0.1 scope and release decision.
+
+## Continuation 2026-10-14 — drift and selective setup
+
+`inventory drift` compares the latest timer observation with the reviewed
+registry (read-only, bounded, opt-in one-time notification). Selective use of
+standalone modules without `init` is documented and checked in CI
+(`tests/selective_walkthrough.sh`). Remaining-work list rewritten to current
+state. 304 native tests.
+

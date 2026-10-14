@@ -151,3 +151,14 @@ that release; old releases stay until uninstall. Recovery after interrupted
 installs is described above; project data is never touched by install, update or
 uninstall.
 
+## Use only what you need
+
+No module requires the others. Without `init`, a repository can use
+`githooks install` and `secrets scan`, `audit host`, `updates`, `agents`,
+`doctor`, `inventory scan`, `context measure` and `gate`. Resource Guard and the
+host watch need only `guard init` for the Unix user. Tasks, workspaces, the work
+cycle, handoffs, cleanup, checkpoints, the web panel and the MCP task tools need
+`init` (or `onboard` for an existing project) and say so when it is missing;
+none of the standalone commands creates `.agentharbor/`.
+`tests/selective_walkthrough.sh SOURCE` checks this in CI.
+

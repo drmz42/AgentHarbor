@@ -466,7 +466,47 @@ def observe(root, report):
         os.close(fd)
 
 
+def drift(root, limit=20, notify_changes=False):
+    """Compare the latest scheduled observation with the reviewed registry; never updates it."""
+    directory = store(root)
+    cache = directory / 'observation.json'
+    if not cache.is_file() or cache.is_symlink():
+        return {'observation': None, 'drift': None,
+                'note': 'No observation yet; run inventory observe or the reviewed inventory timer.'}
+    report = observation(read_json(cache))
+    current, base_id = baseline(directory)
+    _, changes, preserved = plan(report, current)
+    counts = {}
+    for change in changes:
+        key = change['section'] + ':' + change['action']
+        counts[key] = counts.get(key, 0) + 1
+    collected = datetime.fromisoformat(report['collected_at'])
+    fingerprint = digest({'baseline': base_id, 'changes': [(c['section'], c['id'], c['action']) for c in changes]})
+    result = {'observation': report['snapshot_id'], 'observed_at': report['collected_at'],
+              'observation_age_minutes': int((datetime.now(timezone.utc) - collected).total_seconds() // 60),
+              'registry_baseline': base_id, 'drift': bool(changes), 'counts': counts,
+              'changes': [{k: c[k] for k in ('section', 'id', 'action')} for c in changes[:limit]],
+              'changes_omitted': max(0, len(changes) - limit), 'partial_sections': preserved,
+              'next': 'inventory preview --snapshot ' + str(cache) + ' then apply its token after review' if changes else None}
+    marker = directory / 'drift-notified.json'
+    if notify_changes and changes:
+        previous = read_json(marker).get('fingerprint') if marker.is_file() and not marker.is_symlink() else None
+        if previous != fingerprint:
+            import notify
+            text = 'Host inventory drift: %d change(s) vs reviewed registry (%s).' % (
+                len(changes), ', '.join('%s %d' % item for item in sorted(counts.items())[:6]))
+            try:
+                result['notified'] = notify.send(root, 'drift', text)['sent']
+            except (OSError, ValueError):
+                result['notified'] = False
+            if result['notified']:
+                atomic(marker, {'fingerprint': fingerprint, 'at': report['collected_at']})
+    return result
+
+
 def execute(root, args):
+    if args.action == 'drift':
+        return drift(root, args.limit, getattr(args, 'notify', False))
     if args.action in ('scan', 'observe'):
         result = scan(args.project_root or [root], args.containers)
         if args.action == 'observe':

@@ -424,7 +424,8 @@ def parser():
     serve = web.add_parser('serve')
     serve.add_argument('--port', type=web_panel.port_number, default=8765)
     inventory_command = commands.add_parser('inventory')
-    inventory_command.add_argument('action', choices=('scan', 'observe', 'preview', 'apply', 'status'), nargs='?', default='scan')
+    inventory_command.add_argument('action', choices=('scan', 'observe', 'preview', 'apply', 'status', 'drift'), nargs='?', default='scan')
+    inventory_command.add_argument('--notify', action='store_true', help='drift: send one opt-in notification per new drift')
     inventory_command.add_argument('--project-root', action='append', default=[], type=Path)
     inventory_command.add_argument('--containers', action='store_true')
     inventory_command.add_argument('--save', action='store_true')
@@ -577,7 +578,7 @@ def parser():
     configure = n.add_parser('setup')
     configure.add_argument('--format', choices=('json', 'slack', 'discord', 'telegram'), required=True)
     configure.add_argument('--chat-id', default='')
-    configure.add_argument('--event', action='append', choices=('incident', 'pressure', 'manual'))
+    configure.add_argument('--event', action='append', choices=('incident', 'pressure', 'drift', 'manual'))
     return p
 
 

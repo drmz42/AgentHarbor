@@ -32,6 +32,7 @@ Invoke `python3 agentharbor.py --project PROJECT COMMAND`. Project selection pre
 | `inventory [scan] [--project-root PATH] [--containers] [--save] [--full]` | Bounded local metadata adapters; compact default, optional private snapshot or raw JSON |
 | `inventory preview --snapshot PATH [--limit N] [--full]` | Read-only complete-update token, changes and explicit omitted count |
 | `inventory apply --snapshot PATH --review TOKEN` | Locked atomic update of private machine facts, preserving human annotations and unseen partial-scope records |
+| `inventory drift [--limit N] [--notify]` | Compares the latest scheduled observation with the reviewed registry without changing it: counts per section/action, bounded change list and the preview command; `--notify` sends one opt-in `drift` notification per new drift |
 | `inventory status [--full]` | Compact reviewed-registry counts or explicit raw state |
 | `resources` | Applies configurable minimum available host memory and load-per-host-CPU thresholds to an advisory snapshot |
 | `guard [--state-dir PATH] init` | Creates private per-user queue and policy; no service installation |
