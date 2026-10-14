@@ -491,3 +491,15 @@ Exact benchmark candidate `517bb156dac88c3987afa8e52a2acb5d3c2f5bd6` passed
 `docs/evidence/context-payload-ci-20261014.json`. Actual paired-model token
 measurement remains open; neither scripted acceptance nor payload reduction
 proves observed model-token savings.
+
+
+## Prepared paired-session measurement — 2026-10-14
+
+Six controlled read-only fixtures cover task listing, status/owner lookup and docs
+validation, with identical paired project/runtime bytes and alternated order.
+The preparation/summarization harness starts no models and copies no credentials.
+Strict event counters require a single completed turn; successful answers require
+actual permitted CLI execution and unchanged protected fixture/prompt inputs.
+Offline preservation/counter/acceptance regressions passed. Additional model
+sessions require explicit owner authorization; prepared fixtures are not measured
+usage evidence. The actual-session efficiency item remains open.

@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "scope": "Prepared actual paired-session measurement, not observed token savings",
+  "prepared_sessions": 6,
+  "model_calls": 0,
+  "actual_token_usage": null,
+  "requested_model": "gpt-6.1-sol",
+  "codex_version": "0.162.1",
+  "sandbox": "read-only",
+  "native_tests": 332,
+  "focused_tests": 3,
+  "source_sha256": {
+    "tests/paired_context.py": "00737dad1c295c201479b16312f7344ee60db991f243532bec871935e2d0c225",
+    "tests/test_paired_context.py": "b169c8ce6745bf9c776628683baef0b9f133ae78c09f0715ebf97e2dcd549390",
+    "tests/context_benchmark.py": "4241df8d82b86508a0206e718171304260f4484e0992d1ddadcc7f925a3bf9ba",
+    "agentharbor.py": "6f566b608cc082408643163171c2324e6f21900a6252cb900e1ffa61c940fc52"
+  },
+  "limits": [
+    "Additional model sessions await explicit owner authorization; no model has been started.",
+    "Offline tests use synthetic counters; they are not real usage evidence.",
+    "Paired fresh fixtures and alternating order do not prove cold cache; real cache counts must be retained.",
+    "Raw prompts, fixture paths and future events remain private outside Git."
+  ]
+}

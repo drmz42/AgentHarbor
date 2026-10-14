@@ -66,3 +66,45 @@ cache regimes or incompatible token definitions. Publish only a reviewed sanitiz
 aggregate; real transcripts, prompts, session identifiers, credentials and operator
 paths stay private. Additional model runs retain the owner's cost/access rules.
 No real-session comparison has been performed by the payload runner.
+
+
+## Prepared actual-session harness
+
+`tests/paired_context.py` can prepare six private synthetic fixtures and summarize
+captured Codex events. It never launches models itself. Use a new canonical absolute
+destination; existing runs are refused and preserved.
+
+```sh
+python3 -B tests/paired_context.py prepare /absolute/private/new-run --model MODEL --codex-version VERSION
+python3 -B tests/paired_context.py summarize /absolute/private/new-run
+```
+
+The three paired tasks are open-task count, recorded task status/owner and docs
+validation. Each pair starts with identical project/runtime bytes. Full and routed
+prompts differ only in the declared document payload. Order alternates; each
+session is fresh but cache state is not assumed cold. Commands specify the same
+model and medium reasoning, read-only sandbox, no user config, no inherited
+project instructions and disabled agent delegation. Review local CLI version and
+account access before any owner-authorized session. No keys or profiles are copied.
+
+After explicit owner authorization, run each manifest argv in its exact case
+folder with `prompt.txt` as stdin and a 120-second time limit; retain stdout as
+private `events.jsonl`, stderr privately and the process exit code in
+`receipt.json`. Do not bypass sandbox failure or retry beyond the authorized run
+count. The harness itself does not perform this activation step; unittest and CI
+only use synthetic fixtures and synthetic usage counters clearly labeled as tests.
+
+Summarization requires exactly one `turn.completed` with measured integer input,
+cache and output fields; repeated cumulative snapshots, failures and missing
+counters refuse comparison. It checks unchanged protected project/runtime bytes
+and prompt hashes. A matching answer is insufficient: an exact permitted CLI
+command must have completed successfully. Failed acceptance stays in the report
+and receives no savings delta. Raw events/prompts remain private; only reviewed
+aggregate counters and source/evidence hashes may enter source control.
+
+This provides the prepared execution/measurement path. A prepared manifest or unit
+fixture is not a real-session result. Actual comparable session results remain
+open until owner-authorized runs complete and their evidence passes review.
+
+Machine-readable counters and structured responses follow the official
+[Codex non-interactive documentation](https://learn.chatgpt.com/docs/non-interactive-mode).

@@ -2,6 +2,8 @@
 
 ## Unreleased after 0.1.0
 
+- Prepare paired read-only model-session fixtures and strict usage/CLI acceptance summarization; no model activation occurs automatically.
+
 - Add a deterministic synthetic context-payload benchmark and actual-session comparison protocol; model-token savings remain unmeasured.
 
 - Journal workspace creation and support explicit reviewed retention after the creator exits; incomplete, legacy and ambiguous worktrees stay protected.
