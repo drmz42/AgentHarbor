@@ -21,6 +21,7 @@ Git owns the reviewed evidence files in this directory. Evidence identifies a su
 | [private-release-ci-20261014.json](private-release-ci-20261014.json) | Private 0.1.0 tag on exact d083146; all three workflows and ten Systemd cases passed | Original zip/report retained privately; historical evidence and tags unchanged. |
 | [workspace-creation-recovery-20261014.json](workspace-creation-recovery-20261014.json) | Reviewed retention of journaled interrupted worktree creation | Real child/Git interruption, process visibility and preservation fixtures; no shared-project recovery or automatic retry. |
 | [workspace-creation-recovery-ci-20261014.json](workspace-creation-recovery-ci-20261014.json) | Exact 9e2ca50 Tests, ten-case Systemd and beginner/selective setup passed | Original report archived privately; exact source/checker fingerprints match; private release tag unchanged. |
+| [context-payload-benchmark-20261014.json](context-payload-benchmark-20261014.json) | Three repeatable synthetic document-payload comparisons with actual CLI assertions | Source-bound bytes/characters/words and labeled token estimates; no model calls or observed session savings. |
 
 
 

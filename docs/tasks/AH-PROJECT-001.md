@@ -469,3 +469,16 @@ Exact-source compatibility checker passed. Safe provenance:
 `docs/evidence/workspace-creation-recovery-ci-20261014.json`.
 Private `v0.1.0` stays on d083146; this is subsequent unreleased maintenance.
 No shared-project recovery, service activation or public publication occurred.
+
+
+## Context payload benchmark — 2026-10-14
+
+A deterministic runner exercises three actual CLI scenarios on fresh synthetic
+projects, binds shipped templates/runtime/runner hashes and compares explicit
+full-read versus routed document payloads. Repeated runs produce identical JSON.
+Full payload is17,496bytes; routed task list4,118, task lifecycle4,675 and docs
+check4,732bytes. Characters/4 tokens remain estimates; observed model counters
+are null and real paired sessions zero. See `docs/context-benchmark.md` and
+`docs/evidence/context-payload-benchmark-20261014.json`. No token/cost-saving
+claim, model call, transcript import or public benchmark publication occurred.
+Actual paired-session measurement remains open under the documented protocol.

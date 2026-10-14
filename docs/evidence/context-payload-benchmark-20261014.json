@@ -1,0 +1,327 @@
+{
+  "acceptance_mode": "Scripted real CLI assertions, not agent replays with different prompts",
+  "baseline_definition": "Explicit hypothetical full read of all shipped template documents and skill bodies once",
+  "limits": [
+    "No model calls, costs, real transcripts or operator configuration read.",
+    "System prompts, tool schemas, plugins, output and repeated conversation turns excluded.",
+    "Payload reduction is not observed token savings or a causal agent-quality result.",
+    "An actual token benchmark needs paired comparable sessions with exact task/model/prompt/source and acceptance."
+  ],
+  "observed_model_tokens": null,
+  "real_session_comparisons": 0,
+  "routed_definition": "AGENTS plus every skill frontmatter; only the declared invoked skill body",
+  "scenarios": [
+    {
+      "baseline": {
+        "characters": 17496,
+        "estimated_tokens": 4378,
+        "utf8_bytes": 17496,
+        "words": 2516
+      },
+      "baseline_files": [
+        ".agents/skills/agentharbor-cycle/SKILL.md",
+        ".agents/skills/agentharbor-docs/SKILL.md",
+        ".agents/skills/agentharbor-inventory/SKILL.md",
+        ".agents/skills/agentharbor-maintenance/SKILL.md",
+        ".agents/skills/agentharbor-resources/SKILL.md",
+        ".agents/skills/agentharbor-tasks/SKILL.md",
+        ".agents/skills/agentharbor-workspaces/SKILL.md",
+        "AGENTS.md",
+        "docs/agentharbor/artifacts.md",
+        "docs/agentharbor/decisions.md",
+        "docs/agentharbor/deploy.md",
+        "docs/agentharbor/handoff.md",
+        "docs/agentharbor/incidents/TEMPLATE.md",
+        "docs/agentharbor/inventory.md",
+        "docs/agentharbor/project-map.md",
+        "docs/agentharbor/services.md",
+        "docs/agentharbor/spec-template.md"
+      ],
+      "catalog_files": [
+        ".agents/skills/agentharbor-cycle/SKILL.md",
+        ".agents/skills/agentharbor-docs/SKILL.md",
+        ".agents/skills/agentharbor-inventory/SKILL.md",
+        ".agents/skills/agentharbor-maintenance/SKILL.md",
+        ".agents/skills/agentharbor-resources/SKILL.md",
+        ".agents/skills/agentharbor-tasks/SKILL.md",
+        ".agents/skills/agentharbor-workspaces/SKILL.md"
+      ],
+      "context_measure": {
+        "always_on_estimate": 1019,
+        "instructions": [
+          {
+            "always_estimate": 680,
+            "imports": [],
+            "path": "AGENTS.md"
+          }
+        ],
+        "largest_skills": [
+          {
+            "always_estimate": 53,
+            "on_invoke_estimate": 636,
+            "path": ".agents/skills/agentharbor-workspaces/SKILL.md"
+          },
+          {
+            "always_estimate": 45,
+            "on_invoke_estimate": 310,
+            "path": ".agents/skills/agentharbor-cycle/SKILL.md"
+          },
+          {
+            "always_estimate": 50,
+            "on_invoke_estimate": 293,
+            "path": ".agents/skills/agentharbor-maintenance/SKILL.md"
+          },
+          {
+            "always_estimate": 52,
+            "on_invoke_estimate": 221,
+            "path": ".agents/skills/agentharbor-inventory/SKILL.md"
+          },
+          {
+            "always_estimate": 53,
+            "on_invoke_estimate": 189,
+            "path": ".agents/skills/agentharbor-resources/SKILL.md"
+          }
+        ],
+        "skill_count": 7,
+        "skills_on_invoke_estimate": 1945
+      },
+      "payload_bytes_avoided": 13378,
+      "payload_reduction_percent": 76.46,
+      "routed": {
+        "characters": 4118,
+        "estimated_tokens": 1033,
+        "utf8_bytes": 4118,
+        "words": 573
+      },
+      "routed_full_files": [
+        "AGENTS.md"
+      ],
+      "scenario": "exact-task-list",
+      "scripted_cli_acceptance": true
+    },
+    {
+      "baseline": {
+        "characters": 17496,
+        "estimated_tokens": 4378,
+        "utf8_bytes": 17496,
+        "words": 2516
+      },
+      "baseline_files": [
+        ".agents/skills/agentharbor-cycle/SKILL.md",
+        ".agents/skills/agentharbor-docs/SKILL.md",
+        ".agents/skills/agentharbor-inventory/SKILL.md",
+        ".agents/skills/agentharbor-maintenance/SKILL.md",
+        ".agents/skills/agentharbor-resources/SKILL.md",
+        ".agents/skills/agentharbor-tasks/SKILL.md",
+        ".agents/skills/agentharbor-workspaces/SKILL.md",
+        "AGENTS.md",
+        "docs/agentharbor/artifacts.md",
+        "docs/agentharbor/decisions.md",
+        "docs/agentharbor/deploy.md",
+        "docs/agentharbor/handoff.md",
+        "docs/agentharbor/incidents/TEMPLATE.md",
+        "docs/agentharbor/inventory.md",
+        "docs/agentharbor/project-map.md",
+        "docs/agentharbor/services.md",
+        "docs/agentharbor/spec-template.md"
+      ],
+      "catalog_files": [
+        ".agents/skills/agentharbor-cycle/SKILL.md",
+        ".agents/skills/agentharbor-docs/SKILL.md",
+        ".agents/skills/agentharbor-inventory/SKILL.md",
+        ".agents/skills/agentharbor-maintenance/SKILL.md",
+        ".agents/skills/agentharbor-resources/SKILL.md",
+        ".agents/skills/agentharbor-tasks/SKILL.md",
+        ".agents/skills/agentharbor-workspaces/SKILL.md"
+      ],
+      "context_measure": {
+        "always_on_estimate": 1019,
+        "instructions": [
+          {
+            "always_estimate": 680,
+            "imports": [],
+            "path": "AGENTS.md"
+          }
+        ],
+        "largest_skills": [
+          {
+            "always_estimate": 53,
+            "on_invoke_estimate": 636,
+            "path": ".agents/skills/agentharbor-workspaces/SKILL.md"
+          },
+          {
+            "always_estimate": 45,
+            "on_invoke_estimate": 310,
+            "path": ".agents/skills/agentharbor-cycle/SKILL.md"
+          },
+          {
+            "always_estimate": 50,
+            "on_invoke_estimate": 293,
+            "path": ".agents/skills/agentharbor-maintenance/SKILL.md"
+          },
+          {
+            "always_estimate": 52,
+            "on_invoke_estimate": 221,
+            "path": ".agents/skills/agentharbor-inventory/SKILL.md"
+          },
+          {
+            "always_estimate": 53,
+            "on_invoke_estimate": 189,
+            "path": ".agents/skills/agentharbor-resources/SKILL.md"
+          }
+        ],
+        "skill_count": 7,
+        "skills_on_invoke_estimate": 1945
+      },
+      "payload_bytes_avoided": 12821,
+      "payload_reduction_percent": 73.28,
+      "routed": {
+        "characters": 4675,
+        "estimated_tokens": 1173,
+        "utf8_bytes": 4675,
+        "words": 656
+      },
+      "routed_full_files": [
+        "AGENTS.md",
+        ".agents/skills/agentharbor-tasks/SKILL.md"
+      ],
+      "scenario": "task-claim-complete",
+      "scripted_cli_acceptance": true
+    },
+    {
+      "baseline": {
+        "characters": 17496,
+        "estimated_tokens": 4378,
+        "utf8_bytes": 17496,
+        "words": 2516
+      },
+      "baseline_files": [
+        ".agents/skills/agentharbor-cycle/SKILL.md",
+        ".agents/skills/agentharbor-docs/SKILL.md",
+        ".agents/skills/agentharbor-inventory/SKILL.md",
+        ".agents/skills/agentharbor-maintenance/SKILL.md",
+        ".agents/skills/agentharbor-resources/SKILL.md",
+        ".agents/skills/agentharbor-tasks/SKILL.md",
+        ".agents/skills/agentharbor-workspaces/SKILL.md",
+        "AGENTS.md",
+        "docs/agentharbor/artifacts.md",
+        "docs/agentharbor/decisions.md",
+        "docs/agentharbor/deploy.md",
+        "docs/agentharbor/handoff.md",
+        "docs/agentharbor/incidents/TEMPLATE.md",
+        "docs/agentharbor/inventory.md",
+        "docs/agentharbor/project-map.md",
+        "docs/agentharbor/services.md",
+        "docs/agentharbor/spec-template.md"
+      ],
+      "catalog_files": [
+        ".agents/skills/agentharbor-cycle/SKILL.md",
+        ".agents/skills/agentharbor-docs/SKILL.md",
+        ".agents/skills/agentharbor-inventory/SKILL.md",
+        ".agents/skills/agentharbor-maintenance/SKILL.md",
+        ".agents/skills/agentharbor-resources/SKILL.md",
+        ".agents/skills/agentharbor-tasks/SKILL.md",
+        ".agents/skills/agentharbor-workspaces/SKILL.md"
+      ],
+      "context_measure": {
+        "always_on_estimate": 1019,
+        "instructions": [
+          {
+            "always_estimate": 680,
+            "imports": [],
+            "path": "AGENTS.md"
+          }
+        ],
+        "largest_skills": [
+          {
+            "always_estimate": 53,
+            "on_invoke_estimate": 636,
+            "path": ".agents/skills/agentharbor-workspaces/SKILL.md"
+          },
+          {
+            "always_estimate": 45,
+            "on_invoke_estimate": 310,
+            "path": ".agents/skills/agentharbor-cycle/SKILL.md"
+          },
+          {
+            "always_estimate": 50,
+            "on_invoke_estimate": 293,
+            "path": ".agents/skills/agentharbor-maintenance/SKILL.md"
+          },
+          {
+            "always_estimate": 52,
+            "on_invoke_estimate": 221,
+            "path": ".agents/skills/agentharbor-inventory/SKILL.md"
+          },
+          {
+            "always_estimate": 53,
+            "on_invoke_estimate": 189,
+            "path": ".agents/skills/agentharbor-resources/SKILL.md"
+          }
+        ],
+        "skill_count": 7,
+        "skills_on_invoke_estimate": 1945
+      },
+      "payload_bytes_avoided": 12764,
+      "payload_reduction_percent": 72.95,
+      "routed": {
+        "characters": 4732,
+        "estimated_tokens": 1187,
+        "utf8_bytes": 4732,
+        "words": 658
+      },
+      "routed_full_files": [
+        "AGENTS.md",
+        ".agents/skills/agentharbor-docs/SKILL.md"
+      ],
+      "scenario": "documentation-check",
+      "scripted_cli_acceptance": true
+    }
+  ],
+  "schema": 1,
+  "scope": "Deterministic synthetic document payload, not model performance",
+  "source_sha256": {
+    "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "agentharbor.py": "6f566b608cc082408643163171c2324e6f21900a6252cb900e1ffa61c940fc52",
+    "checkpoint_restore.py": "227fa98f7612724988e297a08399854b3b5311750c05bb86974e50165b378c74",
+    "cleanup_guard.py": "5b0af22308652b2e93372242c98419c3c5de8a33b6ccfb6e154abf90eb73b3f7",
+    "harness_hooks.py": "2f8b801d0d739eaca87f51fa343ffa31359187ad8fad492637da64e319937abc",
+    "host_inventory.py": "a2646919c03d880bb1cab4a53488a24f6a52fd9c70db46530c9b37ee64dd4678",
+    "host_watch.py": "ff9eaa6ea50df7fcff89f3306524c6d6711db14cf8e0c2f75c54650c35cbb6af",
+    "init_recovery.py": "42b9bd1d75bb67887490560013b79e9cbf5bda0026db649747bdebba9e79acb4",
+    "insights.py": "b83dc173444a5a9107b899e59374348cedc986b5aa0dcc6a984f877d983a1bd9",
+    "inventory_schedule.py": "a448aca15bf07a87231972d50547f9f973dbaf78f7dfc2ddbe5843e8f4d1b284",
+    "maintenance.py": "2766b51b434d480dd6460bbd554587f1bd80620127da7d644a1b133b991c3534",
+    "mcp_server.py": "bc9f17dcbe0d40318c6d152ea7b8681517b4cbe677caf154be4bb33925ccae00",
+    "notify.py": "00630c953d33dbd4a8a22197d9b87caac4dcf1f7924b3751dd9e4be7541d2bb1",
+    "operator_reports.py": "c9573901b2a2e820217048c584363f56f011d5e4e1cd87c2486264bbb96ded44",
+    "project_backup.py": "83c19fef38eb5eed195b7a3011357f811c902ec3677b4a35ec956ace4d25430b",
+    "project_doctor.py": "0c5dd8e0e50b7f0bc5159e58cd74879720d14f78f0748ca29b7471f03007c50a",
+    "resource_guard.py": "3fc30805851e395d8c98f53904e9f8daf89f06cacdd0b9a3af17e34d462c123a",
+    "secret_guard.py": "7829cb262b34370f601261324e6c6ecc4eeaefb9a5b7a48d180d55777f0db5d2",
+    "template_upgrade.py": "4c3fc44d13fc85fa26efc21e33eceff329a46c53216202763432e2338c9d996a",
+    "templates/.agents/skills/agentharbor-cycle/SKILL.md": "abab0d9a16b886d2a79b18b4af0e91ae6abd0255780537fd6f23748efad90050",
+    "templates/.agents/skills/agentharbor-docs/SKILL.md": "80b78f2296c752706c5947ad730d0c77c9dc0eed3690cb7f358f152d52638984",
+    "templates/.agents/skills/agentharbor-inventory/SKILL.md": "541cbfe9ea1cdfa87e6bf85160122ed12a7dd9b2f7c468e1a632f136d465480f",
+    "templates/.agents/skills/agentharbor-maintenance/SKILL.md": "c35c42034c10f14ff224d2c80cc0c0624e5c610577993b2f60a55837a2c1195f",
+    "templates/.agents/skills/agentharbor-resources/SKILL.md": "30c49a21385f97c21cb42ccb2ae018a4862817959acd064bc05d488d0cca528c",
+    "templates/.agents/skills/agentharbor-tasks/SKILL.md": "dc36860b965659987b3b7a02d82cd6c861a78f15a9334fa24c1d66b44bbc7448",
+    "templates/.agents/skills/agentharbor-workspaces/SKILL.md": "ef9a94469dfe9bab89b63b8b2c6ed485b0c584569f16de2f193312dec65ee34f",
+    "templates/AGENTS.md": "0314af0af54f770cc096353652b839bb936161a608e9fdee15ab92683b56b565",
+    "templates/docs/agentharbor/artifacts.md": "4f683c1e0d81a6c2391cbc3b07bf49ee1af32f46c6af9c5279f789dc5d9f2a06",
+    "templates/docs/agentharbor/decisions.md": "7134cf7897b232c3ba6af51a9e3958ded3d442362828d3470e47cddf4d564d2c",
+    "templates/docs/agentharbor/deploy.md": "09e338c65e9d6ce9add33198f69b87ccdcc33488bb96dca46cceeecf862b495a",
+    "templates/docs/agentharbor/handoff.md": "380c7dde9cad5437773673e47817f412add68a6026785f59532dc17668baf77d",
+    "templates/docs/agentharbor/incidents/TEMPLATE.md": "fe1e83218e81be16982770a55d7686f8b74bf69b932d3a8942141902cf0d0256",
+    "templates/docs/agentharbor/inventory.md": "d6ec52b699dd22485b1cf4c1a30804b7928eb0dc0cbf95b7e14f53d38beba65d",
+    "templates/docs/agentharbor/project-map.md": "66fa2eaada3d47cb548adc4641ce22112af79c49118677b38c0a4a47416e4707",
+    "templates/docs/agentharbor/services.md": "f7633548185faf773fff71184e82e512f325216a1f1bc88a6f592d95b4a0684c",
+    "templates/docs/agentharbor/spec-template.md": "ec5038540c4c38bbbbb6512127f89f9329d15194bcd859d2e630893ed819c364",
+    "tests/context_benchmark.py": "4241df8d82b86508a0206e718171304260f4484e0992d1ddadcc7f925a3bf9ba",
+    "web_panel.py": "78ec564d90b4c6df897348536fa835964ff970a24b226ebc263f98a4c2b1ef81",
+    "web_ui.html": "8cfe2c1fb3f9d66b7aecaaba24225e3853e424a63ddb7f4e94e573cc04168f33",
+    "work_cycle.py": "c2aa204ac79e03002cb1a0a09c96315449fbd7be788d0a64d180cc79a4b30609",
+    "workspace_lifecycle.py": "2e11867514bcd54051a86d846a19d39d3f240ced432219f125e41691ccec5787"
+  },
+  "token_estimator": "Sum of ceil(characters/4) for each loaded part; no tokenizer"
+}

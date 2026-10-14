@@ -27,3 +27,8 @@ the `/ah-onboard`, `/ah-status` and extended `/ah-doctor` commands. MCP tools:
 Limits: pattern scans cannot prove absence of secrets; process discovery sees
 only names and may miss renamed binaries; usage covers harnesses that report
 transcripts (Claude Code) or local session logs (Codex, Gemini CLI).
+
+
+For a repeatable synthetic document-payload comparison and an actual-session
+measurement protocol, see [context benchmark](context-benchmark.md). Payload
+bytes and estimated instruction tokens are not measured model-token savings.

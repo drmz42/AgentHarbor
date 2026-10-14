@@ -2,6 +2,8 @@
 
 ## Unreleased after 0.1.0
 
+- Add a deterministic synthetic context-payload benchmark and actual-session comparison protocol; model-token savings remain unmeasured.
+
 - Journal workspace creation and support explicit reviewed retention after the creator exits; incomplete, legacy and ambiguous worktrees stay protected.
 - Correct current release status without changing historical evidence or moving tags.
 
