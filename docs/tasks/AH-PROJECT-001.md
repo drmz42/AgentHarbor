@@ -482,3 +482,12 @@ are null and real paired sessions zero. See `docs/context-benchmark.md` and
 `docs/evidence/context-payload-benchmark-20261014.json`. No token/cost-saving
 claim, model call, transcript import or public benchmark publication occurred.
 Actual paired-session measurement remains open under the documented protocol.
+
+
+Exact benchmark candidate `517bb156dac88c3987afa8e52a2acb5d3c2f5bd6` passed
+329 native tests, Tests `38497923038` (Python3.11-3.13), Systemd `38497922992`
+(all ten cases), and Beginner walkthrough `38497923041`. Original artifact
+`11864439056` privately retained; exact-source checker passed. Safe provenance:
+`docs/evidence/context-payload-ci-20261014.json`. Actual paired-model token
+measurement remains open; neither scripted acceptance nor payload reduction
+proves observed model-token savings.

@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "candidate": "517bb156dac88c3987afa8e52a2acb5d3c2f5bd6",
+  "runs": {
+    "tests": 38497923038,
+    "systemd": 38497922992,
+    "beginner_walkthrough": 38497923041
+  },
+  "conclusions": {
+    "tests": "success",
+    "systemd": "success",
+    "beginner_walkthrough": "success"
+  },
+  "native_tests": 329,
+  "artifact_id": 11864439056,
+  "archive_sha256": "2b55ac1072e37564d073f50db72c8c0f1cc46bea0dccca87434a15b5af37adc0",
+  "report_sha256": "3478cf0b59c1c659b151fa820c0b336bfd8c39b0440098ab166f3339bd168df4",
+  "provenance": "Authenticated read-only workflow metadata and original zipped artifact retained privately; exact-source ten-case compatibility checker passed",
+  "source_sha256": {
+    "tests/context_benchmark.py": "4241df8d82b86508a0206e718171304260f4484e0992d1ddadcc7f925a3bf9ba",
+    "tests/test_context_benchmark.py": "2e4c20024f81d56794651168612f5c2550a29087acac9a55cbdcc37eba2a1ecc",
+    "agentharbor.py": "6f566b608cc082408643163171c2324e6f21900a6252cb900e1ffa61c940fc52",
+    "insights.py": "b83dc173444a5a9107b899e59374348cedc986b5aa0dcc6a984f877d983a1bd9",
+    "tests/check_systemd_report.py": "dcc550cf0b8697c18544420ee16ae35847da3a4a564fbcf014628f3755268020"
+  },
+  "observed_model_tokens": null,
+  "real_session_comparisons": 0,
+  "limits": [
+    "CI proves scripted fixture acceptance and runtime compatibility, not model token savings or agent quality.",
+    "No models invoked, transcript data imported, tag changed, host activation or public publication."
+  ]
+}
