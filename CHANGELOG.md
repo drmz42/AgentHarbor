@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased after 0.1.0
+## 0.1.1 — 2026-10-14 (private release)
 
 - Add exact historical v0.1.0-to-candidate installed upgrade, interrupted-update recovery and reviewed template-preservation acceptance on Python3.11-3.13.
 
@@ -10,7 +10,7 @@
 
 - Prepare paired read-only model-session fixtures and strict usage/CLI acceptance summarization; no model activation occurs automatically.
 
-- Add a deterministic synthetic context-payload benchmark and actual-session comparison protocol; model-token savings remain unmeasured.
+- Add a deterministic synthetic context-payload benchmark and actual-session comparison protocol; the later paired-session entry records the scoped actual measurements.
 
 - Journal workspace creation and support explicit reviewed retention after the creator exits; incomplete, legacy and ambiguous worktrees stay protected.
 - Correct current release status without changing historical evidence or moving tags.

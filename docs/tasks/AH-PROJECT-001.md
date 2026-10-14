@@ -16,7 +16,7 @@ resource limits. Include inventory and safe maintenance without exporting the
 operator's credentials, private configuration or real host/user data.
 
 Repository: https://github.com/drmz42/AgentHarbor . It is currently private.
-Runtime version: `0.1.0`. Annotated private release tag `v0.1.0` resolves to `d08314657c0a0e6450addb91c80f157f5a2db853`; its tag message records owner acceptance. Public publication remains separate.
+Runtime version: `0.1.1`. The new private release is authoritative only once exact CI passes and its annotated tag exists. Historical Annotated private release tag `v0.1.0` resolves to `d08314657c0a0e6450addb91c80f157f5a2db853`; its tag message records owner acceptance. Public publication remains separate.
 Maintenance/checkpoint/periodic-inventory candidate: `aeee8ff6b6267c04e53593eb13b176564a1828bc`.
 Work-cycle/MCP/plugin integration is included in the commit updating this report; inspect Git for its exact SHA.
 The commit adding this task changes documentation only; inspect Git for its exact

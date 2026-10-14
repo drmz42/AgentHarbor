@@ -148,7 +148,7 @@ class InstallerTests(unittest.TestCase):
             shutil.copyfile(installer.SOURCE / name, source / name)
         shutil.copytree(installer.SOURCE / 'templates', source / 'templates')
         cli = source / 'agentharbor.py'
-        cli.write_text(cli.read_text().replace("VERSION = '0.1.0'", "VERSION = '0.1.0-alpha.99'"))
+        cli.write_text(cli.read_text().replace("VERSION = '0.1.1'", "VERSION = '0.1.0-alpha.99'"))
         with patch.object(installer, 'SOURCE', source):
             result = self.apply('update')
         self.assertNotEqual(first['release'], result['release'])

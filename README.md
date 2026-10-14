@@ -2,7 +2,7 @@
 
 Tasks, workspaces, documentation and safe maintenance for AI coding agents on shared servers.
 
-**Version: 0.1.0.** This is a development foundation, not a complete VPS management platform. Python 3.11+ and Git are required; Linux is the initial target. No third-party Python packages, root privileges, daemon installation or network exposure are required. Optional guarded jobs additionally require systemd 254+, a reachable user manager and functioning cgroup v2 CPU/memory/PID controllers.
+**Version: 0.1.1.** This is a development foundation, not a complete VPS management platform. Python 3.11+ and Git are required; Linux is the initial target. No third-party Python packages, root privileges, daemon installation or network exposure are required. Optional guarded jobs additionally require systemd 254+, a reachable user manager and functioning cgroup v2 CPU/memory/PID controllers.
 
 ## What works
 

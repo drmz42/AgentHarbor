@@ -32,3 +32,7 @@ Tasks with intent, dependencies and review evidence; isolated workspaces with ed
 ## 0.1.0-alpha.3 — Inventory candidate
 
 Adds local metadata adapters, explicit project discovery, private snapshots, scope-aware reviewed registry updates, existing-project onboarding and a reviewed user-owned installer. Human annotations are preserved. Optional timer files can be generated, but no periodic service is activated, no remote discovery is performed and no live service changes are automatic.
+
+## 0.1.1 — private maintenance release (2026-10-14)
+
+Adds reviewed interrupted workspace-creation retention, exact read-only task lookup, scoped actual context measurements and historical installed-upgrade acceptance. Private release requires exact candidate CI and an annotated tag. Public publication uses a separately approved new repository and baseline; the private upgrade workflow requires historical v0.1.0 source.
