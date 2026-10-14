@@ -25,6 +25,10 @@ Development tags: `v0.1.0-alpha.N`. Stable patch releases fix defects; minor rel
 
 Adds a separate private per-user queue, CPU/memory/load admission budgets, ancestor cgroup accounting, verified resource-limited transient user-service launches, and conservative interruption handling. No persistent services are installed.
 
+## 0.1.0 — owner-accepted private release (2026-10-14)
+
+Tasks with intent, dependencies and review evidence; isolated workspaces with edit scopes and reviewed recovery; work-cycle templates; local MCP server and Claude Code plugin with guard hooks; secret guard and Git hooks; Resource Guard with an opt-in host pressure watch; inventory with scheduled observation and drift; guarded cleanup with restorable trash; checkpoints with restore proof and reviewed restore; reviewed installer, updates and uninstall recovery; operator reports and usage measurement. Public visibility and announcement remain separate owner decisions.
+
 ## 0.1.0-alpha.3 — Inventory candidate
 
 Adds local metadata adapters, explicit project discovery, private snapshots, scope-aware reviewed registry updates, existing-project onboarding and a reviewed user-owned installer. Human annotations are preserved. Optional timer files can be generated, but no periodic service is activated, no remote discovery is performed and no live service changes are automatic.

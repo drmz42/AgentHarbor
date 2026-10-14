@@ -9,7 +9,7 @@
       "name": "agentharbor",
       "source": "./plugins/claude-code",
       "description": "AgentHarbor hooks, MCP tools, commands and skills for Claude Code.",
-      "version": "0.1.0-alpha.3"
+      "version": "0.1.0"
     }
   ]
 }

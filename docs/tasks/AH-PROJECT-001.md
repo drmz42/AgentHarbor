@@ -229,7 +229,8 @@ Status 2026-10-14 (alpha.3 tagged at c65b209; Tests, Systemd acceptance and
 Beginner walkthrough green on main). Items 1, 3, 4, 7, 9 and the owner additions
 (11) are implemented with evidence in the continuation sections below.
 
-1. Owner acceptance of the v0.1.0 scope, then the exact reviewed v0.1.0 tag.
+1. Done 2026-10-14: owner accepted the v0.1.0 scope; version 0.1.0 is tagged on
+   the commit whose Tests, Systemd and Beginner walkthrough runs passed.
    Public visibility, announcement and external publication remain separate
    owner decisions; no silent promotion.
 2. Recovery: lost Guard job runners beyond the reviewed `reconcile` path and

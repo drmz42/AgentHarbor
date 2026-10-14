@@ -1,11 +1,10 @@
 # Changelog
 
-## Unreleased after alpha.3
+## 0.1.0 — 2026-10-14 (private release)
+
+First owner-accepted release. Everything from the alpha.3 notes below plus:
 
 - Journal Guard dispatch before launch and support explicit reviewed recovery of dead never-dispatched runners; legacy and ambiguous holds remain protected.
-
-## 0.1.0 — Unreleased
-
 - Added `inventory drift`: the latest scheduled observation compared with the reviewed registry, never applied automatically, with an opt-in `drift` notification sent once per new drift.
 - Added a selective-setup walkthrough to CI proving standalone modules work without project initialization and never create project state.
 
