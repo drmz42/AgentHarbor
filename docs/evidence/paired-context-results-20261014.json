@@ -1,0 +1,214 @@
+{
+  "approval": "Owner explicitly approved exactly six benchmark sessions; all six executed once",
+  "cache_control": "Fresh sessions, alternating order; cache counts reported, not guaranteed cold",
+  "codex_version": "0.162.1",
+  "counter_definition": "Codex turn.completed reported input_tokens includes cached_input_tokens; final single-turn usage, never summed repeated cumulative snapshots",
+  "grader_sha256": "00737dad1c295c201479b16312f7344ee60db991f243532bec871935e2d0c225",
+  "limitations": [
+    "Three distinct synthetic tasks with one paired run each; no statistical or universal savings claim.",
+    "Fresh sessions and alternating condition order; cache was not forced cold and differed between conditions.",
+    "One routed status run attempted unsupported tasks show (exit2), then answered correctly from its successful tasks list; paired full run additionally used successful cycle show. Both auxiliary attempts are retained.",
+    "All final answers, required CLI commands and protected source/data hashes passed; no extra sessions or retries launched.",
+    "No new purchases, model/account changes, tag mutation, host activation or public publication."
+  ],
+  "limits": [
+    "Three tasks, one pair each: small sample; no universal or cold-cache savings claim.",
+    "Raw prompts, receipts and event transcripts retained privately."
+  ],
+  "manifest_sha256": "c14238a96cb061c3cb761237a51c619495ba2ea9d4142ad8c2ceba1f4f24f90f",
+  "median_input_token_difference": 5415,
+  "model": "gpt-6.1-sol",
+  "pairs": [
+    {
+      "acceptance": true,
+      "full_minus_routed": {
+        "cached_input_tokens": -11648,
+        "input_tokens": 5415,
+        "output_tokens": -5,
+        "uncached_input_tokens": 17063
+      },
+      "task": "task-list"
+    },
+    {
+      "acceptance": true,
+      "full_minus_routed": {
+        "cached_input_tokens": 5248,
+        "input_tokens": 7765,
+        "output_tokens": 0,
+        "uncached_input_tokens": 2517
+      },
+      "task": "task-status"
+    },
+    {
+      "acceptance": true,
+      "full_minus_routed": {
+        "cached_input_tokens": 2560,
+        "input_tokens": 5166,
+        "output_tokens": 16,
+        "uncached_input_tokens": 2606
+      },
+      "task": "docs-check"
+    }
+  ],
+  "private_evidence": "Six unique session event streams, prompts, protected fixtures and process receipts retained in the private maintainer workspace; only aggregate counts and hashes exported",
+  "real_session_comparisons": 3,
+  "runs": [
+    {
+      "acceptance": true,
+      "auxiliary_cli_attempts": [],
+      "command_attempts": 1,
+      "condition": "full",
+      "elapsed_seconds": 8.702,
+      "events_sha256": "079fe70b27c1e8dcd997ca2ee4c9f20c183fce795c9d10bb455d5d9ae01e6f96",
+      "failed_command_attempts": 0,
+      "pair": 0,
+      "prompt_sha256": "489b0f84334b697952e33073b960423fc092f9793d918b9f1957df8f00217a7c",
+      "receipt_sha256": "15e65c743b53f5c2a4496e2cc1bda465f5ae57248f27743acb1b8b2a66038736",
+      "task": "task-list",
+      "usage": {
+        "cached_input_tokens": 18176,
+        "input_tokens": 36906,
+        "output_tokens": 82,
+        "uncached_input_tokens": 18730
+      }
+    },
+    {
+      "acceptance": true,
+      "auxiliary_cli_attempts": [],
+      "command_attempts": 1,
+      "condition": "routed",
+      "elapsed_seconds": 8.707,
+      "events_sha256": "239a751fb8f7a20136ffc142127a90b34b3040352ce446aa8bc1d7896125e98b",
+      "failed_command_attempts": 0,
+      "pair": 0,
+      "prompt_sha256": "782bda50868353a4eb7ddec697b2f27e413f4f6ac4459830f413f35fc0e601eb",
+      "receipt_sha256": "cd987bb09dbc4ed093d555d9cea63ea077e03adcfb9d40e6ab7adda0f982615c",
+      "task": "task-list",
+      "usage": {
+        "cached_input_tokens": 29824,
+        "input_tokens": 31491,
+        "output_tokens": 87,
+        "uncached_input_tokens": 1667
+      }
+    },
+    {
+      "acceptance": true,
+      "auxiliary_cli_attempts": [
+        {
+          "action": "tasks show",
+          "exit_code": 2
+        }
+      ],
+      "command_attempts": 2,
+      "condition": "routed",
+      "elapsed_seconds": 14.047,
+      "events_sha256": "5de73409c1082f4b292a93e1a03cebe0732fb67b266452684a6e9ccfac18cab4",
+      "failed_command_attempts": 1,
+      "pair": 1,
+      "prompt_sha256": "b9178074de48607c429c8a9f1ee868466f052d3ebc928769b4e47a217d59928b",
+      "receipt_sha256": "7fb2764e342cddd29dd2da74de00269e92786d4983f8d03fd06e23e8b73c53a5",
+      "task": "task-status",
+      "usage": {
+        "cached_input_tokens": 31360,
+        "input_tokens": 47888,
+        "output_tokens": 123,
+        "uncached_input_tokens": 16528
+      }
+    },
+    {
+      "acceptance": true,
+      "auxiliary_cli_attempts": [
+        {
+          "action": "cycle show",
+          "exit_code": 0
+        }
+      ],
+      "command_attempts": 2,
+      "condition": "full",
+      "elapsed_seconds": 16.155,
+      "events_sha256": "042a0711ec67c6f704b2e0c296dc75f9ef28a036f28e50e3dc62178c0e88ac07",
+      "failed_command_attempts": 0,
+      "pair": 1,
+      "prompt_sha256": "80920f9582ed22cccdb9e2074bc4e9f0ccd7f68805e733bcc663665245397e43",
+      "receipt_sha256": "e4ea9f84e65145b67356f5a73c0bb51574ef2b289ba163f9fef471976a081521",
+      "task": "task-status",
+      "usage": {
+        "cached_input_tokens": 36608,
+        "input_tokens": 55653,
+        "output_tokens": 123,
+        "uncached_input_tokens": 19045
+      }
+    },
+    {
+      "acceptance": true,
+      "auxiliary_cli_attempts": [],
+      "command_attempts": 1,
+      "condition": "full",
+      "elapsed_seconds": 11.517,
+      "events_sha256": "1d206a8d08ae7683525bc1a473268acac0cc31c6a5ac7e84c36a9cc2db2cc29b",
+      "failed_command_attempts": 0,
+      "pair": 2,
+      "prompt_sha256": "061a4329aaa77f45729e358904011ec5d92d2b957f76bf048deef565e9e80e2d",
+      "receipt_sha256": "3b63a847347bd834a61b3af31ba731f064e217de1439dfbe6aff7a12d26fd05a",
+      "task": "docs-check",
+      "usage": {
+        "cached_input_tokens": 18176,
+        "input_tokens": 37720,
+        "output_tokens": 78,
+        "uncached_input_tokens": 19544
+      }
+    },
+    {
+      "acceptance": true,
+      "auxiliary_cli_attempts": [],
+      "command_attempts": 1,
+      "condition": "routed",
+      "elapsed_seconds": 11.425,
+      "events_sha256": "bc0085adffb5d583f881c0268513bed8ede7e64305b9a68566968b4c4cec4ca8",
+      "failed_command_attempts": 0,
+      "pair": 2,
+      "prompt_sha256": "92b02823675be2be467f2fce9f36bf1f38bfba875fa5ac4bb0ba67fdf9f27caf",
+      "receipt_sha256": "81c9ce4205f739c68fcf4235914a1d985c07c9dd717bddbdbadd7832c5abb072",
+      "task": "docs-check",
+      "usage": {
+        "cached_input_tokens": 15616,
+        "input_tokens": 32554,
+        "output_tokens": 62,
+        "uncached_input_tokens": 16938
+      }
+    }
+  ],
+  "schema": 1,
+  "source_candidate": "6c2ea9ea78d1a64ef95acedaeabf7be6696a46ae",
+  "source_sha256": {
+    "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "agentharbor.py": "6f566b608cc082408643163171c2324e6f21900a6252cb900e1ffa61c940fc52",
+    "checkpoint_restore.py": "227fa98f7612724988e297a08399854b3b5311750c05bb86974e50165b378c74",
+    "cleanup_guard.py": "5b0af22308652b2e93372242c98419c3c5de8a33b6ccfb6e154abf90eb73b3f7",
+    "harness_hooks.py": "2f8b801d0d739eaca87f51fa343ffa31359187ad8fad492637da64e319937abc",
+    "host_inventory.py": "a2646919c03d880bb1cab4a53488a24f6a52fd9c70db46530c9b37ee64dd4678",
+    "host_watch.py": "ff9eaa6ea50df7fcff89f3306524c6d6711db14cf8e0c2f75c54650c35cbb6af",
+    "init_recovery.py": "42b9bd1d75bb67887490560013b79e9cbf5bda0026db649747bdebba9e79acb4",
+    "insights.py": "b83dc173444a5a9107b899e59374348cedc986b5aa0dcc6a984f877d983a1bd9",
+    "inventory_schedule.py": "a448aca15bf07a87231972d50547f9f973dbaf78f7dfc2ddbe5843e8f4d1b284",
+    "maintenance.py": "2766b51b434d480dd6460bbd554587f1bd80620127da7d644a1b133b991c3534",
+    "mcp_server.py": "bc9f17dcbe0d40318c6d152ea7b8681517b4cbe677caf154be4bb33925ccae00",
+    "notify.py": "00630c953d33dbd4a8a22197d9b87caac4dcf1f7924b3751dd9e4be7541d2bb1",
+    "operator_reports.py": "c9573901b2a2e820217048c584363f56f011d5e4e1cd87c2486264bbb96ded44",
+    "project_backup.py": "83c19fef38eb5eed195b7a3011357f811c902ec3677b4a35ec956ace4d25430b",
+    "project_doctor.py": "0c5dd8e0e50b7f0bc5159e58cd74879720d14f78f0748ca29b7471f03007c50a",
+    "resource_guard.py": "3fc30805851e395d8c98f53904e9f8daf89f06cacdd0b9a3af17e34d462c123a",
+    "secret_guard.py": "7829cb262b34370f601261324e6c6ecc4eeaefb9a5b7a48d180d55777f0db5d2",
+    "template_upgrade.py": "4c3fc44d13fc85fa26efc21e33eceff329a46c53216202763432e2338c9d996a",
+    "web_panel.py": "78ec564d90b4c6df897348536fa835964ff970a24b226ebc263f98a4c2b1ef81",
+    "web_ui.html": "8cfe2c1fb3f9d66b7aecaaba24225e3853e424a63ddb7f4e94e573cc04168f33",
+    "work_cycle.py": "c2aa204ac79e03002cb1a0a09c96315449fbd7be788d0a64d180cc79a4b30609",
+    "workspace_lifecycle.py": "2e11867514bcd54051a86d846a19d39d3f240ced432219f125e41691ccec5787"
+  },
+  "total_input_tokens": {
+    "difference": 18346,
+    "full": 130279,
+    "observed_reduction_percent": 14.08,
+    "routed": 111933
+  }
+}

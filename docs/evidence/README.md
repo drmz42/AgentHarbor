@@ -25,6 +25,7 @@ Git owns the reviewed evidence files in this directory. Evidence identifies a su
 | [context-payload-ci-20261014.json](context-payload-ci-20261014.json) | Exact 517bb15 Tests, ten-case Systemd and beginner/selective setup passed | Original report privately retained; benchmark/model-token distinction remains explicit. |
 | [paired-context-preparation-20261014.json](paired-context-preparation-20261014.json) | Six paired synthetic read-only contexts and strict usage/CLI acceptance parser prepared | 332 native tests; no model sessions activated and no observed token savings claimed. |
 | [paired-context-ci-20261014.json](paired-context-ci-20261014.json) | Exact 6c2ea9e Tests, ten-case Systemd and beginner/selective setup passed | Original report privately retained; actual model sessions await owner authorization. |
+| [paired-context-results-20261014.json](paired-context-results-20261014.json) | Six owner-authorized actual Codex sessions, three accepted full/routed pairs | Final usage counters and preservation hashes reviewed; variable cache, one failed auxiliary lookup and small-sample limits preserved. |
 
 
 

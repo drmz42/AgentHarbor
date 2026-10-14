@@ -2,6 +2,8 @@
 
 ## Unreleased after 0.1.0
 
+- Record six owner-authorized actual context sessions with three accepted pairs, measured usage and explicit cache/sample/auxiliary-error limits.
+
 - Prepare paired read-only model-session fixtures and strict usage/CLI acceptance summarization; no model activation occurs automatically.
 
 - Add a deterministic synthetic context-payload benchmark and actual-session comparison protocol; model-token savings remain unmeasured.

@@ -1,6 +1,6 @@
 # AH-PROJECT-001 — Bring AgentHarbor to a usable v0.1.0
 
-Status: private v0.1.0 tagged; follow-up maintenance open. Priority: P1. Updated: 2026-10-14.
+Status: private v0.1.0 acceptance and actual context comparison evidenced; shared lifecycle owns closure. Priority: P1. Updated: 2026-10-14.
 Lifecycle: the maintainers' private shared TODO task.
 This tracked document is the product implementation report; shared TODO owns task lifecycle.
 It is not a GitHub Issue or independent task-closing authority. Keep it current when scope,
@@ -238,8 +238,9 @@ and Beginner walkthrough independently confirmed green on that exact commit. Ite
    SQLite journal states outside the documented contracts stay manual review.
 3. Inventory: more adapters (for example cloud metadata, databases) only on
    demand; drift detection against the reviewed registry is implemented.
-4. Measurement: publish a reproducible context benchmark built on
-   `context measure` and recorded session usage once enough real sessions exist.
+4. Done within the private scope: reproducible payload runner plus six owner-authorized
+   actual Codex sessions, three accepted pairs with usage/preservation evidence.
+   Broader samples and public publication remain separate follow-up scope.
 5. Host protection stays deliberately limited to new Guard jobs: nothing kills,
    throttles or controls already-running or non-Guard workloads.
 
@@ -510,3 +511,19 @@ passed332 native tests, Tests `38500686162`, Systemd `38500686171` (ten cases),
 and Beginner walkthrough `38500686177`. Original artifact `11865149559`
 privately retained; exact-source checker passed. Safe provenance:
 `docs/evidence/paired-context-ci-20261014.json`. No model session was activated.
+
+
+## Actual-token acceptance — 2026-10-14
+
+The owner explicitly approved six additional benchmark agents. All six completed
+once in read-only synthetic fixtures using the same gpt-6.1-sol/medium and
+Codex0.162.1. Final answers, required CLI execution and unchanged source/data
+hashes passed in all three paired tasks. Observed full/routed input totals are
+130,279/111,933; median paired difference5,415tokens. Variable cache, small sample
+and one unsuccessful auxiliary CLI attempt are recorded without hiding usage.
+`docs/evidence/paired-context-results-20261014.json` contains reviewed actual
+counters and evidence hashes; raw prompts/events/process receipts remain private.
+The documented private v0.1 acceptance and context-measurement scope is fulfilled;
+shared coordination owns the actual task closure. Public visibility/announcement,
+additional samples/adapters and ambiguous manual recovery remain separate scope.
+No new purchases, tag changes, host activation or public publication occurred.

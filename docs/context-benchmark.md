@@ -65,7 +65,8 @@ usage difference. Explain excluded or incomplete pairs. Do not mix models, tasks
 cache regimes or incompatible token definitions. Publish only a reviewed sanitized
 aggregate; real transcripts, prompts, session identifiers, credentials and operator
 paths stay private. Additional model runs retain the owner's cost/access rules.
-No real-session comparison has been performed by the payload runner.
+The payload runner performs no real-session comparisons. A separate owner-authorized
+actual-session result is recorded below.
 
 
 ## Prepared actual-session harness
@@ -103,8 +104,40 @@ and receives no savings delta. Raw events/prompts remain private; only reviewed
 aggregate counters and source/evidence hashes may enter source control.
 
 This provides the prepared execution/measurement path. A prepared manifest or unit
-fixture is not a real-session result. Actual comparable session results remain
-open until owner-authorized runs complete and their evidence passes review.
+fixture is not a real-session result. Preparation alone establishes no observed usage result. The owner-authorized
+six-session result below passed its separate evidence review.
 
 Machine-readable counters and structured responses follow the official
 [Codex non-interactive documentation](https://learn.chatgpt.com/docs/non-interactive-mode).
+
+
+## Actual six-session result — 2026-10-14
+
+The owner authorized exactly six fresh Codex0.162.1 sessions with gpt-6.1-sol,
+medium reasoning and read-only fixtures. All ran once, without timeouts or extra
+session retries. Three identical-data task pairs used alternating full/routed
+order. All final answers, required CLI commands and protected runtime/project
+hashes passed; six distinct session streams and process receipts are privately
+retained. [Reviewed aggregate](evidence/paired-context-results-20261014.json)
+binds the exact source, grader, prompts, events, manifest and receipts by hash.
+
+| Task | Full input tokens | Routed input tokens | Difference |
+| --- | ---: | ---: | ---: |
+| Open task count | 36,906 | 31,491 | 5,415 |
+| Recorded task status/owner | 55,653 | 47,888 | 7,765 |
+| Documentation validation | 37,720 | 32,554 | 5,166 |
+| Total | 130,279 | 111,933 | 18,346 |
+
+These are actual `turn.completed` input counters, including cache reads and
+harness overhead, rather than character-based token estimates. Median paired
+input difference was5,415tokens; total observed input reduction was14.08% in
+these three tasks. Output and cache counters are included separately in evidence.
+Cache was not forced cold and varied; no price/cost saving is inferred.
+
+The routed status session attempted unsupported `tasks show` (exit2) in addition
+to its successful `tasks list`; it correctly answered from the listed record.
+The paired full session used a successful additional `cycle show`. Both attempts
+and their usage are retained, not discarded. This is a small observed end-to-end
+comparison, with three tasks and one pair per task, not a statistically established
+causal effect of routing alone or a universal efficiency guarantee. No real
+project state, credentials, raw prompts or session transcripts were published.
