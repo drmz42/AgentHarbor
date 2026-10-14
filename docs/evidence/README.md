@@ -53,3 +53,5 @@ reconstruct detailed measurements from short logs.
 `web-panel-acceptance-20261013.json` records direct browser task-flow and
 layout observations on a disposable loopback project, bound to the CLI, panel
 and HTML source hashes. It contains no operational task data or credentials.
+
+- `private-v0.1.1-ci-20261014.json`: exact private annotated release, four successful workflows and original source-verified upgrade/Systemd artifacts.

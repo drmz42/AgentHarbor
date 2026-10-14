@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "private_release": "v0.1.1",
+  "candidate": "7fa66cf2176e57642ce71b480a6eb4c4d5255541",
+  "annotated_tag_object": "097a2f0b75fa814bb8d43d0d4601e550025f435c",
+  "baseline_commit": "d08314657c0a0e6450addb91c80f157f5a2db853",
+  "native_tests": 340,
+  "runs": {
+    "tests": 38514676771,
+    "systemd": 38514676859,
+    "beginner_walkthrough": 38514676879,
+    "release_upgrade": 38514676752
+  },
+  "conclusions": {
+    "tests": "success",
+    "systemd": "success",
+    "beginner_walkthrough": "success",
+    "release_upgrade": "success"
+  },
+  "upgrade_artifacts": [
+    {
+      "artifact_id": 11871585150,
+      "archive_sha256": "d1f1db53420baf68fb430158d26517a20e8ac4bac0e25c912a8303955ce35ff7",
+      "report_sha256": "5538d0f6a65d99f48d2e6da3a694f7454b3aca2d59a34c08199bd19786a8b410",
+      "python_version": "3.11.17",
+      "cases": 2,
+      "checker_passed": true
+    },
+    {
+      "artifact_id": 11870989926,
+      "archive_sha256": "38ee68ab267b1387679d2a7f94c78f2a46824155932d4400f18e740972cce35e",
+      "report_sha256": "f685efd8db649e2d4fcb7b23171cc1eb8d383acc04d47431b47a896a480530b6",
+      "python_version": "3.12.15",
+      "cases": 2,
+      "checker_passed": true
+    },
+    {
+      "artifact_id": 11871715420,
+      "archive_sha256": "f1aabd78e2d726347234c1698c63286c66799c3ec3f1f82e903c0c8cbbaa44c6",
+      "report_sha256": "6ccb389e02ff79f337817d0de44e6fbbd3dde641670ec35100c58c8bd91991d5",
+      "python_version": "3.13.16",
+      "cases": 2,
+      "checker_passed": true
+    }
+  ],
+  "systemd_artifact": {
+    "artifact_id": 11872255078,
+    "archive_sha256": "a112a712e7ac1cd02cbe5d5184c681f90994e1cda58768529b8f0c93725554a8",
+    "report_sha256": "5fe738d6ebdccdcbcd3b027163eee1530cff05bfba96249aef8672384c3fe802",
+    "cases": 10,
+    "checker_passed": true
+  },
+  "source_sha256": {
+    "install.py": "c77a42234d3bb5b13fc701f9ec9a1613f43559cae9b1be292aa7ebb9cf06fe17",
+    "agentharbor.py": "a41c6a20ca370741a9fd05a9280426387a7d4424d27a2476d7faf448c662e421",
+    "resource_guard.py": "3fc30805851e395d8c98f53904e9f8daf89f06cacdd0b9a3af17e34d462c123a",
+    "host_inventory.py": "a2646919c03d880bb1cab4a53488a24f6a52fd9c70db46530c9b37ee64dd4678",
+    "workspace_lifecycle.py": "2e11867514bcd54051a86d846a19d39d3f240ced432219f125e41691ccec5787",
+    "web_panel.py": "78ec564d90b4c6df897348536fa835964ff970a24b226ebc263f98a4c2b1ef81",
+    "web_ui.html": "8cfe2c1fb3f9d66b7aecaaba24225e3853e424a63ddb7f4e94e573cc04168f33",
+    "maintenance.py": "2766b51b434d480dd6460bbd554587f1bd80620127da7d644a1b133b991c3534",
+    "project_backup.py": "83c19fef38eb5eed195b7a3011357f811c902ec3677b4a35ec956ace4d25430b",
+    "project_doctor.py": "0c5dd8e0e50b7f0bc5159e58cd74879720d14f78f0748ca29b7471f03007c50a",
+    "init_recovery.py": "42b9bd1d75bb67887490560013b79e9cbf5bda0026db649747bdebba9e79acb4",
+    "template_upgrade.py": "4c3fc44d13fc85fa26efc21e33eceff329a46c53216202763432e2338c9d996a",
+    "inventory_schedule.py": "a448aca15bf07a87231972d50547f9f973dbaf78f7dfc2ddbe5843e8f4d1b284",
+    "work_cycle.py": "c2aa204ac79e03002cb1a0a09c96315449fbd7be788d0a64d180cc79a4b30609",
+    "harness_hooks.py": "2f8b801d0d739eaca87f51fa343ffa31359187ad8fad492637da64e319937abc",
+    "mcp_server.py": "bc9f17dcbe0d40318c6d152ea7b8681517b4cbe677caf154be4bb33925ccae00",
+    "secret_guard.py": "7829cb262b34370f601261324e6c6ecc4eeaefb9a5b7a48d180d55777f0db5d2",
+    "operator_reports.py": "c9573901b2a2e820217048c584363f56f011d5e4e1cd87c2486264bbb96ded44",
+    "notify.py": "00630c953d33dbd4a8a22197d9b87caac4dcf1f7924b3751dd9e4be7541d2bb1",
+    "insights.py": "b83dc173444a5a9107b899e59374348cedc986b5aa0dcc6a984f877d983a1bd9",
+    "cleanup_guard.py": "5b0af22308652b2e93372242c98419c3c5de8a33b6ccfb6e154abf90eb73b3f7",
+    "host_watch.py": "ff9eaa6ea50df7fcff89f3306524c6d6711db14cf8e0c2f75c54650c35cbb6af",
+    "checkpoint_restore.py": "227fa98f7612724988e297a08399854b3b5311750c05bb86974e50165b378c74",
+    "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "tests/release_upgrade.py": "a4d1a61751eca6f32d38fef5d8681edbc00e7d7776a4d018965f4ca593c5751c"
+  },
+  "limits": [
+    "Synthetic fixtures only; no host activation or public publication.",
+    "Private historical upgrade baseline requires separate adaptation for a new public repository."
+  ]
+}
