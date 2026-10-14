@@ -2,6 +2,8 @@
 
 ## Unreleased after 0.1.0
 
+- Add exact historical v0.1.0-to-candidate installed upgrade, interrupted-update recovery and reviewed template-preservation acceptance on Python3.11-3.13.
+
 - Add `tasks show ID` as an exact read-only alias of task-cycle inspection; unknown IDs refuse and legacy schemas are preserved.
 
 - Record six owner-authorized actual context sessions with three accepted pairs, measured usage and explicit cache/sample/auxiliary-error limits.

@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "baseline_commit": "d08314657c0a0e6450addb91c80f157f5a2db853",
+  "baseline_archive_sha256": "e464a2cfef43433c7c50172c31f52a9febfe072dfab0cec46a327816688009c8",
+  "candidate": "374c44d742a20420f1553017bf9c043722e924da",
+  "source_sha256": {
+    "install.py": "c77a42234d3bb5b13fc701f9ec9a1613f43559cae9b1be292aa7ebb9cf06fe17",
+    "agentharbor.py": "c2177de17c599e97ce37e7f8ab89ec52c8f1041aec96e0abbdb2851567b65e38",
+    "resource_guard.py": "3fc30805851e395d8c98f53904e9f8daf89f06cacdd0b9a3af17e34d462c123a",
+    "host_inventory.py": "a2646919c03d880bb1cab4a53488a24f6a52fd9c70db46530c9b37ee64dd4678",
+    "workspace_lifecycle.py": "2e11867514bcd54051a86d846a19d39d3f240ced432219f125e41691ccec5787",
+    "web_panel.py": "78ec564d90b4c6df897348536fa835964ff970a24b226ebc263f98a4c2b1ef81",
+    "web_ui.html": "8cfe2c1fb3f9d66b7aecaaba24225e3853e424a63ddb7f4e94e573cc04168f33",
+    "maintenance.py": "2766b51b434d480dd6460bbd554587f1bd80620127da7d644a1b133b991c3534",
+    "project_backup.py": "83c19fef38eb5eed195b7a3011357f811c902ec3677b4a35ec956ace4d25430b",
+    "project_doctor.py": "0c5dd8e0e50b7f0bc5159e58cd74879720d14f78f0748ca29b7471f03007c50a",
+    "init_recovery.py": "42b9bd1d75bb67887490560013b79e9cbf5bda0026db649747bdebba9e79acb4",
+    "template_upgrade.py": "4c3fc44d13fc85fa26efc21e33eceff329a46c53216202763432e2338c9d996a",
+    "inventory_schedule.py": "a448aca15bf07a87231972d50547f9f973dbaf78f7dfc2ddbe5843e8f4d1b284",
+    "work_cycle.py": "c2aa204ac79e03002cb1a0a09c96315449fbd7be788d0a64d180cc79a4b30609",
+    "harness_hooks.py": "2f8b801d0d739eaca87f51fa343ffa31359187ad8fad492637da64e319937abc",
+    "mcp_server.py": "bc9f17dcbe0d40318c6d152ea7b8681517b4cbe677caf154be4bb33925ccae00",
+    "secret_guard.py": "7829cb262b34370f601261324e6c6ecc4eeaefb9a5b7a48d180d55777f0db5d2",
+    "operator_reports.py": "c9573901b2a2e820217048c584363f56f011d5e4e1cd87c2486264bbb96ded44",
+    "notify.py": "00630c953d33dbd4a8a22197d9b87caac4dcf1f7924b3751dd9e4be7541d2bb1",
+    "insights.py": "b83dc173444a5a9107b899e59374348cedc986b5aa0dcc6a984f877d983a1bd9",
+    "cleanup_guard.py": "5b0af22308652b2e93372242c98419c3c5de8a33b6ccfb6e154abf90eb73b3f7",
+    "host_watch.py": "ff9eaa6ea50df7fcff89f3306524c6d6711db14cf8e0c2f75c54650c35cbb6af",
+    "checkpoint_restore.py": "227fa98f7612724988e297a08399854b3b5311750c05bb86974e50165b378c74",
+    "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "tests/release_upgrade.py": "a4d1a61751eca6f32d38fef5d8681edbc00e7d7776a4d018965f4ca593c5751c"
+  },
+  "python_version": "3.14.4",
+  "cases": [
+    {
+      "case": "normal-installed-update",
+      "passed": true,
+      "old_release": "4aba3a9436bbd3a80b504455fc0e4ee21c8982b62c2c4734a551877d6f836275",
+      "new_release": "c5db65d58c5d968c6f3a1d08a39c9b66811d89e57169902bbd9e7a516cd606fa",
+      "orphan_release": null,
+      "project_bytes_preserved_on_executable_update": true,
+      "owner_config_db_preserved_on_template_upgrade": true,
+      "independent_guard_preserved": true,
+      "prior_release_retained": true,
+      "installed_tasks_show_verified": true,
+      "explicit_template_upgrade_verified": true
+    },
+    {
+      "case": "interrupted-update-reviewed-recovery",
+      "passed": true,
+      "old_release": "4aba3a9436bbd3a80b504455fc0e4ee21c8982b62c2c4734a551877d6f836275",
+      "new_release": "c5db65d58c5d968c6f3a1d08a39c9b66811d89e57169902bbd9e7a516cd606fa",
+      "orphan_release": "c5db65d58c5d968c6f3a1d08a39c9b66811d89e57169902bbd9e7a516cd606fa",
+      "project_bytes_preserved_on_executable_update": true,
+      "owner_config_db_preserved_on_template_upgrade": true,
+      "independent_guard_preserved": true,
+      "prior_release_retained": true,
+      "installed_tasks_show_verified": true,
+      "explicit_template_upgrade_verified": true
+    }
+  ],
+  "passed": true,
+  "limits": [
+    "Synthetic disposable prefixes and projects only; no installed host runtime changed.",
+    "Actual child exit after complete staged release before manifest commit; not a power-loss or general corrupt-state proof.",
+    "Executable update preserves project templates; separate reviewed template upgrade tested.",
+    "Both sources may report0.1.0; content-addressed identities and new CLI prove the actual switch.",
+    "No model sessions, tag creation, publication or privileged service changes."
+  ]
+}

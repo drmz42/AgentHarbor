@@ -28,6 +28,7 @@ Git owns the reviewed evidence files in this directory. Evidence identifies a su
 | [paired-context-results-20261014.json](paired-context-results-20261014.json) | Six owner-authorized actual Codex sessions, three accepted full/routed pairs | Final usage counters and preservation hashes reviewed; variable cache, one failed auxiliary lookup and small-sample limits preserved. |
 | [task-lookup-20261014.json](task-lookup-20261014.json) | Exact tasks-show CLI lookup with read-only legacy/state/writer preservation | 337 native and five focused checks; previous benchmark evidence remains historical. |
 | [task-lookup-ci-20261014.json](task-lookup-ci-20261014.json) | Exact ae645c3 Tests, ten-case Systemd and beginner/selective setup passed | Original report/checker fingerprints verified; no host activation or publication. |
+| [release-upgrade-20261014.json](release-upgrade-20261014.json) | Actual private v0.1.0 installed upgrade and abrupt-child reviewed recovery | Source-bound normal/recovery paths preserve project/owner/config/Guard state; explicit template review separate. |
 
 
 

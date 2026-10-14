@@ -162,3 +162,38 @@ cycle, handoffs, cleanup, checkpoints, the web panel and the MCP task tools need
 none of the standalone commands creates `.agentharbor/`.
 `tests/selective_walkthrough.sh SOURCE` checks this in CI.
 
+
+
+## Exact private-release upgrade proof
+
+`tests/release_upgrade.py` exports only the installer/runtime/templates from the
+immutable historical private v0.1.0 commit `d08314657c0a0e6450addb91c80f157f5a2db853`.
+It verifies the local annotated tag resolves to that identity; it never fetches,
+changes tags or contacts a host. Source Git history must include this baseline.
+
+```sh
+python3 -B tests/release_upgrade.py --output /absolute/new-report.json
+python3 -B tests/check_release_upgrade_report.py --report /absolute/new-report.json --candidate EXACT_40_CHARACTER_SHA
+```
+
+The runner installs that exact release into synthetic private prefixes, creates
+retained task/dependency/review state, custom configuration and owner instructions,
+and separately initializes synthetic Guard state. It then proves normal executable
+update and an actual child exit after complete staging but before manifest commit.
+The old launcher remains usable. A blind update apply refuses the unregistered
+release; exact-reviewed `recover-update` adopts it while retaining the old release.
+
+Both paths preserve every project byte during executable update, independent
+Guard state and unknown operator notes. The updated installed CLI executes
+`tasks show ID` on the original task. A separate reviewed project-template upgrade
+then updates managed skills while preserving owner-edited instructions, configuration
+and database bytes. Executable update alone never merges project templates.
+
+Content-addressed release identities prove the switch even when both source trees
+still print version0.1.0. This is a private patch candidate, not a new tag/release.
+The dedicated Release upgrade workflow repeats both paths on Python3.11-3.13 with
+full local Git history and original JSON artifacts. Its report checker rejects
+wrong candidate/source/baseline, incomplete scenarios, missing preservation proof
+or wrong active/orphan release identity. CI provenance is verified separately.
+No real installation, project, service, secrets or model sessions are touched.
+The injected exit is not a power-loss, corrupted-core-state or general restore proof.
