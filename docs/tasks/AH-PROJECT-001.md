@@ -528,6 +528,10 @@ shared coordination owns the actual task closure. Public visibility/announcement
 additional samples/adapters and ambiguous manual recovery remain separate scope.
 No new purchases, tag changes, host activation or public publication occurred.
 
+Workspace retention maintenance is recorded separately in
+`AH-WORKSPACE-RETENTION-001.md`; its completion and artifact contracts supersede
+the earlier permissive workspace defaults without changing historical evidence.
+
 ## Private v0.1.1 acceptance — 2026-10-14
 
 Owner-approved annotated `v0.1.1` resolves to `7fa66cf2176e57642ce71b480a6eb4c4d5255541`. Tests38514676771, Systemd38514676859(all10), Beginner38514676879 and Release upgrade38514676752(Python3.11-3.13, two cases each) passed. 340 native checks passed; all original artifact compatibility/preservation checks passed. Evidence: `../evidence/private-v0.1.1-ci-20261014.json`. Previous tags and historical evidence remain unchanged. Shared lifecycle owns closure; public publication and host activation remain separate.

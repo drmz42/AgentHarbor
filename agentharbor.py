@@ -245,6 +245,7 @@ def tasks(root, args):
                     if row['status'] != 'doing' or row['owner'] != owner:
                         raise ValueError('Only the recorded owner can complete a claimed task')
                     work_cycle.require_review(root, db, task_id)
+                    workspace_lifecycle.require_completion(root, db, task_id, git)
                     db.execute("UPDATE tasks SET status='done' WHERE id=?", (task_id,))
             db.execute('INSERT INTO events(id,action,owner,created) VALUES (?,?,?,?)',
                        (task_id, args.action, owner, int(time.time())))
@@ -254,6 +255,8 @@ def tasks(root, args):
 
 
 def workspace(root, args):
+    if args.action == 'audit':
+        return workspace_lifecycle.review_report(root, args, git, database)
     if args.action not in ('create', 'list'):
         return workspace_lifecycle.execute(root, args, git, database)
     db = database(root)
@@ -262,6 +265,7 @@ def workspace(root, args):
             return [dict(row) for row in db.execute('SELECT * FROM workspaces ORDER BY path LIMIT 100')]
         if not args.owner.strip():
             raise ValueError('Owner is required')
+        deliverable = workspace_lifecycle.purpose(args.purpose)
         if args.base.startswith('-'):
             raise ValueError('Invalid base ref')
         target = Path(args.path).absolute()
@@ -271,8 +275,10 @@ def workspace(root, args):
             raise ValueError('Workspace must be a new path in an existing parent directory')
         base = git(root, 'rev-parse', '--verify', args.base + '^{commit}')
         with db:
+            db.execute('BEGIN IMMEDIATE')
+            task_id = workspace_lifecycle.task_link(db, args.task, args.owner)
             db.execute('INSERT INTO workspaces VALUES (?,?,?,?)', (str(target), base, args.owner, 'creating'))
-            workspace_lifecycle.save(db, str(target), workspace_lifecycle.creation_intent(args.owner, base))
+            workspace_lifecycle.save(db, str(target), workspace_lifecycle.creation_intent(args.owner, base, deliverable, task_id))
         try:
             git(root, 'worktree', 'add', '--detach', '--lock', '--reason', 'agentharbor-active', str(target), base)
         except Exception:
@@ -283,7 +289,7 @@ def workspace(root, args):
             intent = workspace_lifecycle.metadata(db, str(target))
             workspace_lifecycle.save(db, str(target), intent | {'state': 'active'})
             db.execute("UPDATE workspaces SET status='active' WHERE path=?", (str(target),))
-        return {'path': str(target), 'base': base, 'owner': args.owner, 'locked': True}
+        return {'path': str(target), 'base': base, 'owner': args.owner, 'purpose': deliverable, 'task_id': task_id, 'locked': True}
     finally:
         db.close()
 
@@ -293,6 +299,8 @@ def artifacts(root, args):
     try:
         if args.command == 'cleanup' or args.action == 'list':
             rows = [dict(row) for row in db.execute('SELECT * FROM artifacts ORDER BY path LIMIT 100')]
+            for row in rows:
+                row['retention'] = workspace_lifecycle.artifact_metadata(db, row['path'])
             return {'artifacts': rows, 'mode': 'report-only', 'deletion_supported': False,
                     'note': 'Registration is not proof that a path is safe to remove.'}
         confined(root, args.path)
@@ -302,9 +310,13 @@ def artifacts(root, args):
             raise ValueError('Retained artifacts require a release condition')
         if args.policy == 'reproducible' and not args.recipe.strip():
             raise ValueError('Reproducible artifacts require a recipe; it is never executed')
+        fields = workspace_lifecycle.retention_fields(args) if args.policy == 'retain' else {}
         with db:
+            db.execute('BEGIN IMMEDIATE')
+            task_id = workspace_lifecycle.task_link(db, args.task, args.owner)
             db.execute('INSERT INTO artifacts VALUES (?,?,?,?,?,?)',
                        (args.path, args.policy, args.reason, args.owner, args.release_when, args.recipe))
+            workspace_lifecycle.save_artifact_metadata(db, args.path, fields | {'task_id': task_id, 'owner': args.owner})
         return {'registered': args.path, 'policy': args.policy}
     finally:
         db.close()
@@ -475,6 +487,24 @@ def parser():
     add.add_argument('--depends', action='append', metavar='TASK_ID')
     w = commands.add_parser('workspace').add_subparsers(dest='action', required=True)
     w.add_parser('list')
+    audit = w.add_parser('audit')
+    audit.add_argument('--limit', type=int, choices=range(1, 101), default=20)
+    audit.add_argument('--save', action='store_true')
+    for action in ('annotate', 'finish-check', 'register-artifact', 'resolve-artifact'):
+        operation = w.add_parser(action)
+        operation.add_argument('--path', required=True)
+        operation.add_argument('--owner', required=True)
+        if action == 'annotate':
+            operation.add_argument('--purpose', required=True)
+            operation.add_argument('--task', default='')
+        if action in ('register-artifact', 'resolve-artifact'):
+            operation.add_argument('--artifact', required=True)
+            operation.add_argument('--reason', required=True)
+        if action == 'register-artifact':
+            operation.add_argument('--policy', choices=('retain', 'reproducible'), required=True)
+            operation.add_argument('--kind', choices=('source', 'evidence', 'recovery', 'generated'))
+            for field in ('dependency', 'release-when', 'review-on', 'recipe'):
+                operation.add_argument('--' + field, default='')
     status = w.add_parser('status'); status.add_argument('--path', required=True)
     scopes = w.add_parser('claims'); scopes.add_argument('--path', required=True)
     preflight = w.add_parser('preflight')
@@ -488,6 +518,9 @@ def parser():
         lifecycle = w.add_parser(action)
         for name in ('path', 'owner', 'reason', 'dependency', 'release-when', 'review-on'):
             lifecycle.add_argument('--' + name, required=True)
+        lifecycle.add_argument('--retain-ref', default='')
+        if action == 'retain':
+            lifecycle.add_argument('--completed', action='store_true')
     for action in ('preview-recover-lock', 'recover-lock', 'preview-recover-create', 'recover-create'):
         recovery = w.add_parser(action)
         for name in ('path', 'owner', 'reason', 'dependency', 'release-when', 'review-on'):
@@ -503,6 +536,8 @@ def parser():
     create = w.add_parser('create')
     create.add_argument('--path', required=True); create.add_argument('--owner', required=True)
     create.add_argument('--base', default='HEAD')
+    create.add_argument('--purpose', default='')
+    create.add_argument('--task', default='')
     a = commands.add_parser('artifacts').add_subparsers(dest='action', required=True)
     a.add_parser('list')
     register = a.add_parser('register')
@@ -511,6 +546,8 @@ def parser():
     for name in ('reason', 'owner'):
         register.add_argument('--' + name, required=True)
     register.add_argument('--release-when', default=''); register.add_argument('--recipe', default='')
+    for name in ('review-on', 'dependency', 'task'):
+        register.add_argument('--' + name, default='')
     cleanup = commands.add_parser('cleanup').add_subparsers(dest='action', required=True)
     cleanup.add_parser('preview')
     discovery = cleanup.add_parser('discover')

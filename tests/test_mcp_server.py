@@ -112,7 +112,7 @@ class McpServerTests(unittest.TestCase):
     def test_every_tool_maps_to_a_parsable_cli_command(self):
         samples = {'string': 'AH-0', 'integer': 5, 'boolean': True, 'array': ['src']}
         for name, (_, properties, _, build) in mcp_server.TOOLS.items():
-            arguments = {key: samples[spec['type']] for key, spec in properties.items()}
+            arguments = {key: spec['enum'][0] if 'enum' in spec else samples[spec['type']] for key, spec in properties.items()}
             with self.subTest(name=name):
                 mcp_server.validate(name, arguments)
                 ah.parser().parse_args(['--project', str(self.root), *build(arguments)])

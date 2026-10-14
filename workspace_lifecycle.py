@@ -1,22 +1,230 @@
 """Owner-recorded workspace retention and reviewed Git-lock release; no deletion."""
-from datetime import date
+from datetime import date, timedelta, datetime, timezone
 import hashlib
 import json
 import os
 import re
+import tempfile
+import time
 import resource_guard
 import cleanup_guard
 from pathlib import Path
+
+REPORT_LIMIT = 1024 * 1024
+
+
+def artifact_metadata(db, path):
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='artifact_lifecycle'").fetchone():
+        return None
+    row = db.execute('SELECT contract FROM artifact_lifecycle WHERE path=?', (path,)).fetchone()
+    return json.loads(row[0]) if row else None
+
+
+def save_artifact_metadata(db, path, contract):
+    if len(json.dumps(contract).encode()) > 65536:
+        raise ValueError('Artifact metadata exceeds budget')
+    db.execute('CREATE TABLE IF NOT EXISTS artifact_lifecycle(path TEXT PRIMARY KEY,contract TEXT NOT NULL)')
+    db.execute('INSERT INTO artifact_lifecycle VALUES (?,?)', (path, json.dumps(contract, sort_keys=True)))
+
+
+def purpose(value):
+    if not isinstance(value, str) or len(value) < 20 or len(value) > 500 or len(value.split()) < 2 or any(ord(c) < 32 for c in value):
+        raise ValueError('Workspace purpose must describe the deliverable in 20..500 characters, not a folder slug')
+    return value
+
+
+def task_link(db, task_id, owner):
+    if task_id:
+        row = db.execute('SELECT status,owner FROM tasks WHERE id=?', (task_id,)).fetchone()
+        if not row or row['status'] != 'doing' or row['owner'] != owner:
+            raise ValueError('Workspace task must be claimed by its recorded owner')
+    return task_id or None
+
+
+def artifacts(contract):
+    return contract.get('artifacts', {})
+
+
+def unknown_outputs(target, contract, git):
+    output = git(target, 'ls-files', '--others', '--exclude-standard', '--ignored', '--directory', '-z')
+    paths = [name.rstrip('/') for name in output.split('\0') if name]
+    registered = artifacts(contract)
+    return sorted(name for name in paths if not any(name == path or name.startswith(path + '/') for path in registered))
+
+
+def finish(root, target, row, contract, db, git, completing=False):
+    if not contract:
+        raise ValueError('Missing workspace contract; owner annotation required')
+    purpose(contract.get('purpose'))
+    if row['status'] not in ('retain', 'ready', 'released') or contract.get('state') != row['status']:
+        raise ValueError('Workspace needs an explicit retained or ready disposition')
+    observed = inspect_worktree(root, target, git)
+    expected_lock = None if row['status'] == 'released' else 'locked agentharbor-active'
+    if observed['lock'] != expected_lock or observed['head'] != contract.get('head'):
+        raise ValueError('Workspace lock or HEAD changed after its disposition')
+    for name, item in artifacts(contract).items():
+        if item['policy'] == 'retain':
+            date.fromisoformat(item['review_on'])
+            for key in ('reason', 'dependency', 'release_when', 'owner'):
+                if not isinstance(item.get(key), str) or not item[key].strip():
+                    raise ValueError('Incomplete artifact retention: ' + name)
+        elif item['policy'] != 'reproducible' or not item.get('recipe'):
+            raise ValueError('Invalid artifact policy: ' + name)
+    if unknown_outputs(target, contract, git):
+        raise ValueError('Unclassified ignored outputs remain; register their custody first')
+    date.fromisoformat(contract['review_on'])
+    if completing:
+        if row['status'] == 'retain' and not contract.get('completed'):
+            raise ValueError('Retained unfinished work cannot complete its task')
+        if git(target, 'status', '--porcelain=v1', '--untracked-files=all'):
+            raise ValueError('Uncommitted source remains in the workspace')
+        retaining(root, observed['head'], contract.get('retain_ref') or contract.get('completion_ref'), git)
+    return {'path': str(target), 'state': row['status'], 'task_id': contract.get('task_id'),
+            'purpose': contract['purpose'], 'result': 'PASS', 'deletion_supported': False}
+
+
+def retaining(root, head, ref, git):
+    if not ref or not ref.startswith(('refs/heads/', 'refs/remotes/')) or ref.startswith('-'):
+        raise ValueError('Completion needs an explicit local retaining branch/ref')
+    tip = git(root, 'rev-parse', '--verify', ref + '^{commit}')
+    if git(root, 'merge-base', head, tip) != head:
+        raise ValueError('Workspace source is not retained by the declared ref')
+    return tip
+
+
+def require_completion(root, db, task_id, git):
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='artifact_lifecycle'").fetchone():
+        records = db.execute('SELECT a.path,a.policy,l.contract FROM artifacts a JOIN artifact_lifecycle l USING(path) LIMIT 101').fetchall()
+        if len(records) > 100:
+            raise ValueError('Artifact completion discovery exceeds budget')
+        for item in records:
+            held = json.loads(item['contract'])
+            if held.get('task_id') == task_id and item['policy'] == 'retain':
+                date.fromisoformat(held['review_on'])
+                if any(not held.get(key) for key in ('owner', 'reason', 'dependency', 'release_when')):
+                    raise ValueError('Incomplete retained task artifact custody')
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='workspace_lifecycle'").fetchone():
+        return  # Non-editing tasks may have no workspaces; no identity is inferred.
+    rows = db.execute('SELECT w.*,l.contract FROM workspaces w JOIN workspace_lifecycle l USING(path) ORDER BY w.path LIMIT 101').fetchall()
+    if len(rows) > 100:
+        raise ValueError('Workspace completion discovery exceeds budget')
+    for row in rows:
+        contract = json.loads(row['contract'])
+        if contract.get('task_id') == task_id:
+            finish(root, Path(row['path']), row, contract, db, git, completing=True)
+
+
+def review_report(root, args, git, database):
+    db = database(root)
+    deadline = time.monotonic() + 20
+    result = {'schema': 1, 'checked_at': datetime.now(timezone.utc).isoformat(), 'complete': True,
+              'workspaces': [], 'deletion_supported': False}
+    def local_git(path, *commands):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise ValueError('Workspace audit deadline exceeded')
+        import subprocess
+        return subprocess.check_output(['git', '-c', 'core.fsmonitor=false', '-C', str(path), *commands],
+            text=True, stderr=subprocess.PIPE, timeout=remaining,
+            env={**os.environ, 'GIT_OPTIONAL_LOCKS': '0'}).strip()
+    try:
+        rows = db.execute('SELECT * FROM workspaces ORDER BY path LIMIT ?', (args.limit + 1,)).fetchall()
+        result['complete'] = len(rows) <= args.limit
+        for row in rows[:args.limit]:
+            if time.monotonic() > deadline:
+                result['complete'] = False
+                break
+            item = dict(row)
+            contract = metadata(db, row['path']) or {}
+            item.update(purpose=contract.get('purpose'), task_id=contract.get('task_id'),
+                review_on=contract.get('review_on'), reason=contract.get('reason'),
+                dependency=contract.get('dependency'), release_when=contract.get('release_when'),
+                artifacts=artifacts(contract), findings=[])
+            item['active_scopes'] = [scope for scope in scopes(db, row['path']) if scope['status'] == 'active']
+            task = db.execute('SELECT title,status FROM tasks WHERE id=?', (contract.get('task_id'),)).fetchone()
+            item['task'] = dict(task) if task else None
+            if contract.get('task_id') and not task:
+                item['findings'].append('linked-task-missing')
+            if not contract.get('purpose'):
+                item['findings'].append('legacy-purpose-missing')
+            if contract.get('review_on') and contract['review_on'] < date.today().isoformat():
+                item['findings'].append('review-overdue')
+            if task and task['status'] == 'done' and row['status'] == 'active':
+                item['findings'].append('completed-task-still-active')
+            updated = contract.get('updated_at')
+            item['active_review_due'] = datetime.fromtimestamp(updated + 86400, timezone.utc).isoformat() if updated and row['status'] == 'active' else None
+            if row['status'] == 'active' and (not updated or time.time() - updated > 86400):
+                item['findings'].append('stale-or-legacy-active')
+            try:
+                observed = inspect_worktree(root, Path(row['path']), local_git)
+                item.update(git_lock=observed['lock'], head=observed['head'],
+                            unclassified=unknown_outputs(Path(row['path']), contract, local_git))
+                if item['unclassified']:
+                    item['findings'].append('unclassified-artifacts')
+                item['artifact_reviews_overdue'] = [name for name, artifact in artifacts(contract).items()
+                    if artifact.get('review_on') and artifact['review_on'] < date.today().isoformat()]
+                if item['artifact_reviews_overdue']:
+                    item['findings'].append('artifact-review-overdue')
+                if row['status'] != 'active':
+                    finish(root, Path(row['path']), row, contract, db, local_git)
+            except Exception as error:
+                item['findings'].append('inspection-or-disposition-needs-review')
+                item['diagnostic'] = type(error).__name__
+            result['workspaces'].append(item)
+    finally:
+        db.close()
+    result['complete'] = result['complete'] and time.monotonic() <= deadline
+    if args.save:
+        save_report(root, result)
+    return result
+
+
+def save_report(root, report):
+    # Same fixed names, private atomic replacement; no accumulating history.
+    folder = root / '.agentharbor'
+    payload = (json.dumps(report, ensure_ascii=False, indent=2) + '\n').encode()
+    status = {'checked_at': report['checked_at'], 'result': 'PASS'}
+    if not report['complete'] or len(payload) > REPORT_LIMIT:
+        status.update(result='FAIL', error='incomplete-audit' if not report['complete'] else 'report-budget-exceeded')
+    else:
+        atomic_report(folder, 'workspace-review.json', payload)
+    atomic_report(folder, 'workspace-review-status.json', (json.dumps(status) + '\n').encode())
+    if status['result'] != 'PASS':
+        raise ValueError(status['error'] + '; previous complete report preserved')
+
+
+def atomic_report(folder, name, payload):
+    if len(payload) > (REPORT_LIMIT if name == 'workspace-review.json' else 4096):
+        raise ValueError('Report storage budget exceeded')
+    destination = folder / name
+    if destination.is_symlink():
+        raise ValueError('Report symlinks are refused')
+    fd, temporary = tempfile.mkstemp(prefix='.workspace-report-', dir=folder)
+    try:
+        with os.fdopen(fd, 'wb') as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, destination)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
 
 
 def metadata(db, path):
     if not db.execute("SELECT 1 FROM sqlite_master WHERE name='workspace_lifecycle'").fetchone():
         return None
     row = db.execute('SELECT contract FROM workspace_lifecycle WHERE path=?', (path,)).fetchone()
-    return json.loads(row[0]) if row else None
+    value = json.loads(row[0]) if row else None
+    if value is not None and (not isinstance(value, dict) or not isinstance(value.get('artifacts', {}), dict)):
+        raise ValueError('Invalid workspace metadata; preserve for manual review')
+    return value
 
 
 def save(db, path, contract):
+    contract['updated_at'] = int(time.time())
+    if len(json.dumps(contract).encode()) > 65536:
+        raise ValueError('Workspace metadata exceeds 64 KiB budget')
     db.execute('CREATE TABLE IF NOT EXISTS workspace_lifecycle(path TEXT PRIMARY KEY,contract TEXT NOT NULL)')
     db.execute('INSERT OR REPLACE INTO workspace_lifecycle VALUES (?,?)',
                (path, json.dumps(contract, sort_keys=True)))
@@ -48,12 +256,14 @@ def verified_worktree(root, target, git):
 
 
 def retention_fields(args):
+    if re.search(r'just in case|might be useful', args.reason, re.I):
+        raise ValueError('Retention needs a concrete purpose, not speculative usefulness')
     for name in ('reason', 'dependency', 'release_when'):
         value = getattr(args, name)
         if not value.strip() or any(c in value for c in '\n\r') or len(value) > 500:
             raise ValueError('Retention fields must be nonempty single lines of at most 500 characters')
-    if date.fromisoformat(args.review_on) < date.today():
-        raise ValueError('Review date must be today or later')
+    if not date.today() <= date.fromisoformat(args.review_on) <= date.today() + timedelta(days=30):
+        raise ValueError('Review date must be today through 30 days ahead; expiry never permits deletion')
     return {name: getattr(args, name) for name in ('reason', 'dependency', 'release_when', 'review_on')}
 
 
@@ -78,9 +288,10 @@ def recovery_plan(root, target, row, args, db, git):
 
 
 
-def creation_intent(owner, base):
+def creation_intent(owner, base, deliverable='', task_id=None):
     # Persist in the same FULL-synchronous transaction as the creating row.
     return {'state': 'creating', 'schema': 1, 'owner': owner, 'base': base,
+            'purpose': deliverable, 'task_id': task_id, 'artifacts': {},
             'creator_pid': os.getpid(), 'creator_identity': resource_guard.process_identity(os.getpid())}
 
 
@@ -206,6 +417,7 @@ def claim_scopes(root, target, row, args, db, git):
 def release_plan(root, target, row, contract, retain_ref, git, db):
     if row['status'] != 'ready' or not contract or contract.get('state') != 'ready':
         raise ValueError('Record ready with an explicit retention contract first')
+    purpose(contract.get('purpose'))
     if date.fromisoformat(contract['review_on']) < date.today():
         raise ValueError('Retention review expired; record ready again')
     head = verified_worktree(root, target, git)
@@ -241,6 +453,8 @@ def execute(root, args, git, database):
             return {**dict(row), 'contract': metadata(db, str(target)), 'deletion_supported': False}
         if not args.owner.strip() or args.owner != row['owner']:
             raise ValueError('Only the recorded workspace owner can change its lifecycle')
+        if args.action == 'finish-check':
+            return finish(root, target, row, metadata(db, str(target)), db, git)
         if args.action == 'preview-recover-create':
             return creation_recovery_plan(root, target, row, args, db, git)
         if args.action == 'preview-recover-lock':
@@ -250,13 +464,59 @@ def execute(root, args, git, database):
         with db:
             db.execute('BEGIN IMMEDIATE')
             row = db.execute('SELECT * FROM workspaces WHERE path=?', (str(target),)).fetchone()
+            previous = metadata(db, str(target)) or {}
+            if args.action in ('annotate', 'register-artifact', 'resolve-artifact'):
+                if row['status'] not in (('active', 'retain', 'ready') if args.action == 'annotate' else ('active', 'retain')):
+                    raise ValueError('Only active or retained work can update its metadata')
+                verified_worktree(root, target, git)
+                contract = dict(previous)
+                if args.action == 'annotate':
+                    contract['purpose'] = purpose(args.purpose)
+                    if args.task:
+                        linked = task_link(db, args.task, args.owner)
+                        if contract.get('task_id') and contract['task_id'] != linked:
+                            raise ValueError('Workspace task identity cannot be replaced')
+                        contract['task_id'] = linked
+                else:
+                    name = args.artifact
+                    parts = Path(name).parts
+                    if not parts or Path(name).is_absolute() or '..' in parts or name in ('.', '.git', '.agentharbor') or name.startswith(('.git/', '.agentharbor/')):
+                        raise ValueError('Artifact must be a safe workspace-relative path')
+                    path = target / name
+                    if any(p.is_symlink() for p in (path, *[target.joinpath(*parts[:i]) for i in range(1, len(parts))])):
+                        raise ValueError('Artifact symlinks require separate custody review')
+                    held = dict(artifacts(contract))
+                    if args.action == 'resolve-artifact':
+                        if name not in held or path.exists():
+                            raise ValueError('Resolve requires an absent registered artifact')
+                        if len(args.reason) < 20 or len(args.reason) > 500 or '\n' in args.reason:
+                            raise ValueError('Resolve needs exact custody/release evidence')
+                        contract.setdefault('resolved_artifacts', []).append({'artifact': held.pop(name), 'path': name,
+                            'evidence': args.reason, 'at': int(time.time())})
+                    else:
+                        if not args.reason.strip() or len(args.reason) > 500 or '\n' in args.reason:
+                            raise ValueError('Artifact needs a bounded concrete reason')
+                        if held.get(name, {}).get('policy') == 'retain' and args.policy != 'retain':
+                            raise ValueError('Artifact retention cannot be downgraded to a recipe')
+                        item = {'policy': args.policy, 'reason': args.reason, 'owner': args.owner,
+                                'kind': args.kind or ('generated' if args.policy == 'reproducible' else 'evidence')}
+                        if args.policy == 'retain':
+                            item.update(retention_fields(args))
+                        elif not args.recipe.strip() or len(args.recipe) > 500 or '\n' in args.recipe or item['kind'] in ('source', 'recovery'):
+                            raise ValueError('Generated artifacts need a bounded metadata-only recipe; source/recovery stays retained')
+                        else:
+                            item['recipe'] = args.recipe
+                        held[name] = item
+                    contract['artifacts'] = held
+                save(db, str(target), contract)
+                return {'path': str(target), 'contract': contract, 'deletion_supported': False}
             if args.action == 'recover-create':
                 if row is None or args.owner != row['owner']:
                     raise ValueError('Workspace record changed; preview again')
                 proposed = creation_recovery_plan(root, target, row, args, db, git)
                 if proposed['review'] != args.review:
                     raise ValueError('Stale creation recovery review; preview again')
-                contract = {'state': 'retain', 'head': proposed['head'], 'owner': args.owner,
+                contract = previous | {'state': 'retain', 'head': proposed['head'], 'owner': args.owner,
                             **proposed['retention'], 'recovery': 'retained-interrupted-creation'}
                 save(db, str(target), contract)
                 db.execute("UPDATE workspaces SET status='retain' WHERE path=?", (str(target),))
@@ -269,14 +529,18 @@ def execute(root, args, git, database):
                 if proposed['review'] != args.review:
                     raise ValueError('Stale recovery review; preview again')
                 git(root, 'worktree', 'lock', '--reason', 'agentharbor-active', str(target))
-                contract = {'state': 'retain', 'head': proposed['head'], 'owner': args.owner,
+                contract = previous | {'state': 'retain', 'head': proposed['head'], 'owner': args.owner,
                             **proposed['retention'], 'recovery': 'restored-lock-after-unconfirmed-release'}
                 save(db, str(target), contract)
                 db.execute("UPDATE workspaces SET status='retain' WHERE path=?", (str(target),))
                 return {'path': str(target), 'contract': contract, 'locked': True,
                         'scopes_preserved': True, 'files_preserved': True}
             if args.action == 'preflight':
-                return claim_scopes(root, target, row, args, db, git)
+                purpose(previous.get('purpose'))
+                result = claim_scopes(root, target, row, args, db, git)
+                if previous:
+                    save(db, str(target), previous)
+                return result
             if args.action == 'resume':
                 if row['status'] != 'retain':
                     raise ValueError('Only retained work can be explicitly resumed')
@@ -286,6 +550,8 @@ def execute(root, args, git, database):
                 contract = metadata(db, str(target))
                 if not contract:
                     raise ValueError('Missing retention contract; inspect the workspace manually')
+                if contract.get('task_id'):
+                    task_link(db, contract['task_id'], args.owner)
                 contract.update(state='active', resume_reason=args.reason)
                 save(db, str(target), contract)
                 db.execute("UPDATE workspaces SET status='active' WHERE path=?", (str(target),))
@@ -295,9 +561,16 @@ def execute(root, args, git, database):
                 retention_fields(args)
                 if args.action == 'ready':
                     clean(target, git)
-                contract = {'state': args.action, 'head': head, 'owner': args.owner,
+                purpose(previous.get('purpose'))
+                contract = previous | {'state': args.action, 'head': head, 'owner': args.owner,
                             'reason': args.reason, 'dependency': args.dependency,
                             'release_when': args.release_when, 'review_on': args.review_on}
+                contract['completed'] = args.action == 'ready' or getattr(args, 'completed', False)
+                if args.retain_ref:
+                    retaining(root, head, args.retain_ref, git)
+                    contract.update(completion_ref=args.retain_ref)
+                if args.action == 'retain' and unknown_outputs(target, contract, git):
+                    raise ValueError('Unclassified ignored outputs remain; register their custody first')
                 save(db, str(target), contract)
                 db.execute('UPDATE workspaces SET status=? WHERE path=?', (args.action, str(target)))
                 return {'path': str(target), 'contract': contract, 'locked': True}

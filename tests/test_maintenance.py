@@ -1,3 +1,4 @@
+from datetime import date
 from contextlib import closing
 import json
 from pathlib import Path
@@ -20,7 +21,7 @@ class MaintenanceTests(unittest.TestCase):
     def register(self, relative, policy='reproducible'):
         args=ah.parser().parse_args(['artifacts','register','--path',relative,'--policy',policy,
                                    '--owner','fixture','--reason','Fixture output','--recipe','metadata only',
-                                   '--release-when','Owner acceptance'])
+                                   '--release-when','Owner acceptance','--dependency','Fixture custody','--review-on',date.today().isoformat()])
         ah.artifacts(self.root,args)
 
     def discover(self, limit=20):

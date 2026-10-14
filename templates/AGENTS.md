@@ -33,3 +33,5 @@ This starter must be adapted to the project owner's rules. It grants no access o
 ## Project-specific authority
 
 Not inventoried: owner, permitted environments, release approvals, data recovery rules and validation commands. Fill these from owner instructions and verified evidence before operational changes.
+
+- Workspace work needs a concrete purpose and its claimed task ID when applicable. Register ignored outputs, record retain/ready and run workspace finish-check before ending. Task completion checks every linked folder; dates never authorize deletion. Use the workspace skill for the exact CLI route.

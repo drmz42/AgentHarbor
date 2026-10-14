@@ -47,7 +47,7 @@ def interrupted(root,*args):
         os._exit(86)
     return result
 ah.git = interrupted
-raise SystemExit(ah.main(['--project',sys.argv[2],'workspace','create','--path',sys.argv[3],'--owner','agent']))
+raise SystemExit(ah.main(['--project',sys.argv[2],'workspace','create','--purpose','Verify interrupted creation preserves original source and identity','--path',sys.argv[3],'--owner','agent']))
 """
         result = subprocess.run([sys.executable, '-B', '-c', code, source, str(self.root), str(self.path),
                                  'caught' if caught else 'exit'], capture_output=True, timeout=15)

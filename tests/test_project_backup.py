@@ -42,6 +42,20 @@ class BackupTests(unittest.TestCase):
         self.assertEqual((path/'state.sqlite3').read_bytes(),original)
         self.assertEqual(b.verify(path)['rows']['tasks'],1)
 
+    def test_checkpoint_reopens_exact_artifact_retention_metadata(self):
+        ah.tasks(self.root, ah.parser().parse_args(['tasks', 'claim', self.task['id'], '--owner', 'fixture']))
+        ah.artifacts(self.root, ah.parser().parse_args(['artifacts', 'register', '--path', 'proof', '--policy', 'retain',
+            '--owner', 'fixture', '--reason', 'Original artifact needs retained custody proof', '--dependency', 'Fixture review',
+            '--release-when', 'Owner accepts original evidence', '--review-on', date.today().isoformat(), '--task', self.task['id']]))
+        source=self.root/'.agentharbor/state.sqlite3';inode=source.stat().st_ino
+        with closing(sqlite3.connect(source)) as db:
+            expected=db.execute('SELECT contract FROM artifact_lifecycle WHERE path=?',('proof',)).fetchone()[0]
+        path=Path(self.create()['created'])
+        self.assertTrue(b.verify(path)['isolated_reopen'])
+        with closing(sqlite3.connect(path/'state.sqlite3')) as db:
+            self.assertEqual(db.execute('SELECT contract FROM artifact_lifecycle WHERE path=?',('proof',)).fetchone()[0],expected)
+        self.assertEqual(source.stat().st_ino,inode)
+
     def test_checkpoint_preserves_work_cycle_intent_reviews_and_incidents(self):
         args=ah.parser().parse_args(['tasks','add','--title','Cycle task','--why','Preserve intent','--success','Reopens'])
         task=ah.tasks(self.root,args)

@@ -1,3 +1,4 @@
+from datetime import date
 import contextlib
 import io
 import json
@@ -54,7 +55,7 @@ class CleanupGuardTests(unittest.TestCase):
         return status, json.loads(stream.getvalue())
 
     def register(self, path, policy='reproducible', owner='agent'):
-        extra = ['--recipe', 'npm run build'] if policy == 'reproducible' else ['--release-when', 'never']
+        extra = ['--recipe', 'npm run build'] if policy == 'reproducible' else ['--release-when', 'never', '--dependency', 'Fixture custody', '--review-on', date.today().isoformat()]
         self.assertEqual(self.call('artifacts', 'register', '--path', path, '--policy', policy,
                                    '--reason', 'fixture', '--owner', owner, *extra)[0], 0)
 
@@ -132,7 +133,7 @@ class CleanupGuardTests(unittest.TestCase):
         (self.root / '.agentharbor/trash').mkdir(exist_ok=True)
         self.refused('AgentHarbor state', path='.agentharbor/trash')
         workspace = self.root / 'wt'
-        self.assertEqual(self.call('workspace', 'create', '--path', str(workspace), '--owner', 'agent')[0], 0)
+        self.assertEqual(self.call('workspace', 'create', '--purpose', 'Verify isolated workspace creation and preservation fixtures', '--path', str(workspace), '--owner', 'agent')[0], 0)
         self.register('wt')
         self.refused('overlaps a recorded workspace', path='wt')
         self.assertEqual(self.call('cleanup', 'preview-delete', '--path', 'missing', '--owner', 'agent')[0], 1)

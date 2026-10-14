@@ -27,7 +27,7 @@ class WorkspaceLifecycleTests(unittest.TestCase):
         self.git(self.root, 'commit', '-qm', 'Initial')
         ah.initialize(self.root)
         self.path = self.base / 'workspace'
-        self.assertEqual(self.call('create', '--path', str(self.path), '--owner', 'agent')[0], 0)
+        self.assertEqual(self.call('create', '--purpose', 'Verify isolated workspace creation and preservation fixtures', '--path', str(self.path), '--owner', 'agent')[0], 0)
 
     def git(self, root, *args):
         return subprocess.check_output(['git', '-C', str(root), *args], text=True,

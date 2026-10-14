@@ -14,7 +14,7 @@ class EditScopeTests(unittest.TestCase):
     preview = lifecycle.WorkspaceLifecycleTests.preview
     def second(self):
         second = self.base / 'second'
-        self.assertEqual(self.call('create', '--path', str(second), '--owner', 'other')[0], 0)
+        self.assertEqual(self.call('create', '--purpose', 'Verify isolated workspace creation and preservation fixtures', '--path', str(second), '--owner', 'other')[0], 0)
         return second
 
     def preflight(self, *targets, path=None, owner='agent'):

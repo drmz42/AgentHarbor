@@ -14,6 +14,7 @@ import subprocess
 import time
 import urllib.error
 import urllib.request
+import workspace_lifecycle
 
 AGENT_NAMES = re.compile(r'(^|/)(claude|codex|gemini|opencode|aider|cursor-agent|goose|amp|qwen)(\.exe|\.js)?$')
 CLOCK = os.sysconf('SC_CLK_TCK') if hasattr(os, 'sysconf') else 100
@@ -86,6 +87,11 @@ def agents(root, database):
                     "SELECT target FROM workspace_edit_scopes WHERE workspace=? AND status='active' LIMIT 20",
                     (row['path'],))] if has_scopes else []
                 item['exists'] = Path(row['path']).is_dir()
+                contract = workspace_lifecycle.metadata(db, row['path']) or {}
+                item.update(purpose=contract.get('purpose'), task_id=contract.get('task_id'),
+                            review_on=contract.get('review_on'), release_when=contract.get('release_when'))
+                item['observed_processes'] = [process['pid'] for process in processes
+                    if process.get('cwd') == row['path'] or (process.get('cwd') or '').startswith(row['path'] + '/')]
                 result['workspaces'].append(item)
         finally:
             db.close()

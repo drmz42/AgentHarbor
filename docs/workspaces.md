@@ -3,7 +3,7 @@
 Create isolated worktrees from a verified local ref:
 
 ```sh
-agentharbor --project /path/to/project workspace create --path /path/to/new-workspace --owner agent-1 --base main
+agentharbor --project /path/to/project workspace create --path /path/to/new-workspace --owner agent-1 --base main --purpose 'Implement the assigned source and validation changes' --task AH-TASK-ID
 agentharbor --project /path/to/project workspace status --path /path/to/new-workspace
 ```
 
@@ -21,8 +21,7 @@ Before handing off unfinished work, record all retention fields:
 agentharbor --project /path/to/project workspace retain --path /path/to/new-workspace --owner agent-1 --reason 'Unfinished acceptance' --dependency 'Candidate tests' --release-when 'Accepted commits retained and evidence reviewed' --review-on YYYY-MM-DD
 ```
 
-Replace the date with today or a future review date. `retain` allows dirty work
-and keeps the Git lock. `ready` takes the same fields and checks that tracked,
+Replace the date with today through 30 days ahead; overdue reviews never permit deletion. `retain` allows unfinished tracked/untracked source and keeps the Git lock; ignored outputs need explicit artifact custody first. `ready` takes the same fields and checks that tracked,
 untracked and ignored files are clean. Readiness records the owner assertion and
 exact HEAD; it does not run tests or certify a deployment. Review dates require
 human follow-up; no timer automatically releases expired work.
@@ -117,3 +116,53 @@ Interrupted creation remains protected. Current clients journal the creator befo
 Git runs; a complete locked worktree can be explicitly retained only after the
 creator is gone. See [reviewed creation recovery](recovery.md#journaled-interrupted-workspace-creation).
 Unjournaled, missing, unlocked or changed-base trees require manual owner review.
+
+## Purpose, task linkage and completion
+
+New folders require a concrete `--purpose` (20..500 characters) before Git or
+database creation. For editing work pass `--task ID` after claiming that task
+with the same owner. Direct owner work may omit the ID, and non-editing tasks
+may have no workspace. Owner labels remain cooperative names, not authentication.
+Legacy contracts need `workspace annotate --path PATH --owner OWNER --purpose
+TEXT [--task ID]`; unknown purpose is never guessed. A linked task ID is immutable.
+
+Before ending a session, record retain/ready and run `workspace finish-check
+--path PATH --owner OWNER`. Unclassified ignored output, missing purpose or
+changed lock/HEAD refuses it. To retain completed work, add `--completed` and
+`--retain-ref refs/heads/BRANCH`. Linked-task readiness also needs a retaining
+ref before `tasks done`. Every linked workspace must be ready/released or
+explicitly completed-retained, with clean committed source contained in that
+local retaining ref. Active or unfinished work blocks the task transaction.
+Local containment does not prove remote publication, backup or test acceptance.
+Completion never unlocks a folder, removes evidence or clears another owner.
+
+`workspace register-artifact --path PATH --owner OWNER --artifact RELATIVE_PATH
+--policy retain|reproducible --reason TEXT` records the material's kind and
+custody. Retain requires `--dependency`, `--release-when` and `--review-on`;
+reproducible output requires a bounded metadata-only `--recipe`. Source and
+recovery material stays retained. Never downgrade a retained item into a recipe.
+After verified preservation or release by its owner, `workspace resolve-artifact`
+requires an absent path and concrete evidence; the command removes no files.
+Use approved Git ignore rules for private/generated output rather than tracking
+it as source. Registration does not override clean-source completion checks.
+
+Resume preserves task identity, purpose, artifact holds and retention fields.
+A completed task cannot be resumed to repurpose its folder; create separate
+maintenance work. Artifact reviews remain independent from task completion.
+
+## Bounded local review report
+
+`workspace audit --limit 20` joins recorded tasks, purpose, actual Git locks,
+active edit scopes, overdue review dates and unclassified ignored paths. An
+active session older than 24 hours without a metadata refresh is a review lead,
+not abandonment. Missing/legacy/changed state stays protected; no filesystem
+contents, remote crawling or recipe execution occurs.
+
+`--save` replaces private `.agentharbor/workspace-review.json` and
+`workspace-review-status.json` rather than creating history. The complete report
+is capped at 1 MiB of UTF-8 bytes and status at 4 KiB. Incomplete/oversized
+observations retain the previous complete report and record FAIL. Review the
+status/timestamp with the report; old diagnostics are not current proof. Limits
+are at most 100 rows and a shared 20-second Git budget. No timer, daemon,
+external message or cleanup is activated; an operator may schedule this local
+command only under the project's existing explicit scheduling rules.

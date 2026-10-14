@@ -1,3 +1,4 @@
+from datetime import date
 import concurrent.futures
 import contextlib
 import io
@@ -78,7 +79,7 @@ class HarborTests(unittest.TestCase):
         base = ['artifacts', 'register', '--path', 'evidence', '--reason', 'Unfinished review', '--owner', 'a']
         self.assertEqual(self.call(*base, '--policy', 'retain')[0], 1)
         self.assertEqual(self.call(*base, '--policy', 'reproducible')[0], 1)
-        self.assertEqual(self.call(*base, '--policy', 'retain', '--release-when', 'Review accepted')[0], 0)
+        self.assertEqual(self.call(*base, '--policy', 'retain', '--release-when', 'Review accepted', '--dependency', 'Fixture review', '--review-on', date.today().isoformat())[0], 0)
         (self.root / 'evidence').write_text('unique evidence')
         result = self.call('cleanup', 'preview')[1]
         self.assertFalse(result['deletion_supported'])
@@ -141,12 +142,12 @@ class HarborTests(unittest.TestCase):
         run('commit', '-qm', 'Fixture source')
         base = run('rev-parse', 'HEAD')
         destination = Path(self.temp.name) / 'workspace'
-        status, result = self.call('workspace', 'create', '--path', str(destination), '--owner', 'a')
+        status, result = self.call('workspace', 'create', '--purpose', 'Verify isolated workspace creation and preservation fixtures', '--path', str(destination), '--owner', 'a')
         self.assertEqual(status, 0, result)
         self.assertEqual(result['base'], base)
         self.assertEqual((destination / 'source.txt').read_text(), 'accepted source\n')
         self.assertIn('locked agentharbor-active', run('worktree', 'list', '--porcelain'))
-        self.assertEqual(self.call('workspace', 'create', '--path', str(destination), '--owner', 'b')[0], 1)
+        self.assertEqual(self.call('workspace', 'create', '--purpose', 'Verify isolated workspace creation and preservation fixtures', '--path', str(destination), '--owner', 'b')[0], 1)
         self.assertEqual(self.call('workspace', 'list')[1][0]['status'], 'active')
 
 

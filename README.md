@@ -87,7 +87,7 @@ Existing project with its own instructions? See [reviewed onboarding](docs/onboa
 
 For a user-owned executable, see [installation, updates and uninstall](docs/installation.md).
 
-For owner-recorded retention and reviewed Git-lock release, see [workspace lifecycle](docs/workspaces.md).
+For required workspace purpose, task-linked completion, artifact review dates and bounded private reports, see [workspace lifecycle](docs/workspaces.md). Reviewed release removes only the Git lock; retained data remains protected.
 
 For the local browser task board, see [web panel setup](docs/web-panel.md).
 

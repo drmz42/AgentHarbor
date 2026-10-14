@@ -32,7 +32,7 @@ B=$("$AH" --project "$PWD" tasks add --title 'Docs' --depends "$A" | python3 -c 
 ! "$AH" --project "$PWD" tasks claim "$B" --owner agent-2 > /dev/null
 "$AH" --project "$PWD" tasks claim "$A" --owner agent-1 > /dev/null
 step workspace
-"$AH" --project "$PWD" workspace create --path "$HOME/wt-1" --owner agent-1 --base main > /dev/null
+"$AH" --project "$PWD" workspace create --purpose 'Verify the beginner isolated edit and retention workflow' --path "$HOME/wt-1" --owner agent-1 --base main > /dev/null
 "$AH" --project "$PWD" workspace preflight --path "$HOME/wt-1" --owner agent-1 --base-ref refs/heads/main --target app.py > /dev/null
 echo 'print("hello")' > "$HOME/wt-1/app.py"
 step review-done

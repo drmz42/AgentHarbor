@@ -74,10 +74,29 @@ TOOLS = {
                           + (['--follow-up', a['follow_up']] if a.get('follow_up') else [])),
     'ah_workspace_list': ('List recorded workspaces.', {}, [], lambda a: ['workspace', 'list']),
     'ah_workspace_create': ('Create a locked isolated Git worktree for this agent.',
-                            {'path': s('New absolute path'), 'owner': OWNER, 'base': s('Base ref; default HEAD')},
-                            ['path', 'owner'],
+                            {'path': s('New absolute path'), 'owner': OWNER, 'base': s('Base ref; default HEAD'),
+                             'purpose': s('Concrete deliverable, 20..500 characters'), 'task': s('Optional task ID claimed by this owner')},
+                            ['path', 'owner', 'purpose'],
                             lambda a: ['workspace', 'create', '--path', a['path'], '--owner', a['owner'],
-                                       '--base', a.get('base', 'HEAD')]),
+                                       '--base', a.get('base', 'HEAD'), '--purpose', a['purpose'], '--task', a.get('task', '')]),
+    'ah_workspace_finish_check': ('Check recorded session disposition, artifact classification and preservation without releasing locks.',
+                                  {'path': s('Workspace path'), 'owner': OWNER}, ['path', 'owner'],
+                                  lambda a: ['workspace', 'finish-check', '--path', a['path'], '--owner', a['owner']]),
+    'ah_workspace_audit': ('Read-only bounded purpose/task/lock/retention review; never deletes or runs recipes.',
+                           {'limit': {'type': 'integer', 'minimum': 1, 'maximum': 100}}, [],
+                           lambda a: ['workspace', 'audit', '--limit', str(a.get('limit', 20))]),
+    'ah_workspace_annotate': ('Owner records missing purpose/task metadata; cannot replace task identity.',
+        {'path': s('Workspace path'), 'owner': OWNER, 'purpose': s('Concrete deliverable'), 'task': s('Optional owned claimed task')},
+        ['path', 'owner', 'purpose'], lambda a: ['workspace', 'annotate', '--path', a['path'], '--owner', a['owner'],
+            '--purpose', a['purpose'], '--task', a.get('task', '')]),
+    'ah_workspace_register_artifact': ('Record workspace output custody. Retain needs dependency/release/review; recipes never execute.',
+        {'path': s('Workspace path'), 'owner': OWNER, 'artifact': s('Relative artifact path'),
+         'policy': {'type': 'string', 'enum': ['retain', 'reproducible']}, 'reason': s('Concrete preservation/reproduction reason'),
+         'dependency': s('Exact dependency'), 'release_when': s('Release condition'), 'review_on': s('Review date'),
+         'recipe': s('Metadata only; never executed')}, ['path', 'owner', 'artifact', 'policy', 'reason'],
+        lambda a: ['workspace', 'register-artifact', '--path', a['path'], '--owner', a['owner'], '--artifact', a['artifact'],
+            '--policy', a['policy'], '--reason', a['reason'], '--dependency', a.get('dependency', ''),
+            '--release-when', a.get('release_when', ''), '--review-on', a.get('review_on', ''), '--recipe', a.get('recipe', '')]),
     'ah_workspace_status': ('Workspace lifecycle and reserved scopes.', {'path': s('Absolute workspace path')}, ['path'],
                             lambda a: ['workspace', 'status', '--path', a['path']]),
     'ah_workspace_preflight': ('Reserve edit paths in a workspace before editing; overlaps fail atomically.',
@@ -87,10 +106,13 @@ TOOLS = {
                                ['path', 'owner', 'base_ref', 'targets'],
                                lambda a: ['workspace', 'preflight', '--path', a['path'], '--owner', a['owner'],
                                           '--base-ref', a['base_ref']] + [x for t in a['targets'] for x in ('--target', t)]),
-    'ah_workspace_retain': ('Keep unfinished work with an owner contract.', LIFECYCLE, list(LIFECYCLE),
-                            lambda a: lifecycle('retain', a)),
-    'ah_workspace_ready': ('Mark a clean workspace ready for reviewed release.', LIFECYCLE, list(LIFECYCLE),
-                           lambda a: lifecycle('ready', a)),
+    'ah_workspace_retain': ('Keep work with an owner contract; completed work needs an explicit retaining ref.',
+                            LIFECYCLE | {'completed': {'type': 'boolean'}, 'retain_ref': s('Explicit local retaining ref')}, list(LIFECYCLE),
+                            lambda a: lifecycle('retain', a) + (['--completed'] if a.get('completed') else [])
+                            + (['--retain-ref', a['retain_ref']] if a.get('retain_ref') else [])),
+    'ah_workspace_ready': ('Mark a clean workspace ready for reviewed release.',
+                           LIFECYCLE | {'retain_ref': s('Explicit local retaining ref for linked-task completion')}, list(LIFECYCLE),
+                           lambda a: lifecycle('ready', a) + (['--retain-ref', a['retain_ref']] if a.get('retain_ref') else [])),
     'ah_handoff_write': ('Write a handoff packet for the next session.',
                          {'owner': OWNER, 'summary': s('Done and verified so far'), 'next': s('First next action'),
                           'task': s('Task ID'), 'blockers': s('Blockers'), 'path': s('Workspace path for Git facts')},
@@ -139,6 +161,8 @@ def validate(name, arguments):
         if spec is None:
             raise ValueError('Unknown argument: ' + key)
         kind = spec['type']
+        if 'enum' in spec and value not in spec['enum']:
+            raise ValueError('Invalid choice: ' + key)
         if kind == 'string' and (not isinstance(value, str) or len(value) > 4000 or '\x00' in value):
             raise ValueError('Invalid string: ' + key)
         if kind == 'integer' and (not isinstance(value, int) or isinstance(value, bool)
