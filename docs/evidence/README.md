@@ -37,3 +37,5 @@ reconstruct detailed measurements from short logs.
 `web-panel-acceptance-20261013.json` records direct browser task-flow and
 layout observations on a disposable loopback project, bound to the CLI, panel
 and HTML source hashes. It contains no operational task data or credentials.
+
+| [guard-recovery-20261014.json](guard-recovery-20261014.json) | Journaled pre-dispatch runner recovery;315 native and32 portable tests | Source-bound synthetic interruption/refusal proof; real-systemd tenth case requires exact CI confirmation. No host activation or history removal. |

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased after alpha.3
+
+- Journal Guard dispatch before launch and support explicit reviewed recovery of dead never-dispatched runners; legacy and ambiguous holds remain protected.
+
 ## 0.1.0 — Unreleased
 
 - Added `inventory drift`: the latest scheduled observation compared with the reviewed registry, never applied automatically, with an opt-in `drift` notification sent once per new drift.

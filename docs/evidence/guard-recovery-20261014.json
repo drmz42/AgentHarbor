@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "date": "2026-10-14",
+  "scope": "Journaled never-dispatched per-user Guard reservation recovery; synthetic/disposable fixtures only",
+  "checks": {
+    "native": {
+      "passed": true,
+      "tests": 315,
+      "python": "3.14.4"
+    },
+    "networkless_python312": {
+      "passed": true,
+      "recovery_tests": 10,
+      "guard_tests": 22,
+      "cpu": 0.5,
+      "memory_mib": 256,
+      "pid_limit": 64
+    }
+  },
+  "source_sha256": {
+    "resource_guard.py": "3fc30805851e395d8c98f53904e9f8daf89f06cacdd0b9a3af17e34d462c123a",
+    "agentharbor.py": "31ad4bc53c20115e5a3d3dd869b6fc1cd6f765972b24d01d10bdacdb3b317945",
+    "tests/test_guard_recovery.py": "caa1d3d605eb0c0a821c7c19d78839296123c717b731409865bee3e314e42c42",
+    "tests/systemd_acceptance.py": "3b8c02811d028d3de62a3f70885fbce1a315a9d65593a7464695af69e38d9652",
+    "tests/check_systemd_report.py": "dcc550cf0b8697c18544420ee16ae35847da3a4a564fbcf014628f3755268020"
+  },
+  "contracts": [
+    "FULL-synchronous dispatch boundary precedes launcher invocation",
+    "Only positive reserved-v1 journal, dead original runner and absent inactive enrolled unit can release",
+    "Read-only preview; fresh selected-row/policy/path/user review under write transaction",
+    "No signals, unit changes, payload retry, history deletion or other reservation release",
+    "Legacy phases remain unknown; mutation-only additive queue upgrade",
+    "Real CI child-exit before dispatch added as tenth acceptance case; exact CI still separate"
+  ],
+  "release": {
+    "existing_alpha3_remote_commit": "c65b20983781b925bcd80144f29b4cb17d5a37cf",
+    "repo_private_verified": true,
+    "new_tag_or_activation": false
+  },
+  "limitations": [
+    "Not a fallback for already-dispatched or collected unknown jobs",
+    "Per-user cooperative metadata is not authenticated host-wide isolation",
+    "No application-host or Production activation"
+  ]
+}

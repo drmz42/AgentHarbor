@@ -39,6 +39,40 @@ Job stdout/stderr stream to CLI stderr; the final receipt is JSON on stdout. The
 
 A lost/interrupted runner or unconfirmed result preserves a `needs-review` reservation. `guard status` shows it. `guard reconcile ID` releases only after the original runner is proved gone and the exact enrolled unit is loaded and inactive/failed. An absent/collected unit alone is insufficient for reconciliation because launch completion is unknown. These ambiguous holds require operator investigation; no force-release, process kill or direct database editing command is provided.
 
+## Journaled recovery before dispatch
+
+New `guard run` tickets record an additive schema-v1 `dispatch_state` journal.
+Admission moves `queued-v1` to `reserved-v1`; a FULL-synchronous transaction
+commits `dispatching` immediately before invoking the launcher. Historical
+rows migrate to `unknown` only on a new run, never on status or recovery preview.
+A crash before dispatch therefore has positive evidence that this Guard never
+attempted the payload. A crash after that boundary remains uncertain even when
+its systemd unit has been collected.
+
+```sh
+agentharbor --project /path/to/project guard --state-dir /private/guard preview-recover JOB_ID
+agentharbor --project /path/to/project guard --state-dir /private/guard recover JOB_ID --review TOKEN
+```
+
+Preview writes nothing. It requires a journaled `reserved-v1` hold in
+`launching`/`needs-review`, an exact enrolled unit identity, original runner
+proved gone, and successful systemd proof that the unit is absent and inactive.
+A reused PID with a different boot/start identity is not the original runner.
+Any unreadable identity, manager failure, loaded/active/failed unit, legacy
+unknown phase or already-dispatching row remains held without a review token.
+The token binds the private queue directory, current Unix user, entire selected
+row and policy. Apply rechecks inside a SQLite write transaction and cancels
+only that never-dispatched reservation. It sends no signals, changes no units,
+does not delete queue history and never retries or launches the payload.
+Changed proof or review refuses. Other held launches still use the stricter
+`reconcile` loaded-inactive proof or manual owner investigation.
+
+This is a cooperative user-owned journal, not authentication or a sandbox.
+Direct database edits/old external code bypassing the protocol are outside its
+contract. Existing services and unknown workloads are never stopped. Ten
+preservation/interruption regressions and a disposable real-systemd child-exit
+scenario cover the new boundary; exact source-bound CI acceptance is separate.
+
 The queue is a cooperative per-user coordinator. Commands sharing that user can deliberately bypass it or manipulate their own cgroups. No workload outside AgentHarbor is claimed to be constrained. A continuously installed multi-user pressure-monitoring service remains future work.
 
 ## Validation evidence
@@ -70,7 +104,7 @@ The separate [Systemd acceptance workflow](../.github/workflows/systemd-acceptan
 
 The scenario checks literal arguments, actual CPU throttling, PID refusal, exact-unit journal-confirmed OOM, runtime expiry, serialized admission/defer and interruption preservation. Jobs are limited to 25 percent of one CPU, 64 MiB, 16 tasks and a short runtime. Cleanup inspects only exact fixture unit identities recorded in its private queue, stops only those units if still active, and retains the fixture if cleanup cannot be verified.
 
-The workflow uploads a bounded JSON report as `systemd-acceptance-<candidate SHA>` with 14-day retention. Download and review it from GitHub Actions, verify candidate/guard/CLI/runner hashes, and preserve accepted results under `docs/evidence/` before relying on them after artifact expiry. A green unit-test workflow alone is not systemd acceptance. Failure reports explicitly identify failed acceptance and preserve completed-case evidence; they must not be relabelled as passing.
+The workflow uploads a bounded JSON report as `systemd-acceptance-<candidate SHA>` with 14-day retention. Download and review it from GitHub Actions, verify candidate/guard/CLI/runner hashes, retain the original report privately and index source-safe checksums under `docs/evidence/` before relying on it after artifact expiry. A green unit-test workflow alone is not systemd acceptance. Failure reports explicitly identify failed acceptance and preserve completed-case evidence; they must not be relabelled as passing.
 
 For a downloaded report, use the read-only compatibility checker:
 

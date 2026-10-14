@@ -12,7 +12,8 @@ import inventory_schedule as schedule
 SOURCE = Path(__file__).resolve().parents[1]
 CASES = {'guard-run-and-literal-arguments', 'cpu', 'pids', 'memory-oom', 'runtime-limit',
          'serialized-admission-and-defer', 'interrupted-runner-preserves-reservation',
-         'timer-guarded-private-observation', 'host-watch-hold-defers-admission'}
+         'timer-guarded-private-observation', 'host-watch-hold-defers-admission',
+         'journaled-pre-dispatch-recovery'}
 
 
 def validate(report, candidate):
@@ -49,6 +50,10 @@ def validate(report, candidate):
         raise ValueError('OOM evidence not confirmed')
     if not 1.5 <= cases['runtime-limit']['elapsed_seconds'] < 12:
         raise ValueError('Runtime limit not confirmed')
+    recovery = cases['journaled-pre-dispatch-recovery']
+    if (recovery.get('never_dispatched') is not True or recovery.get('payload_ran') is not False
+            or recovery.get('reservation_cancelled') is not True or recovery.get('signals_sent') is not False):
+        raise ValueError('Pre-dispatch recovery preservation proof incomplete')
     scheduled = cases['timer-guarded-private-observation']
     if report.get('scheduled_cleanup_complete') is not True or scheduled.get('registry_unchanged') is not True:
         raise ValueError('Scheduled observation preservation/cleanup not confirmed')

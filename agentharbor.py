@@ -445,6 +445,10 @@ def parser():
     for action in ('init', 'status'):
         actions.add_parser(action)
     reconcile = actions.add_parser('reconcile'); reconcile.add_argument('id')
+    for action in ('preview-recover', 'recover'):
+        recovery = actions.add_parser(action); recovery.add_argument('id')
+        if action == 'recover':
+            recovery.add_argument('--review', required=True)
     run = actions.add_parser('run')
     for name in ('cpu-percent', 'memory-mib', 'pids', 'runtime-seconds'):
         run.add_argument('--' + name, type=int)

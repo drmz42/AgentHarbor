@@ -1,6 +1,7 @@
 """Opt-in per-user admission and cgroup-limited command execution. No daemon install."""
 from contextlib import closing
 import json
+import hashlib
 import math
 import os
 from pathlib import Path
@@ -135,7 +136,8 @@ def initialize(path):
                           unit TEXT NOT NULL,state TEXT NOT NULL,
                           cpu_percent INTEGER NOT NULL,memory_mib INTEGER NOT NULL,
                           pid INTEGER NOT NULL,identity TEXT NOT NULL,created INTEGER NOT NULL,
-                          reason TEXT NOT NULL,exit_code INTEGER);''')
+                          reason TEXT NOT NULL,exit_code INTEGER,
+                          dispatch_state TEXT NOT NULL DEFAULT 'unknown');''')
     return {'initialized': str(path), 'policy': DEFAULT_POLICY, 'service_installed': False}
 
 
@@ -148,10 +150,26 @@ def connect(path):
     policy = validate_policy(json.loads((path / 'policy.json').read_text()))
     db = sqlite3.connect(path / 'queue.sqlite3', timeout=10)
     db.row_factory = sqlite3.Row
+    db.execute('PRAGMA synchronous=FULL')  # persist the launch boundary before invoking systemd
     if db.execute('PRAGMA user_version').fetchone()[0] != 1:
         db.close()
         raise ValueError('Unsupported guard queue schema')
     return db, policy
+
+
+def ensure_dispatch_journal(db):
+    # Mutation-only additive schema-v1 upgrade. Historical holds stay unknown.
+    if 'dispatch_state' not in {row[1] for row in db.execute('PRAGMA table_info(jobs)')}:
+        db.execute("ALTER TABLE jobs ADD COLUMN dispatch_state TEXT NOT NULL DEFAULT 'unknown'")
+
+
+def mark_dispatch(db, job_id):
+    # This commit is the irreversible boundary: the launcher may be called only afterwards.
+    with db:
+        db.execute('BEGIN IMMEDIATE')
+        changed = db.execute("UPDATE jobs SET dispatch_state='dispatching' WHERE id=? AND state='launching'", (job_id,)).rowcount
+        if changed != 1:
+            raise ValueError('Launch reservation changed; payload preserved from launch')
 
 
 def process_identity(pid):
@@ -223,7 +241,7 @@ def admit(db, policy, job_id, metrics, request, hold=None):
         if reason:
             db.execute('UPDATE jobs SET reason=? WHERE id=?', (reason, job_id))
             return reason
-        db.execute("UPDATE jobs SET state='launching',reason='' WHERE id=?", (job_id,))
+        db.execute("UPDATE jobs SET state='launching',reason='',dispatch_state=CASE WHEN dispatch_state='queued-v1' THEN 'reserved-v1' ELSE dispatch_state END WHERE id=?", (job_id,))
     return None
 
 
@@ -255,7 +273,8 @@ def run(root, path, args):
     unit = 'agentharbor-' + job_id + '.service'
     try:
         with db:
-            db.execute('INSERT INTO jobs(id,unit,state,cpu_percent,memory_mib,pid,identity,created,reason) VALUES (?,?,?,?,?,?,?,?,?)',
+            ensure_dispatch_journal(db)
+            db.execute("INSERT INTO jobs(id,unit,state,cpu_percent,memory_mib,pid,identity,created,reason,dispatch_state) VALUES (?,?,?,?,?,?,?,?,?,'queued-v1')",
                        (job_id, unit, 'queued', request['cpu_percent'], request['memory_mib'], os.getpid(),
                         process_identity(os.getpid()), int(time.time()), ''))
         deadline = time.monotonic() + args.wait_seconds
@@ -275,6 +294,7 @@ def run(root, path, args):
                     return {'job': job_id, 'state': 'cancelled', 'reason': reason, 'exit_code': 75}
                 time.sleep(min(1, max(0, deadline - time.monotonic())))
             # Once launch is possible, uncertainty preserves its reservation.
+            mark_dispatch(db, job_id)
             result = subprocess.run(launch_command(root, unit, request, command), stdout=sys.stderr, stderr=sys.stderr)
             finished = unit_finished(unit)
             state = 'finished' if finished else 'needs-review'
@@ -290,6 +310,60 @@ def run(root, path, args):
         db.close()
 
 
+def never_dispatched_plan(path, db, policy, identity):
+    row = db.execute('SELECT * FROM jobs WHERE id=?', (identity,)).fetchone()
+    if row is None:
+        raise ValueError('Unknown Guard reservation')
+    record = dict(row)
+    reasons = []
+    if not re.fullmatch('[a-f0-9]{32}', identity) or record['unit'] != 'agentharbor-' + identity + '.service':
+        reasons.append('invalid enrolled unit identity')
+    if record['state'] not in ('launching', 'needs-review') or record.get('dispatch_state') != 'reserved-v1':
+        reasons.append('no journaled never-dispatched reservation; preserve for manual review')
+    if not isinstance(record['pid'], int) or record['pid'] <= 0:
+        reasons.append('invalid runner identity')
+    if not reasons:
+        try:
+            if process_identity(record['pid']) == record['identity']:
+                reasons.append('runner is still alive')
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError, IndexError):
+            reasons.append('runner death cannot be proved')
+    if not reasons:
+        try:
+            result = subprocess.run(['systemctl', '--user', 'show', record['unit'],
+                '--property=LoadState', '--property=ActiveState'], text=True, capture_output=True, timeout=5)
+            fields = dict(line.split('=', 1) for line in result.stdout.splitlines() if '=' in line)
+            if (result.returncode not in (0, 4) or fields.get('LoadState') != 'not-found'
+                    or fields.get('ActiveState') != 'inactive'):
+                reasons.append('enrolled unit absence is unproved; reservation preserved')
+        except (OSError, subprocess.TimeoutExpired):
+            reasons.append('systemd proof unavailable; reservation preserved')
+    proposed = {'job': identity, 'state': record['state'], 'dispatch_state': record.get('dispatch_state', 'unknown'),
+                'eligible': not reasons, 'reasons': reasons, 'signals_sent': False,
+                'effect': 'cancel only this journaled never-dispatched reservation'}
+    if not reasons:
+        proposed['review'] = hashlib.sha256(json.dumps({'directory': str(path.resolve()),
+            'uid': os.getuid(), 'record': record, 'policy': policy}, sort_keys=True).encode()).hexdigest()
+    return proposed
+
+
+def recover_never_dispatched(path, db, policy, args):
+    if args.action == 'preview-recover':
+        return never_dispatched_plan(path, db, policy, args.id)
+    with db:
+        db.execute('BEGIN IMMEDIATE')
+        proposed = never_dispatched_plan(path, db, policy, args.id)
+        if not proposed['eligible'] or args.review != proposed.get('review'):
+            raise ValueError('Reservation proof or review changed; preserve and preview again')
+        changed = db.execute("UPDATE jobs SET state='cancelled',reason='reviewed-never-dispatched' WHERE id=? AND state IN ('launching','needs-review') AND dispatch_state='reserved-v1'", (args.id,)).rowcount
+        if changed != 1:
+            raise ValueError('Reservation changed; preserved')
+    return {'job': args.id, 'state': 'cancelled', 'reason': 'reviewed-never-dispatched',
+            'signals_sent': False, 'unit_changed': False}
+
+
 def execute(root, args):
     path = args.state_dir or Path.home() / '.local/state/agentharbor/guard'
     if args.action == 'init':
@@ -301,6 +375,8 @@ def execute(root, args):
         if args.action == 'status':
             return {'policy': policy, 'jobs': [dict(row) for row in db.execute('SELECT * FROM jobs ORDER BY seq DESC LIMIT 100')],
                     'scope': 'one guard directory for this Unix user; no host-wide daemon'}
+        if args.action in ('preview-recover', 'recover'):
+            return recover_never_dispatched(path, db, policy, args)
         # Explicit review only, no process signals or automatic release of uncertain launches.
         row = db.execute('SELECT * FROM jobs WHERE id=?', (args.id,)).fetchone()
         if not row or row['state'] not in ('launching', 'running', 'needs-review'):

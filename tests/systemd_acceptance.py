@@ -177,9 +177,45 @@ def acceptance(root, state, report):
         if interrupted.poll() is None:
             interrupted.kill(); interrupted.communicate(timeout=5)
 
+    report['current_case'] = 'journaled-pre-dispatch-recovery'
+    pre_dispatch_acceptance(root, policy, cases)
+
     report['current_case'] = 'host-watch-hold-defers-admission'
     watch_hold_acceptance(root, state, cases)
     scheduled_acceptance(root, report)
+
+
+def pre_dispatch_acceptance(root, policy, cases):
+    state = root / 'recovery-guard'
+    guard.initialize(state)
+    (state / 'policy.json').write_text(json.dumps(policy) + '\n')
+    marker = root / 'never-dispatched-payload'
+    arguments = command(root, state, f"from pathlib import Path;Path({str(marker)!r}).write_text('unexpected')")[2:]
+    # A real child exits after durable admission, before the dispatch marker.
+    body = ('import os,sys;from pathlib import Path;'
+            f'sys.path.insert(0,{str(SOURCE)!r});import agentharbor as ah,resource_guard as guard;'
+            'guard.mark_dispatch=lambda db,job:os._exit(86);'
+            f'args=ah.parser().parse_args({arguments!r});'
+            f'guard.run(Path({str(root)!r}),Path({str(state)!r}),args)')
+    child = subprocess.run([sys.executable, '-B', '-c', body], capture_output=True, timeout=40)
+    assert child.returncode == 86 and not marker.exists(), 'Pre-dispatch fixture did not stop at the journal boundary'
+    rows = status(state)
+    assert len(rows) == 1 and rows[0]['state'] == 'launching' and rows[0]['dispatch_state'] == 'reserved-v1'
+    identity = rows[0]['id']
+    def recovery(action, *options):
+        result = subprocess.run([sys.executable, '-B', str(SOURCE / 'agentharbor.py'),
+            '--project', str(root), 'guard', '--state-dir', str(state), action, identity, *options],
+            capture_output=True, text=True, timeout=15)
+        assert result.returncode == 0, 'Recovery CLI refused the isolated pre-dispatch proof'
+        return json.loads(result.stdout)
+    plan = recovery('preview-recover')
+    assert plan['eligible'] and plan['signals_sent'] is False
+    done = recovery('recover', '--review', plan['review'])
+    assert done['state'] == 'cancelled' and done['signals_sent'] is False and done['unit_changed'] is False
+    assert status(state)[0]['reason'] == 'reviewed-never-dispatched' and not marker.exists()
+    cases.append({'case': 'journaled-pre-dispatch-recovery', 'passed': True,
+                  'never_dispatched': True, 'payload_ran': False,
+                  'reservation_cancelled': True, 'signals_sent': False})
 
 
 def watch_cli(state, *args):

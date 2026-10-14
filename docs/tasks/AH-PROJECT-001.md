@@ -400,3 +400,18 @@ standalone modules without `init` is documented and checked in CI
 (`tests/selective_walkthrough.sh`). Remaining-work list rewritten to current
 state. 304 native tests.
 
+
+## Continuation 2026-10-14 — journaled pre-dispatch recovery
+
+New Guard tickets durably journal admission/dispatch before calling systemd.
+Explicit `preview-recover`/`recover` cancels only a dead original runner's
+never-dispatched reservation with fresh absent/inactive enrolled-unit proof.
+Legacy/dispatching/unknown jobs, changed rows/policy and unreadable proof stay
+held. No signals, service changes, payload retry or history deletion. Status and
+preview never migrate the queue; new-run migration marks old rows unknown.
+315 native tests and32 bounded networkless Python3.12 recovery/Guard checks
+passed. A tenth real-systemd scenario exits a child before dispatch and checks
+that no payload ran. Exact candidate CI is pending. Source-bound evidence:
+`docs/evidence/guard-recovery-20261014.json`. Existing alpha.3 remote tag points
+`c65b20983781b925bcd80144f29b4cb17d5a37cf`; the repository remains private.
+This increment does not publish/move tags or activate Guard on application hosts.

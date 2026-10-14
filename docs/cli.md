@@ -88,3 +88,5 @@ originals, prepares candidates for owner changes and fills missing config defaul
 `upgrade preview-recover|recover ID` completes a verified staged interrupted
 upgrade. Database/schema/restore/host operations are excluded. See
 [project upgrades](project-upgrades.md).
+
+`guard preview-recover ID` / `guard recover ID --review TOKEN` implement the journaled pre-dispatch recovery contract in [Resource Guard](resource-guard.md#journaled-recovery-before-dispatch).

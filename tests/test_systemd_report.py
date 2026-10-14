@@ -20,10 +20,18 @@ class ReportTests(unittest.TestCase):
         cases['pids']['metrics'] = {'started_threads': 15, 'kernel_pid_limit_hits': 1}
         cases['memory-oom']['oom_journal_confirmed'] = True
         cases['runtime-limit']['elapsed_seconds'] = 2
+        cases['journaled-pre-dispatch-recovery'].update(never_dispatched=True, payload_ran=False, reservation_cancelled=True, signals_sent=False)
         report['scheduled_cleanup_complete'] = True
         cases['timer-guarded-private-observation'].update(timer='agentharbor-inventory-'+'c'*24+'.timer',
             unit='agentharbor-'+'d'*32+'.service', snapshot_id='e'*64, registry_unchanged=True)
         return report
+
+    def test_recovery_requires_positive_preservation_proof(self):
+        for field in ('never_dispatched', 'payload_ran', 'reservation_cancelled', 'signals_sent'):
+            report = self.fixture()
+            del next(row for row in report['cases'] if row['case'] == 'journaled-pre-dispatch-recovery')[field]
+            with self.assertRaises(ValueError):
+                checker.validate(report, 'a'*40)
 
     def test_complete_fixture_matches_source_but_does_not_prove_provenance(self):
         result = checker.validate(self.fixture(), 'a'*40)
