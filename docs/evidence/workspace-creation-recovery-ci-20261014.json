@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "candidate": "9e2ca50226b169da885e50fc3895db3bea944047",
+  "repository": "drmz42/AgentHarbor",
+  "provenance": "Authenticated read-only workflow metadata and original zipped artifact; exact source/checker compatibility passed",
+  "runs": {
+    "tests": 38495858801,
+    "systemd": 38495858886,
+    "beginner_walkthrough": 38495858803
+  },
+  "conclusions": {
+    "tests": "success",
+    "systemd": "success",
+    "beginner_walkthrough": "success"
+  },
+  "artifact_id": 11863637258,
+  "archive_sha256": "a596d612d9b20464ac00f1613c88fb0f1f7c7a11307173adbb8a4d8fe1bfd013",
+  "report_sha256": "bceb661c1f3ba54b44b9e02d5414512fd22406c08ef021243b1443f151a74385",
+  "cases": [
+    {
+      "case": "guard-run-and-literal-arguments",
+      "passed": true
+    },
+    {
+      "case": "cpu",
+      "passed": true
+    },
+    {
+      "case": "pids",
+      "passed": true
+    },
+    {
+      "case": "memory-oom",
+      "passed": true
+    },
+    {
+      "case": "runtime-limit",
+      "passed": true
+    },
+    {
+      "case": "serialized-admission-and-defer",
+      "passed": true
+    },
+    {
+      "case": "interrupted-runner-preserves-reservation",
+      "passed": true
+    },
+    {
+      "case": "journaled-pre-dispatch-recovery",
+      "passed": true
+    },
+    {
+      "case": "host-watch-hold-defers-admission",
+      "passed": true
+    },
+    {
+      "case": "timer-guarded-private-observation",
+      "passed": true
+    }
+  ],
+  "fixture_retained": false,
+  "scheduled_cleanup_complete": true,
+  "source_sha256": {
+    "agentharbor.py": "6f566b608cc082408643163171c2324e6f21900a6252cb900e1ffa61c940fc52",
+    "workspace_lifecycle.py": "2e11867514bcd54051a86d846a19d39d3f240ced432219f125e41691ccec5787",
+    "resource_guard.py": "3fc30805851e395d8c98f53904e9f8daf89f06cacdd0b9a3af17e34d462c123a",
+    "cleanup_guard.py": "5b0af22308652b2e93372242c98419c3c5de8a33b6ccfb6e154abf90eb73b3f7",
+    "tests/systemd_acceptance.py": "3b8c02811d028d3de62a3f70885fbce1a315a9d65593a7464695af69e38d9652",
+    "tests/check_systemd_report.py": "dcc550cf0b8697c18544420ee16ae35847da3a4a564fbcf014628f3755268020"
+  },
+  "limits": [
+    "326 native tests and Python 3.11-3.13 CI prove the disposable workspace recovery contract; ten Systemd cases prove Guard/scheduling compatibility.",
+    "Original detailed report remains private; no shared-project recovery, host activation, tag mutation or public publication."
+  ]
+}

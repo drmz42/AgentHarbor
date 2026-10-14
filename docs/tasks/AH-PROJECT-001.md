@@ -456,3 +456,16 @@ review. Disposable real-child interruption and rollback/checkpoint preservation
 proof is in `docs/evidence/workspace-creation-recovery-20261014.json`.
 326 native tests and eleven focused real-process recovery checks passed.
 No shared-project recovery, automatic retry or deletion is authorized.
+
+
+## Workspace-creation recovery CI confirmation — 2026-10-14
+
+Exact `9e2ca50226b169da885e50fc3895db3bea944047` passed Tests `38495858801`
+(Python 3.11-3.13), Systemd `38495858886` (all ten cases) and Beginner
+walkthrough `38495858803`. Original zipped artifact `11863637258` is retained
+privately; report SHA256
+`bceb661c1f3ba54b44b9e02d5414512fd22406c08ef021243b1443f151a74385`.
+Exact-source compatibility checker passed. Safe provenance:
+`docs/evidence/workspace-creation-recovery-ci-20261014.json`.
+Private `v0.1.0` stays on d083146; this is subsequent unreleased maintenance.
+No shared-project recovery, service activation or public publication occurred.
