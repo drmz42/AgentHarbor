@@ -2,6 +2,8 @@
 
 ## Unreleased after 0.1.0
 
+- Add `tasks show ID` as an exact read-only alias of task-cycle inspection; unknown IDs refuse and legacy schemas are preserved.
+
 - Record six owner-authorized actual context sessions with three accepted pairs, measured usage and explicit cache/sample/auxiliary-error limits.
 
 - Prepare paired read-only model-session fixtures and strict usage/CLI acceptance summarization; no model activation occurs automatically.

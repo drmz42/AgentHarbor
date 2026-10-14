@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "scope": "Exact read-only tasks show alias of cycle task details",
+  "native_tests": 337,
+  "focused_tests": 5,
+  "checks": [
+    "Actual subprocess CLI parity including completed task",
+    "Dependencies/reviews visible with unchanged database/config bytes",
+    "Legacy core-only schema has no lazy optional-table creation",
+    "Unknown and SQL-shaped IDs refuse without state mutation",
+    "Read succeeds with an existing SQLite reserved writer"
+  ],
+  "source_sha256": {
+    "agentharbor.py": "c2177de17c599e97ce37e7f8ab89ec52c8f1041aec96e0abbdb2851567b65e38",
+    "work_cycle.py": "c2aa204ac79e03002cb1a0a09c96315449fbd7be788d0a64d180cc79a4b30609",
+    "tests/test_task_show.py": "c317881d4e1c55545ae24142e233f86e5d539c8cb0a83e5b8a18a74d9cdc7fe5",
+    "templates/.agents/skills/agentharbor-tasks/SKILL.md": "1ece2c0fa8c18358bc818bf42a6ed59715509eed9dfa6c6582a4ce10c9c95d49",
+    "plugins/claude-code/skills/agentharbor-tasks/SKILL.md": "1ece2c0fa8c18358bc818bf42a6ed59715509eed9dfa6c6582a4ce10c9c95d49"
+  },
+  "limits": [
+    "No schema or mutation contract changes; owner labels remain cooperative attribution.",
+    "Historical benchmark counters/results unchanged; no new model sessions or universal efficiency claim.",
+    "Exact CI acceptance recorded separately; no host activation, tag changes or public publication."
+  ]
+}

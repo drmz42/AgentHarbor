@@ -12,6 +12,7 @@ Invoke `python3 agentharbor.py --project PROJECT COMMAND`. Project selection pre
 | `tasks release ID --owner NAME --reason TEXT` | Recorded owner hands a claimed task back to open; files and workspaces are untouched |
 | `tasks claim ID --owner NAME` | Claims an open task under a serialized transaction; competing claims fail |
 | `tasks done ID --owner NAME` | Completes a doing task only for its recorded owner; no reopening |
+| `tasks show ID` | Exact read-only task, owner/status, intent, dependencies and ten recent reviews; includes completed tasks; same payload as `cycle show ID` |
 | `tasks history [--limit N]` | Returns recent transition events |
 | `workspace create --path NEW_PATH --owner NAME [--base REF]` | Adds a locked detached worktree at the resolved local base commit |
 | `workspace list` | Reports at most 100 recorded workspaces; no remote fetch |

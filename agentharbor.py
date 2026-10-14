@@ -199,6 +199,8 @@ def tasks(root, args):
     db = database(root)
     try:
         with db:
+            if args.action == 'show':
+                return work_cycle.details(db, args.id)
             if args.action in ('list', 'history'):
                 if args.action == 'history':
                     rows = db.execute('SELECT * FROM events ORDER BY seq DESC LIMIT ?', (args.limit,))
@@ -465,6 +467,7 @@ def parser():
     for action in ('list', 'history'):
         q = t.add_parser(action); q.add_argument('--limit', type=int, choices=range(1, 101), default=20)
         q.add_argument('--all', action='store_true')
+    show = t.add_parser('show'); show.add_argument('id')
     for action in ('claim', 'done', 'release'):
         q = t.add_parser(action); q.add_argument('id'); q.add_argument('--owner', required=True)
         if action == 'release':

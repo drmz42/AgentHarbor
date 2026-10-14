@@ -30,3 +30,6 @@ preserves the previous packet after failure. Different owner/session identities
 have distinct filenames. No automatic deletion or recovery-point expiry occurs.
 Online `backup create` includes task intent, reviews and incident metadata tables;
 spec/incident documents, handoffs and external runtime data need separate retention.
+
+
+`tasks show ID` is the task-oriented read-only alias of `cycle show ID`: both return the same status, owner, intent, dependencies and recent review fields without modifying state.
