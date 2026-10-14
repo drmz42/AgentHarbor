@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "candidate": "ae645c3e24d8f3ac5b68865296ecac62bec20e1f",
+  "runs": {
+    "tests": 38506070869,
+    "systemd": 38506070862,
+    "beginner_walkthrough": 38506070853
+  },
+  "conclusions": {
+    "tests": "success",
+    "systemd": "success",
+    "beginner_walkthrough": "success"
+  },
+  "native_tests": 337,
+  "focused_tests": 5,
+  "artifact_id": 11867168914,
+  "archive_sha256": "ac473f38ce4aaf9acd63fc02f8b5e925732dc93404bc02817b150ca281aa54e2",
+  "report_sha256": "16ac208246d6b136bbefc8974a3fd2ff340b11566ad2881722d7a6fb89cec994",
+  "provenance": "Authenticated exact workflow metadata and original zipped artifact retained privately; ten-case source compatibility checker passed",
+  "source_sha256": {
+    "agentharbor.py": "c2177de17c599e97ce37e7f8ab89ec52c8f1041aec96e0abbdb2851567b65e38",
+    "work_cycle.py": "c2aa204ac79e03002cb1a0a09c96315449fbd7be788d0a64d180cc79a4b30609",
+    "tests/test_task_show.py": "c317881d4e1c55545ae24142e233f86e5d539c8cb0a83e5b8a18a74d9cdc7fe5",
+    "tests/check_systemd_report.py": "dcc550cf0b8697c18544420ee16ae35847da3a4a564fbcf014628f3755268020"
+  },
+  "limits": [
+    "Read-only alias only; no migration or mutation contract changes.",
+    "No new model sessions, host activation, tag changes or public publication."
+  ]
+}

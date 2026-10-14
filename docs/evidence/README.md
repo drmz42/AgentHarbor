@@ -27,6 +27,7 @@ Git owns the reviewed evidence files in this directory. Evidence identifies a su
 | [paired-context-ci-20261014.json](paired-context-ci-20261014.json) | Exact 6c2ea9e Tests, ten-case Systemd and beginner/selective setup passed | Original report privately retained; actual model sessions await owner authorization. |
 | [paired-context-results-20261014.json](paired-context-results-20261014.json) | Six owner-authorized actual Codex sessions, three accepted full/routed pairs | Final usage counters and preservation hashes reviewed; variable cache, one failed auxiliary lookup and small-sample limits preserved. |
 | [task-lookup-20261014.json](task-lookup-20261014.json) | Exact tasks-show CLI lookup with read-only legacy/state/writer preservation | 337 native and five focused checks; previous benchmark evidence remains historical. |
+| [task-lookup-ci-20261014.json](task-lookup-ci-20261014.json) | Exact ae645c3 Tests, ten-case Systemd and beginner/selective setup passed | Original report/checker fingerprints verified; no host activation or publication. |
 
 
 

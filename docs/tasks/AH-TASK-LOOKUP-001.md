@@ -1,6 +1,6 @@
 # Exact read-only task lookup
 
-Status: private maintenance candidate; shared coordination owns lifecycle.
+Status: private implementation and exact CI accepted; shared coordination owns closure.
 
 ## Trigger and behavior
 
@@ -24,3 +24,12 @@ DDL, unknown/SQL-shaped inputs, and inspection with an existing reserved writer.
 337 native and five focused checks passed. Source fingerprints are recorded in
 `docs/evidence/task-lookup-20261014.json`; exact CI is recorded separately. No actual model-session rerun, host activation, tag or publication.
 Historical benchmark results are preserved for their original source candidate.
+
+
+Exact runtime `ae645c3e24d8f3ac5b68865296ecac62bec20e1f` passed Tests
+`38506070869` (Python3.11-3.13), Systemd `38506070862` (ten cases), and Beginner
+walkthrough `38506070853`. Original artifact `11867168914` is retained privately;
+report SHA256 `16ac208246d6b136bbefc8974a3fd2ff340b11566ad2881722d7a6fb89cec994`.
+Exact-source checker passed. Safe provenance:
+`docs/evidence/task-lookup-ci-20261014.json`. No installed runtime, tag or public
+visibility was changed by this maintenance task.
