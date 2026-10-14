@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "candidate": "f66e8b73577a479bdd8cde11a689197c7dabfb6e",
+  "baseline_commit": "d08314657c0a0e6450addb91c80f157f5a2db853",
+  "runs": {
+    "tests": 38507872364,
+    "systemd": 38507872401,
+    "beginner_walkthrough": 38507872360,
+    "release_upgrade": 38507872359
+  },
+  "conclusions": {
+    "tests": "success",
+    "systemd": "success",
+    "beginner_walkthrough": "success",
+    "release_upgrade": "success"
+  },
+  "native_tests": 340,
+  "upgrade_artifacts": [
+    {
+      "artifact_id": 11868467528,
+      "archive_sha256": "29161e54abb00a2c31efe3bce4d8dbc355b836911cbb9eeed1ff0463a2c64ef8",
+      "report_sha256": "307695d998a882d9ba4cb02acf1d2f4edf6c2eee229a1c6737a66e0af9858dd8",
+      "python_version": "3.11.17",
+      "cases": 2,
+      "checker_passed": true
+    },
+    {
+      "artifact_id": 11868198197,
+      "archive_sha256": "44d70abb2bfcdd3f4efa0e238310e0f186473c96e3ffeae6ca054079d2f72e98",
+      "report_sha256": "b9766f8d468118b65b6b8a34700c17598322f4753abdfc06b49023a1b80febaf",
+      "python_version": "3.12.15",
+      "cases": 2,
+      "checker_passed": true
+    },
+    {
+      "artifact_id": 11868806022,
+      "archive_sha256": "ed782f364192ad7a337a4ba29cf784f2500e131a1e7385a181c3570f28305ac3",
+      "report_sha256": "bd22767c77213800e7d678cdb53bca1bf254ed92363acb9b0538dd40ccea1ad9",
+      "python_version": "3.13.16",
+      "cases": 2,
+      "checker_passed": true
+    }
+  ],
+  "systemd_artifact": {
+    "artifact_id": 11868417954,
+    "archive_sha256": "7a92494800a076aa2b01785f8b6b63d15c12128154d6ba5194dbc37ee818f156",
+    "report_sha256": "34fc8b7d11fc1aadd5d99606584bbfa135de5c9ae88fb06c1e84e91d37380611",
+    "cases": 10,
+    "checker_passed": true
+  },
+  "source_sha256": {
+    "tests/release_upgrade.py": "a4d1a61751eca6f32d38fef5d8681edbc00e7d7776a4d018965f4ca593c5751c",
+    "tests/check_release_upgrade_report.py": "c6391f331f1abd70325bb6a700ac7f5145d2f413b49f154945a1d8e002473099",
+    "install.py": "c77a42234d3bb5b13fc701f9ec9a1613f43559cae9b1be292aa7ebb9cf06fe17",
+    "agentharbor.py": "c2177de17c599e97ce37e7f8ab89ec52c8f1041aec96e0abbdb2851567b65e38",
+    ".github/workflows/release-upgrade.yml": "17b40f7ae9651de165393adbe756ba3f1f2f3ec9c02de5354086f16c5bda83b4"
+  },
+  "provenance": "Authenticated exact workflow metadata and original zipped artifacts retained privately; all source/preservation checkers passed",
+  "limits": [
+    "Synthetic user prefixes and project state only.",
+    "Validated private candidate; no next-version tag, host activation, model sessions or public publication."
+  ]
+}

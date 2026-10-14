@@ -29,6 +29,7 @@ Git owns the reviewed evidence files in this directory. Evidence identifies a su
 | [task-lookup-20261014.json](task-lookup-20261014.json) | Exact tasks-show CLI lookup with read-only legacy/state/writer preservation | 337 native and five focused checks; previous benchmark evidence remains historical. |
 | [task-lookup-ci-20261014.json](task-lookup-ci-20261014.json) | Exact ae645c3 Tests, ten-case Systemd and beginner/selective setup passed | Original report/checker fingerprints verified; no host activation or publication. |
 | [release-upgrade-20261014.json](release-upgrade-20261014.json) | Actual private v0.1.0 installed upgrade and abrupt-child reviewed recovery | Source-bound normal/recovery paths preserve project/owner/config/Guard state; explicit template review separate. |
+| [release-upgrade-ci-20261014.json](release-upgrade-ci-20261014.json) | Exact f66e8b7 four workflows, installed upgrade/recovery on Python3.11-3.13 and ten Systemd cases passed | Three original upgrade reports and Systemd report privately retained; exact source/checker proof; candidate only. |
 
 
 
