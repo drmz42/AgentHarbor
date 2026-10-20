@@ -2,6 +2,13 @@
 
 Invoke `python3 agentharbor.py --project PROJECT COMMAND`. Project selection precedes the command. Commands return JSON; ordinary errors return exit code 1. Guard jobs stream their own output to stderr and propagate completion status or exit 75 when deferred/unconfirmed. Use `--help` for argument syntax.
 
+Private next-version increment: `tasks add`, `claim`, `done` and `release`
+require an explicit `--project`. They refuse before any task-state access when
+only the terminal's current directory selects a project. This prevents implicit
+cross-project mutations; it does not validate an explicitly wrong project.
+Read-only commands and other command families retain their existing behavior.
+See [multi-project design](multi-project.md) for the remaining registry work.
+
 | Command | Behavior |
 | --- | --- |
 | `doctor` | Bounded read-only disk, RAM/swap, tracked Git changes and project-state integrity findings; see [diagnostics](doctor.md) |

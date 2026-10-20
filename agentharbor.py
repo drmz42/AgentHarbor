@@ -402,7 +402,7 @@ def inventory():
 def parser():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--version', action='version', version=VERSION)
-    p.add_argument('--project', type=Path, default=Path.cwd())
+    p.add_argument('--project', type=Path)
     commands = p.add_subparsers(dest='command', required=True)
     commands.add_parser('init')
     onboarding = commands.add_parser('onboard').add_subparsers(dest='action', required=True)
@@ -634,7 +634,7 @@ def main(argv=None):
     if args.command == 'hook':
         import harness_hooks  # reads hook JSON from stdin; always exits 0
         return harness_hooks.main()
-    root = args.project.resolve()
+    root = (args.project or Path.cwd()).resolve()
     if args.command == 'githook':
         import secret_guard  # Git hook protocol: stderr messages and exit status only
         try:
@@ -648,6 +648,8 @@ def main(argv=None):
             root = harness_hooks.project_root(str(root)) or root
         return mcp_server.serve(root)
     try:
+        if args.command == 'tasks' and args.action in ('add', 'claim', 'done', 'release') and args.project is None:
+            raise ValueError('Task mutations require an explicit --project; current directory is not project authority')
         if args.command == 'init':
             result = initialize(root)
         elif args.command == 'onboard':
