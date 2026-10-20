@@ -13,6 +13,8 @@ import install
 
 BASELINE = 'd08314657c0a0e6450addb91c80f157f5a2db853'
 SOURCE = Path(__file__).resolve().parents[1]
+BASELINE_ARCHIVE = SOURCE / 'tests/fixtures/release-baseline.tar'
+BASELINE_ARCHIVE_SHA256 = 'e464a2cfef43433c7c50172c31f52a9febfe072dfab0cec46a327816688009c8'
 
 
 def call(command, expected=0):
@@ -28,10 +30,18 @@ def snapshot(root):
 
 
 def export_baseline(destination):
-    if subprocess.check_output(['git', '-C', str(SOURCE), 'rev-parse', 'v0.1.0^{commit}'], text=True).strip() != BASELINE:
-        raise ValueError('Historical release tag identity changed; preserve for review')
-    archive = subprocess.check_output(['git', '-C', str(SOURCE), 'archive', BASELINE, '--',
-                                       'install.py', *install.MODULES, 'templates'])
+    # A reviewed source-only fixture makes the proof runnable without private Git history.
+    if BASELINE_ARCHIVE.exists():
+        archive = BASELINE_ARCHIVE.read_bytes()
+        if hashlib.sha256(archive).hexdigest() != BASELINE_ARCHIVE_SHA256:
+            raise ValueError('Release baseline source checksum changed; preserve for review')
+    else:
+        if subprocess.check_output(['git', '-C', str(SOURCE), 'rev-parse', 'v0.1.0^{commit}'], text=True).strip() != BASELINE:
+            raise ValueError('Historical release tag identity changed; preserve for review')
+        archive = subprocess.check_output(['git', '-C', str(SOURCE), 'archive', BASELINE, '--',
+                                           'install.py', *install.MODULES, 'templates'])
+        if hashlib.sha256(archive).hexdigest() != BASELINE_ARCHIVE_SHA256:
+            raise ValueError('Historical baseline source checksum changed; preserve for review')
     with tarfile.open(fileobj=io.BytesIO(archive)) as package:
         for entry in package:
             path = Path(entry.name)

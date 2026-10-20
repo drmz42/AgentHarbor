@@ -164,12 +164,14 @@ none of the standalone commands creates `.agentharbor/`.
 
 
 
-## Exact private-release upgrade proof
+## Reproducible installed-release upgrade proof
 
-`tests/release_upgrade.py` exports only the installer/runtime/templates from the
-immutable historical private v0.1.0 commit `d08314657c0a0e6450addb91c80f157f5a2db853`.
-It verifies the local annotated tag resolves to that identity; it never fetches,
-changes tags or contacts a host. Source Git history must include this baseline.
+`tests/release_upgrade.py` uses the checksum-pinned source-only 0.1.0 fixture
+documented in [test fixtures](../tests/fixtures/README.md). It contains only
+installer/runtime/templates, without Git history or operational data, and works
+from a repository with one initial commit. A full-history private checkout can
+reproduce the same bytes from the historical tag; the same checksum is required.
+The runner never fetches or changes tags.
 
 ```sh
 python3 -B tests/release_upgrade.py --output /absolute/new-report.json
@@ -189,10 +191,10 @@ Guard state and unknown operator notes. The updated installed CLI executes
 then updates managed skills while preserving owner-edited instructions, configuration
 and database bytes. Executable update alone never merges project templates.
 
-Content-addressed release identities prove the switch even when both source trees
-still print version0.1.0. This is a private patch candidate, not a new tag/release.
+Content-addressed release identities prove an actual executable switch,
+independently of the displayed version string.
 The dedicated Release upgrade workflow repeats both paths on Python3.11-3.13 with
-full local Git history and original JSON artifacts. Its report checker rejects
+the source fixture and original JSON artifacts. Its report checker rejects
 wrong candidate/source/baseline, incomplete scenarios, missing preservation proof
 or wrong active/orphan release identity. CI provenance is verified separately.
 No real installation, project, service, secrets or model sessions are touched.

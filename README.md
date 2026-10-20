@@ -23,6 +23,17 @@ Tasks, workspaces, documentation and safe maintenance for AI coding agents on sh
 - Beginner guards and reports: secret scanning with Git pre-commit/pre-push hooks, agent coordination view, host hardening audit, update report, deploy HTTP gate, token usage per task and opt-in webhook notifications. See [operator tools](docs/operator-tools.md).
 - Opt-in Resource Guard: a shared per-user FIFO admission queue, configurable reserves and budgets, CPU/RAM/PID/runtime limits, and an in-unit check before executing the requested command.
 
+## Start here
+
+- **Installing and using AgentHarbor:** [step-by-step getting started](docs/getting-started.md).
+- **Russian instructions:** [установка и начало работы](docs/quickstart-ru.md).
+- **Giving work to a coding agent:** [agent operating guide](docs/agent-guide.md).
+- **Existing project:** [reviewed onboarding](docs/onboarding.md).
+- **Troubleshooting and recovery:** [common problems](docs/troubleshooting.md).
+
+The guides use separate tool, installation and project directories, and explicit
+project selection. Start with a disposable project before using real source.
+
 ## Quick start
 
 Clone this repository into your own tools directory. Run from the clone:
@@ -36,7 +47,7 @@ python3 agentharbor.py --project /absolute/path/to/your/project tasks add --titl
 python3 agentharbor.py --project /absolute/path/to/your/project tasks list
 ```
 
-The project directory must already exist. Init refuses existing generated template files or state; it never overwrites your AGENTS.md. Existing projects should review and merge the templates manually until merge-mode support is available. For Git projects, init adds only the private state exclusion to local Git info/exclude.
+The project directory must already exist. Init refuses existing generated template files or state; it never overwrites your AGENTS.md. Existing projects use `onboard preview` and an explicitly reviewed `onboard apply`; owner-edited instructions remain preserved and conflicting candidates require manual comparison. For Git projects, init adds only the private state exclusion to local Git info/exclude.
 
 Use the returned task ID with `tasks claim ID --owner YOUR_NAME`, then `tasks done ID --owner YOUR_NAME` after acceptance checks. See [the CLI guide](docs/cli.md) and [Russian quick start](docs/quickstart-ru.md).
 
@@ -51,7 +62,9 @@ After installing the runtime ([installation](docs/installation.md)):
 /plugin install agentharbor@agentharbor
 ```
 
-While the repository is private, add the marketplace from a local checkout as above. With GitHub access to the repository, `/plugin marketplace add drmz42/AgentHarbor` works too.
+The local-checkout route works independently of repository visibility. Use the
+actual public repository URL for a remote marketplace; do not substitute a
+private development repository that your users cannot access.
 
 Codex, Gemini CLI and other MCP clients use `agentharbor mcp serve`; see [harness integration](docs/harnesses.md).
 
@@ -77,11 +90,16 @@ Tests use disposable repositories and project state. The GitHub Actions workflow
 
 Four real kernel stress scenarios passed in digest-pinned Docker fixtures; see [acceptance evidence](docs/evidence/README.md).
 
-A separate `Systemd acceptance` CI workflow exercised the complete guarded-job path on a disposable Ubuntu runner. The owner supplied its successful log summary: all seven cases passed for candidate `329d10f`. That observed summary is preserved in the evidence registry; the original detailed JSON artifact is not yet archived in Git. No application VPS service was changed.
+The `Systemd acceptance` workflow exercises the guarded-job path on a disposable
+Ubuntu runner. Historical source-bound results are indexed in the evidence
+registry; they are not a public CI run for a newly exported commit. Check all
+workflows on the exact public candidate before treating its CI as accepted.
+The installed-upgrade workflow uses a checksum-pinned source-only baseline,
+without needing private Git history; see [installation](docs/installation.md).
 
 ## License
 
-Apache-2.0; see LICENSE. Existing project-specific scripts and private data are not bundled. This alpha is a standalone implementation of the agreed contracts.
+Apache-2.0; see LICENSE. Existing project-specific scripts and private data are not bundled. Version 0.1.1 remains an early release with the boundaries above.
 
 Existing project with its own instructions? See [reviewed onboarding](docs/onboarding.md).
 

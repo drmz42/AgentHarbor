@@ -1,18 +1,18 @@
 #!/bin/sh
-# Beginner walkthrough: fresh home, installed runtime, new and existing project, every core flow.
+# Beginner walkthrough: disposable prefix, installed runtime, new/existing project and core flow.
 # usage: sh tests/beginner_walkthrough.sh SOURCE_CHECKOUT
 set -eu
 SRC=$(cd "${1:?source checkout}" && pwd)
 step() { echo "STEP $1"; }
-export HOME="$(mktemp -d)"  # fresh account home: no ~/.local yet
-WALK_HOME=$HOME; trap 'rm -rf "$WALK_HOME"' EXIT
-cd "$HOME"
+WALK_ROOT=$(mktemp -d); trap 'rm -rf "$WALK_ROOT"' EXIT
+mkdir -p "$WALK_ROOT/.local/share"
+cd "$WALK_ROOT"
 step python; python3 --version
 step install
-python3 "$SRC"/install.py preview --prefix "$HOME/.local/share/agentharbor" > plan.json
+python3 "$SRC"/install.py preview --prefix "$WALK_ROOT/.local/share/agentharbor" > plan.json
 REVIEW=$(python3 -c 'import json;print(json.load(open("plan.json"))["review"])')
-python3 "$SRC"/install.py apply --prefix "$HOME/.local/share/agentharbor" --review "$REVIEW" > /dev/null
-AH="$HOME/.local/share/agentharbor/bin/agentharbor"
+python3 "$SRC"/install.py apply --prefix "$WALK_ROOT/.local/share/agentharbor" --review "$REVIEW" > /dev/null
+AH="$WALK_ROOT/.local/share/agentharbor/bin/agentharbor"
 "$AH" --version
 step new-project
 mkdir app && cd app && git init -q -b main && git config user.name Novice && git config user.email n@example.invalid
@@ -32,10 +32,17 @@ B=$("$AH" --project "$PWD" tasks add --title 'Docs' --depends "$A" | python3 -c 
 ! "$AH" --project "$PWD" tasks claim "$B" --owner agent-2 > /dev/null
 "$AH" --project "$PWD" tasks claim "$A" --owner agent-1 > /dev/null
 step workspace
-"$AH" --project "$PWD" workspace create --purpose 'Verify the beginner isolated edit and retention workflow' --path "$HOME/wt-1" --owner agent-1 --base main > /dev/null
-"$AH" --project "$PWD" workspace preflight --path "$HOME/wt-1" --owner agent-1 --base-ref refs/heads/main --target app.py > /dev/null
-echo 'print("hello")' > "$HOME/wt-1/app.py"
+"$AH" --project "$PWD" workspace create --purpose 'Verify the beginner isolated edit and retention workflow' --path "$WALK_ROOT/wt-1" --owner agent-1 --base main --task "$A" > /dev/null
+"$AH" --project "$PWD" workspace preflight --path "$WALK_ROOT/wt-1" --owner agent-1 --base-ref refs/heads/main --target app.py > /dev/null
+echo 'print("hello")' > "$WALK_ROOT/wt-1/app.py"
 step review-done
+test "$(python3 "$WALK_ROOT/wt-1/app.py")" = hello
+git -C "$WALK_ROOT/wt-1" add app.py
+git -C "$WALK_ROOT/wt-1" commit -qm 'Documented greeting change'
+git branch accepted-greeting "$(git -C "$WALK_ROOT/wt-1" rev-parse HEAD)"
+REVIEW_ON=$(python3 -c 'import datetime;print((datetime.date.today()+datetime.timedelta(days=7)).isoformat())')
+"$AH" --project "$PWD" workspace retain --path "$WALK_ROOT/wt-1" --owner agent-1 --completed --retain-ref refs/heads/accepted-greeting --reason 'Greeting verified and committed' --dependency 'Project integration review' --release-when 'Owner accepts integration and preserved evidence' --review-on "$REVIEW_ON" > /dev/null
+"$AH" --project "$PWD" workspace finish-check --path "$WALK_ROOT/wt-1" --owner agent-1 > /dev/null
 "$AH" --project "$PWD" cycle review "$A" --owner agent-1 --checks 'manual run prints hello' --summary 'greeting' > /dev/null
 "$AH" --project "$PWD" tasks done "$A" --owner agent-1 > /dev/null
 "$AH" --project "$PWD" tasks claim "$B" --owner agent-2 > /dev/null
@@ -57,5 +64,5 @@ step reports
 "$AH" --project "$PWD" context measure > /dev/null
 "$AH" --project "$PWD" update check --source "$SRC" > /dev/null
 step uninstall-preview
-python3 "$SRC"/install.py preview --operation uninstall --prefix "$HOME/.local/share/agentharbor" > /dev/null
+python3 "$SRC"/install.py preview --operation uninstall --prefix "$WALK_ROOT/.local/share/agentharbor" > /dev/null
 echo WALKTHROUGH_OK
