@@ -74,3 +74,5 @@ agent's work or delete unknown outputs to satisfy a check.
 See [CLI contracts](cli.md), [recovery](recovery.md) and
 [common problems](troubleshooting.md). Preserve refused/ambiguous state and report
 the specific missing dependency instead of inventing a bypass.
+
+Session cost: see [token economy](token-economy.md) for context-size habits.

@@ -28,6 +28,7 @@ Tasks, workspaces, documentation and safe maintenance for AI coding agents on sh
 - **Installing and using AgentHarbor:** [step-by-step getting started](docs/getting-started.md).
 - **Russian instructions:** [установка и начало работы](docs/quickstart-ru.md).
 - **Giving work to a coding agent:** [agent operating guide](docs/agent-guide.md).
+- **Keeping agent sessions cheap:** [token economy habits](docs/token-economy.md).
 - **Existing project:** [reviewed onboarding](docs/onboarding.md).
 - **Troubleshooting and recovery:** [common problems](docs/troubleshooting.md).
 
