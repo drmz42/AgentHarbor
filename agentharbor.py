@@ -613,6 +613,11 @@ def parser():
     gemini_import = usage.add_parser('import-gemini')
     gemini_import.add_argument('--gemini-dir', type=Path, default=Path.home() / '.gemini')
     gemini_import.add_argument('--days', type=int, choices=range(1, 366), default=30)
+    confab = commands.add_parser('confab').add_subparsers(dest='action', required=True)
+    local = confab.add_parser('local')
+    local.add_argument('--provider', choices=('claude-code', 'codex', 'opencode', 'cursor'), required=True)
+    local.add_argument('--days', type=int, choices=range(1, 31), default=7)
+    local.add_argument('--include-titles', action='store_true')
     commands.add_parser('context').add_subparsers(dest='action', required=True).add_parser('measure')
     upgrade = commands.add_parser('update').add_subparsers(dest='action', required=True).add_parser('check')
     upgrade.add_argument('--source', type=Path, required=True)
@@ -714,6 +719,9 @@ def main(argv=None):
             result = insights.import_codex(root, args.sessions_dir, args.days)
         elif args.command == 'usage':
             result = operator_reports.usage_report(root, database, args.days)
+        elif args.command == 'confab':
+            import confab_bridge
+            result = confab_bridge.local_sessions(args.provider, args.days, args.include_titles)
         elif args.command == 'context':
             import insights
             result = insights.context(root, database)
