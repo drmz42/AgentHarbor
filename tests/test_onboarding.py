@@ -27,6 +27,19 @@ class OnboardingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ah.onboarding_plan(self.root)
 
+    def test_economy_guidance_is_offered_without_overwriting_owner_contract(self):
+        contract = self.root / 'AGENTS.md'
+        contract.write_text('Owner instructions\n')
+        plan = ah.onboarding_plan(self.root)
+        ah.initialize(self.root, plan['review'])
+        candidate = self.root / '.agentharbor/template-candidates/AGENTS.md'
+        self.assertIn('Batch independent reads', candidate.read_text())
+        self.assertEqual(contract.read_text(), 'Owner instructions\n')
+        fresh = self.root / 'fresh'
+        fresh.mkdir()
+        ah.initialize(fresh)
+        self.assertEqual((fresh / 'AGENTS.md').read_bytes(), candidate.read_bytes())
+
     def test_stale_review_leaves_project_without_state(self):
         plan = ah.onboarding_plan(self.root)
         (self.root / 'AGENTS.md').write_text('New contract')

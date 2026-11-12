@@ -8,6 +8,7 @@ This starter must be adapted to the project owner's rules. It grants no access o
 - Known-path diagnosis: read that owner first. Other work: read the relevant row in [the project map](docs/agentharbor/project-map.md).
 - Read unchanged instructions once. Load only the skill needed for the task.
 - Search source with `rg`, excluding generated output, dependencies, logs and backups.
+- Batch independent reads and search large files before reading only relevant sections.
 - Keep command output bounded; quiet success and useful failure evidence.
 
 ## Work and preserve

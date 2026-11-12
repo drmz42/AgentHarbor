@@ -10,9 +10,8 @@ No saving is claimed for any habit below; measure your own sessions
 
 ## Habits
 
-- **Everything stays in context.** Each byte a tool prints is re-read by every
-  later request in the session. Cost grows with output size times the remaining
-  number of requests.
+- **Tool output can persist in context.** When retained, output may be sent
+  again in later requests; the actual cost depends on the client and caching.
 - **Batch independent tool calls** into one request instead of one request each.
 - **Edit with the edit tool**, not by rewriting large files through shell
   heredocs.
@@ -41,6 +40,13 @@ with an explicit override word for the rare full read. It must fail open on any
 error and must not weaken other guards. AgentHarbor's own hooks
 ([harness integration](harnesses.md)) do not include such a guard today; adding
 one is a runtime change that needs its own task, tests and review.
+
+The generic starter includes batching and selective reading for new projects.
+Existing owner instructions are preserved; use the reviewed
+[template upgrade](project-upgrades.md) to inspect changes. Operator-specific
+launchers, model choices, concurrency limits and host paths are not defaults:
+they depend on the operator and harness. Citation checking for delegated work
+is useful, but a generic verifier needs its own input and privacy design.
 
 ## Where this applies
 
