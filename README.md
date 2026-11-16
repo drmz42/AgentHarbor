@@ -29,6 +29,7 @@ Tasks, workspaces, documentation and safe maintenance for AI coding agents on sh
 - **Russian instructions:** [установка и начало работы](docs/quickstart-ru.md).
 - **Giving work to a coding agent:** [agent operating guide](docs/agent-guide.md).
 - **Keeping agent sessions cheap:** [token economy habits](docs/token-economy.md).
+- **Keeping an orchestrator agent responsive:** [worker isolation habits](docs/orchestrator-isolation.md).
 - **Existing project:** [reviewed onboarding](docs/onboarding.md).
 - **Troubleshooting and recovery:** [common problems](docs/troubleshooting.md).
 

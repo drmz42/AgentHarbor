@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add a documentation guide for keeping an orchestrator agent responsive (worker isolation, diagnosis, pause instead of kill). No code change.
+
 ## 0.1.1 — 2026-10-14 (private release)
 
 - Add exact historical v0.1.0-to-candidate installed upgrade, interrupted-update recovery and reviewed template-preservation acceptance on Python3.11-3.13.
