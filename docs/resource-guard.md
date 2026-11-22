@@ -75,6 +75,8 @@ scenario cover the new boundary; exact source-bound CI acceptance is separate.
 
 The queue is a cooperative per-user coordinator. Commands sharing that user can deliberately bypass it or manipulate their own cgroups. No workload outside AgentHarbor is claimed to be constrained. A continuously installed multi-user pressure-monitoring service remains future work.
 
+Workers that share an interactive orchestrator's cgroup can starve it; see [orchestrator isolation](orchestrator-isolation.md) for the separation habits.
+
 ## Validation evidence
 
 Disposable tests verify FIFO/concurrent admission, budgets, ancestor cgroup accounting, actual-limit gate refusal, literal arguments, backend refusal and interruption preservation. A local read-only gate smoke requested limits absent from the existing cgroup and returned 78 without executing its payload.

@@ -13,6 +13,7 @@
 | Review token is stale | Preview again and inspect the changed plan. Apply must use the same source, target and exact review. |
 | Update/uninstall refuses changed managed files | Preserve those files and inspect the original source and manifest. Use explicit [installer recovery](installation.md) for a supported interrupted operation. |
 | Guard cannot find a user manager/controller | Basic tasks/docs still work. Guard needs systemd 254+, a reachable user manager and usable cgroup v2 controllers; see [Resource Guard](resource-guard.md). Do not enable host services merely to silence the error. |
+| Long-lived agent session stops answering but its service is still active | Do not restart yet. Check cgroup `memory.pressure`, `memory.events` and swap use; see [orchestrator isolation](orchestrator-isolation.md). |
 | Browser cannot reach the task panel remotely | The panel binds loopback. Use the documented SSH tunnel and private project token in [web panel](web-panel.md). Do not expose it by changing the bind address or adding a public proxy. |
 
 Commands normally return JSON; use the exit status as well as the message.

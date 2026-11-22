@@ -6,6 +6,16 @@ This tracked document is the product implementation report; shared TODO owns tas
 It is not a GitHub Issue or independent task-closing authority. Keep it current when scope,
 validation, dependencies or readiness change; record exact candidate commits.
 
+## Token-economy maintenance — 2026-11-12
+
+The starter contract now suggests batching independent reads and searching large
+files before reading relevant sections. The token-economy guide records the
+single-session observation and distinguishes generic guidance from operator-
+specific launchers and policies; savings are unmeasured. Existing owner contracts
+remain preserved through reviewed onboarding and upgrades. A synthetic onboarding
+test covers both a new starter and an existing owner's private candidate.
+This is a source change, not a release or a claim of model-token savings.
+
 ## Goal and audience
 
 Build a productive, low-context-cost toolkit for AI-assisted projects on shared
