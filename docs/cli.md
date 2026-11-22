@@ -13,6 +13,7 @@ Invoke `python3 agentharbor.py --project PROJECT COMMAND`. Project selection pre
 | `tasks claim ID --owner NAME` | Claims an open task under a serialized transaction; competing claims fail |
 | `tasks done ID --owner NAME` | Completes a doing task only for its recorded owner; no reopening |
 | `tasks show ID` | Exact read-only task, owner/status, intent, dependencies and ten recent reviews; includes completed tasks; same payload as `cycle show ID` |
+| `tasks search QUERY [--reviews] [--days N] [--limit N]` | Bounded literal search of task titles or review text in the selected project; returns task metadata |
 | `tasks history [--limit N]` | Returns recent transition events |
 | `workspace create --path NEW_PATH --owner NAME [--base REF]` | Adds a locked detached worktree at the resolved local base commit |
 | `workspace list` | Reports at most 100 recorded workspaces; no remote fetch |
@@ -22,6 +23,8 @@ Invoke `python3 agentharbor.py --project PROJECT COMMAND`. Project selection pre
 | `tasks add --title TEXT [--why TEXT] [--success TEXT]` | Optional intent stored in additive `task_details`; see [work cycle](work-cycle.md) |
 | `cycle show ID`, `cycle review`, `cycle spec`, `cycle incident-open`, `cycle incident-close`, `cycle incidents` | Intent, review evidence, specs and incident reviews; see [work cycle](work-cycle.md) |
 | `handoff write`, `handoff latest` | Private handoff packets under `.agentharbor/handoffs/` |
+| `handoff latest --task ID [--days N] [--head SHA]` | Compact task handoff with optional age and Git commit filters |
+| `confab local --provider PROVIDER [--days N] [--limit N]` | Optional local provider session metadata; see [Confab Light](confab-light.md) |
 | `hook` | Harness hook event on stdin, decision JSON on stdout; always exits 0; see [harness integration](harnesses.md) |
 | `mcp serve` | Local stdio MCP server over the same CLI transactions |
 | `backup restore-test ID` | Copies a verified checkpoint into a throwaway project, runs the CLI (tasks, history, doctor) against it and removes it; the active project is untouched |

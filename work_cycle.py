@@ -17,6 +17,8 @@ import host_inventory
 
 TEXT_LIMIT = 2000
 SLUG = re.compile(r'[^a-z0-9]+')
+GIT_HEAD = re.compile(r'[0-9a-f]{40}(?:[0-9a-f]{24})?')
+TASK_SEARCH_ROWS = 200
 INCIDENT_SECTIONS = ('Impact', 'Timeline', 'Root cause', 'Detection', 'Fix', 'Prevention')
 
 
@@ -39,6 +41,37 @@ def tables(db):
 
 def has_table(db, name):
     return db.execute('SELECT 1 FROM sqlite_master WHERE name=?', (name,)).fetchone() is not None
+
+
+def search_tasks(db, query, limit, days, reviews):
+    query = bounded(query, 'Search term', 80).casefold()
+    since = int(time.time()) - days * 86400 if days else 0
+    if reviews:
+        rows = db.execute(
+            'SELECT t.id,t.title,t.status,r.created,r.summary,r.checks '
+            'FROM (SELECT id,created,summary,checks,seq FROM task_reviews ORDER BY seq DESC LIMIT ?) r '
+            'JOIN tasks t ON t.id=r.id WHERE r.created>=? ORDER BY r.seq DESC',
+            (TASK_SEARCH_ROWS, since),
+        ) if has_table(db, 'task_reviews') else ()
+        fields = ('summary', 'checks')
+    else:
+        rows = db.execute(
+            'SELECT id,title,status,created FROM tasks ORDER BY rowid DESC LIMIT ?', (TASK_SEARCH_ROWS,),
+        )
+        fields = ('title',)
+    matches = {}
+    for row in rows:
+        if row['created'] < since or row['id'] in matches:
+            continue
+        if any(query in row[field][:TEXT_LIMIT].casefold() for field in fields):
+            match = {'id': row['id'], 'title': row['title'][:120], 'status': row['status']}
+            if reviews or days:
+                match['matched_at'] = row['created']
+            matches[row['id']] = match
+            if len(matches) == limit:
+                break
+    budget_field = 'recent_review_budget' if reviews else 'recent_task_budget'
+    return {'tasks': list(matches.values()), budget_field: TASK_SEARCH_ROWS}
 
 
 def config(root):
@@ -253,7 +286,25 @@ def write_handoff(root, packet):
     return str(target.relative_to(root))
 
 
-def latest_handoff(root, task=None):
+def handoff_head(packet):
+    facts = packet.get('git')
+    head = facts.get('head') if isinstance(facts, dict) else None
+    return head if isinstance(head, str) and GIT_HEAD.fullmatch(head) else None
+
+
+def handoff_time(packet):
+    created = packet.get('created')
+    if isinstance(created, str) and len(created) <= 40:
+        try:
+            parsed = datetime.fromisoformat(created)
+            if parsed.tzinfo is not None:
+                return parsed.timestamp()
+        except (ValueError, OverflowError):
+            pass
+    return 0
+
+
+def latest_handoff(root, task=None, *, since=None, head=None):
     from agentharbor import confined
     directory = confined(root, '.agentharbor/handoffs')
     if not directory.exists():
@@ -272,6 +323,10 @@ def latest_handoff(root, task=None):
         except FileNotFoundError:
             continue  # An owner may have retired the packet during lookup.
         if task is not None and packet.get('task') != task:
+            continue
+        if since is not None and handoff_time(packet) < since:
+            continue
+        if head is not None and handoff_head(packet) != head:
             continue
         key = (modified, path.name)
         if latest_key is None or key > latest_key:
@@ -306,17 +361,20 @@ def read_packet(path):
 def handoff(root, args, database):
     if args.action == 'latest':
         if args.task is None:
+            if args.days or args.head is not None:
+                raise ValueError('Handoff time and Git filters require --task')
             return latest_handoff(root) or {'handoff': None}
         task = bounded(args.task, 'Task ID', 100)
-        packet = latest_handoff(root, task)
+        if args.head is not None and not GIT_HEAD.fullmatch(args.head):
+            raise ValueError('Expected a full Git commit ID')
+        since = time.time() - args.days * 86400 if args.days else None
+        packet = latest_handoff(root, task, since=since, head=args.head)
         if not packet:
             return {'handoff': None}
         lengths = {'created': 40, 'summary': 600, 'next': 300, 'blockers': 200}
         result = {field: value[:limit] for field, limit in lengths.items()
                   if isinstance(value := packet.get(field), str)}
-        facts = packet.get('git')
-        head = facts.get('head') if isinstance(facts, dict) else None
-        result['recorded_head'] = head if isinstance(head, str) and re.fullmatch(r'[0-9a-f]{40}(?:[0-9a-f]{24})?', head) else None
+        result['recorded_head'] = handoff_head(packet)
         return {'task': task, **result}
     packet = {'kind': 'manual', 'created': datetime.now(timezone.utc).isoformat(timespec='seconds'),
               'owner': bounded(args.owner, 'Owner', 200), 'task': bounded(args.task, 'Task', 100, False),

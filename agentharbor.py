@@ -202,15 +202,7 @@ def tasks(root, args):
             if args.action == 'show':
                 return work_cycle.details(db, args.id)
             if args.action == 'search':
-                query = work_cycle.bounded(args.query, 'Search term', 80).casefold()
-                rows = db.execute('SELECT id,title,status FROM tasks ORDER BY rowid DESC LIMIT 200')
-                matches = []
-                for row in rows:
-                    if query in row['title'].casefold():
-                        matches.append({'id': row['id'], 'title': row['title'][:120], 'status': row['status']})
-                        if len(matches) == args.limit:
-                            break
-                return {'tasks': matches, 'recent_task_budget': 200}
+                return work_cycle.search_tasks(db, args.query, args.limit, args.days, args.reviews)
             if args.action in ('list', 'history'):
                 if args.action == 'history':
                     rows = db.execute('SELECT * FROM events ORDER BY seq DESC LIMIT ?', (args.limit,))
@@ -492,6 +484,8 @@ def parser():
     search = t.add_parser('search')
     search.add_argument('query')
     search.add_argument('--limit', type=int, choices=range(1, 11), default=5)
+    search.add_argument('--days', type=int, choices=range(1, 366))
+    search.add_argument('--reviews', action='store_true')
     show = t.add_parser('show'); show.add_argument('id')
     for action in ('claim', 'done', 'release'):
         q = t.add_parser(action); q.add_argument('id'); q.add_argument('--owner', required=True)
@@ -592,7 +586,10 @@ def parser():
     close.add_argument('--path', required=True); close.add_argument('--owner', required=True)
     close.add_argument('--follow-up', default='')
     h = commands.add_parser('handoff').add_subparsers(dest='action', required=True)
-    h.add_parser('latest').add_argument('--task')
+    latest = h.add_parser('latest')
+    latest.add_argument('--task')
+    latest.add_argument('--days', type=int, choices=range(1, 366))
+    latest.add_argument('--head', help='Only return a note recorded at this full Git commit ID')
     note = h.add_parser('write')
     for name in ('owner', 'summary', 'next'):
         note.add_argument('--' + name, required=True)
@@ -628,7 +625,7 @@ def parser():
     gemini_import.add_argument('--days', type=int, choices=range(1, 366), default=30)
     confab = commands.add_parser('confab').add_subparsers(dest='action', required=True)
     local = confab.add_parser('local')
-    local.add_argument('--provider', choices=('claude-code', 'codex', 'gemini'), required=True)
+    local.add_argument('--provider', choices=('claude-code', 'codex', 'gemini', 'opencode'), required=True)
     local.add_argument('--days', type=int, choices=range(1, 31), default=7)
     local.add_argument('--limit', type=int, choices=range(1, 21), default=10)
     commands.add_parser('context').add_subparsers(dest='action', required=True).add_parser('measure')

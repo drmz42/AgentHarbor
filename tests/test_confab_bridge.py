@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -31,6 +32,7 @@ class TestConfabBridge(unittest.TestCase):
         self.codex = self.home / '.codex/sessions' / datetime.now(timezone.utc).strftime('%Y/%m/%d')
         self.digest = hashlib.sha256(os.fsencode(self.project)).hexdigest()
         self.gemini = self.home / '.gemini/tmp/app-a/chats'
+        self.opencode = self.home / '.local/share/opencode/opencode.db'
         env = {'HOME': str(self.home), 'PATH': '/usr/bin:/bin', 'PYTHONDONTWRITEBYTECODE': '1'}
         patch = mock.patch.dict(os.environ, env, clear=True)
         patch.start()
@@ -136,6 +138,91 @@ class TestConfabBridge(unittest.TestCase):
                                    env=env, capture_output=True, check=True, timeout=5)
         self.assertEqual(json.loads(completed.stdout)['sessions'], [])
         self.assertFalse((self.project / '.agentharbor').exists())
+
+    def open_opencode(self):
+        self.opencode.parent.mkdir(parents=True, exist_ok=True)
+        db = sqlite3.connect(self.opencode)
+        self.addCleanup(db.close)
+        return db
+
+    def test_opencode_prefers_v2_and_returns_only_exact_recent_metadata(self):
+        db = self.open_opencode()
+        now = int(time.time() * 1000) - 1000
+        db.execute('CREATE TABLE session (id TEXT, directory TEXT, time_updated INTEGER)')
+        db.execute('CREATE TABLE session_v2 (id TEXT, directory TEXT COLLATE NOCASE, time_updated INTEGER, title TEXT)')
+        db.execute('INSERT INTO session VALUES (?, ?, ?)', ('ses_legacy123', str(self.project), now))
+        cases = (
+            ('ses_current123', self.project, now),
+            ('ses_previous123', self.project, now - 5000),
+            ('ses_outdated123', self.project, now - 8 * 86400 * 1000),
+            ('ses_foreign123', self.other, now),
+            ('ses_casefold123', self.project.with_name('APP-A'), now),
+            ('ses_nested123', self.project / 'nested', now),
+            ('ses_future123', self.project, now + 60000),
+            ('ses_\x1bprivate', self.project, now),
+            ('ses_broken123', self.project, 'bad-date'),
+        )
+        db.executemany('INSERT INTO session_v2 VALUES (?, ?, ?, ?)',
+                       [(identity, str(directory), updated, 'private title') for identity, directory, updated in cases])
+        db.commit()
+        db.close()
+        before = self.opencode.read_bytes()
+        result = bridge.local_sessions(self.project, 'opencode', limit=1)
+        self.assertEqual(result['storage_status'], 'ok')
+        self.assertEqual([s['id'] for s in result['sessions']], ['ses_current123'])
+        self.assertTrue(result['more_matches'])
+        self.assertNotIn('private title', json.dumps(result))
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            self.assertEqual(list(pool.map(self.identities, ['opencode'] * 8)),
+                             [['ses_current123', 'ses_previous123']] * 8)
+        self.assertEqual(list(self.opencode.parent.iterdir()), [self.opencode])
+        self.assertEqual(self.opencode.read_bytes(), before)
+
+    def test_opencode_refuses_pending_wal_without_touching_sidecars(self):
+        db = self.open_opencode()
+        db.execute('PRAGMA journal_mode=WAL')
+        db.execute('CREATE TABLE session (id TEXT, directory TEXT, time_updated INTEGER)')
+        db.execute('INSERT INTO session VALUES (?, ?, ?)',
+                   ('ses_valid123', str(self.project), int(time.time() * 1000) - 1000))
+        db.commit()
+        before = {p.name: p.read_bytes() for p in self.opencode.parent.iterdir()}
+        result = bridge.local_sessions(self.project, 'opencode')
+        self.assertEqual(result['storage_status'], 'database_busy')
+        self.assertEqual(result['sessions'], [])
+        self.assertEqual({p.name: p.read_bytes() for p in self.opencode.parent.iterdir()}, before)
+        db.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+        self.assertEqual(self.identities('opencode'), ['ses_valid123'])
+
+    def test_opencode_bounds_storage_and_reports_unsupported_schema(self):
+        self.assertEqual(bridge.local_sessions(self.project, 'opencode')['storage_status'], 'storage_missing')
+        db = self.open_opencode()
+        db.execute('CREATE TABLE other (id TEXT)')
+        db.close()
+        self.assertEqual(bridge.local_sessions(self.project, 'opencode')['storage_status'], 'unsupported_schema')
+        with mock.patch.object(bridge, 'MAX_OPENCODE_DB_BYTES', 1):
+            result = bridge.local_sessions(self.project, 'opencode')
+            self.assertEqual(result['storage_status'], 'database_too_large')
+            self.assertTrue(result['scan_limited'])
+        with mock.patch.object(bridge, 'SECONDS', 0):
+            self.assertEqual(bridge.local_sessions(self.project, 'opencode')['storage_status'], 'scan_limit')
+        link = self.home / 'alias.db'
+        link.symlink_to(self.opencode)
+        with mock.patch.dict(os.environ, {'OPENCODE_DB': str(link)}):
+            self.assertEqual(bridge.local_sessions(self.project, 'opencode')['storage_status'], 'storage_unavailable')
+        with mock.patch.dict(os.environ, {bridge.DISABLE_ENV: '1'}), mock.patch.object(bridge, 'opencode_sessions') as scan:
+            self.assertFalse(bridge.local_sessions(self.project, 'opencode')['enabled'])
+            scan.assert_not_called()
+
+    def test_opencode_stops_expensive_query(self):
+        db = self.open_opencode()
+        db.execute('CREATE TABLE session (id TEXT, directory TEXT, time_updated INTEGER)')
+        db.executemany('INSERT INTO session VALUES (?, ?, ?)',
+                       [(f'ses_fixture{n}', str(self.other), int(time.time() * 1000)) for n in range(1000)])
+        db.commit()
+        with mock.patch.object(bridge, 'SQLITE_STEPS', 1000):
+            result = bridge.local_sessions(self.project, 'opencode')
+        self.assertEqual(result['storage_status'], 'scan_limit')
+        self.assertEqual(result['sessions'], [])
 
 
 if __name__ == '__main__':

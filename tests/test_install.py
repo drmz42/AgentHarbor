@@ -7,9 +7,11 @@ import shutil
 import http.client
 import selectors
 import signal
+import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -54,6 +56,23 @@ class InstallerTests(unittest.TestCase):
                                 check=True, capture_output=True, timeout=10)
         self.assertEqual(json.loads(result.stdout),
                          {'enabled': False, 'provider': 'gemini', 'sessions': []})
+        self.assertEqual(list(project.iterdir()), [])
+
+    def test_installed_launcher_reads_opencode_metadata(self):
+        self.apply()
+        project = self.base / 'project'
+        project.mkdir()
+        path = self.base / 'opencode-fixture.db'
+        identity = 'ses_installed123'
+        with contextlib.closing(sqlite3.connect(path)) as db, db:
+            db.execute('CREATE TABLE session (id TEXT, directory TEXT, time_updated INTEGER)')
+            db.execute('INSERT INTO session VALUES (?,?,?)', (identity, str(project), int(time.time() * 1000)))
+        command = [str(self.prefix / 'bin/agentharbor'), '--project', str(project),
+                   'confab', 'local', '--provider', 'opencode']
+        result = subprocess.run(command, env={'PATH': f'{Path(sys.executable).parent}:/usr/bin:/bin',
+                                               'HOME': str(self.base), 'OPENCODE_DB': str(path)},
+                                check=True, capture_output=True, timeout=10)
+        self.assertEqual([session['id'] for session in json.loads(result.stdout)['sessions']], [identity])
         self.assertEqual(list(project.iterdir()), [])
 
     def test_installed_doctor_reports_without_changing_project_state(self):
