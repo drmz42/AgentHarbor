@@ -126,7 +126,11 @@ class ProjectHookTests(unittest.TestCase):
         self.assertEqual(packet['doing'][0]['id'], task_id)
         context = self.hook({'hook_event_name': 'SessionStart'})['hookSpecificOutput']['additionalContext']
         self.assertIn(task_id, context)
-        self.assertIn('Latest handoff', context)
+        self.assertNotIn('Latest handoff', context)
+        self.assertNotIn(packet['summary'], context)
+        packets[0].write_bytes(b'invalid handoff')
+        self.assertIn(task_id, self.hook({'hook_event_name': 'SessionStart'})
+                      ['hookSpecificOutput']['additionalContext'])
         self.assertLessEqual(len(context), hooks.MAX_CONTEXT)
 
     def test_cli_entry_fails_open_on_garbage(self):

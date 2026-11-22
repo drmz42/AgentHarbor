@@ -111,6 +111,33 @@ class WorkCycleTests(unittest.TestCase):
         self.assertEqual(packet.stat().st_mode & 0o777, 0o600)
         self.assertEqual(self.call('handoff', 'latest')[1]['next'], 'Run tests')
 
+    def test_reuse_existing_task_and_select_only_its_compact_handoff(self):
+        old = self.call('tasks', 'add', '--title', 'Fehler Straße 100%')[1]['id']
+        self.call('tasks', 'claim', old, '--owner', 'claude')
+        self.call('tasks', 'done', old, '--owner', 'claude')
+        self.call('tasks', 'add', '--title', 'Unrelated follow-up')
+        matches = self.call('tasks', 'search', 'STRASSE 100%')[1]['tasks']
+        self.assertEqual(matches, [{'id': old, 'title': 'Fehler Straße 100%', 'status': 'done'}])
+        with contextlib.closing(sqlite3.connect(self.root / '.agentharbor/state.sqlite3')) as db:
+            db.executemany("INSERT INTO tasks VALUES (?, ?, 'open', NULL, 0)",
+                           [(f'AH-FIXTURE-{n}', 'Another item') for n in range(198)])
+            db.commit()
+        self.assertEqual(self.call('tasks', 'search', '100%')[1]['tasks'][0]['id'], old)
+        self.call('tasks', 'add', '--title', 'Outside recent window')
+        self.assertEqual(self.call('tasks', 'search', '100%')[1]['tasks'], [])
+
+        self.call('handoff', 'write', '--task', old, '--owner', 'claude',
+                  '--summary', 'x' * 900, '--next', 'Verify fix')
+        self.call('handoff', 'write', '--task', 'AH-UNRELATED', '--owner', 'other',
+                  '--summary', 'Unrelated investigation', '--next', 'Later')
+        selected = self.call('handoff', 'latest', '--task', old)[1]
+        self.assertEqual((selected['task'], selected['summary'], selected['next']),
+                         (old, 'x' * 600, 'Verify fix'))
+        self.assertNotIn('git', selected)
+        self.assertNotIn('Unrelated', json.dumps(selected))
+        self.assertEqual(self.call('handoff', 'latest', '--task', 'AH-NONE')[1], {'handoff': None})
+        self.assertEqual(self.call('handoff', 'latest')[1]['next'], 'Later')
+
     def test_distinct_owners_with_same_slug_preserve_both_handoffs(self):
         paths = []
         for owner in ('A B', 'A-B'):

@@ -253,44 +253,71 @@ def write_handoff(root, packet):
     return str(target.relative_to(root))
 
 
-def latest_handoff(root):
+def latest_handoff(root, task=None):
     from agentharbor import confined
     directory = confined(root, '.agentharbor/handoffs')
     if not directory.exists():
         return None
     if not directory.is_dir() or directory.stat().st_uid != os.getuid() or directory.stat().st_mode & 0o077:
         raise ValueError('Unsafe handoff directory')
-    files = []
+    latest = None
+    latest_key = None
     for index, path in enumerate(directory.iterdir()):
         if index >= 1000:
             raise ValueError('Handoff directory exceeds entry budget')
-        if path.suffix == '.json':
-            read_packet(path)
-            files.append(path)
-    files = sorted(files,
-                   key=lambda p: p.stat().st_mtime, reverse=True)[:1]
-    for path in files:
+        if path.suffix != '.json':
+            continue
         try:
-            return read_packet(path)
-        except ValueError:
-            return None
-    return None
+            packet, modified = packet_with_mtime(path)
+        except FileNotFoundError:
+            continue  # An owner may have retired the packet during lookup.
+        if task is not None and packet.get('task') != task:
+            continue
+        key = (modified, path.name)
+        if latest_key is None or key > latest_key:
+            latest, latest_key = packet, key
+    return latest
+
+
+def packet_with_mtime(path):
+    if path.is_symlink():
+        raise ValueError('Unsafe or oversized handoff file; preserved')
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as handle:
+        info = os.fstat(handle.fileno())
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+                or info.st_mode & 0o077 or info.st_nlink != 1 or info.st_size > 20000):
+            raise ValueError('Unsafe or oversized handoff file; preserved')
+        raw = handle.read(20001)
+    if len(raw) > 20000:
+        raise ValueError('Unsafe or oversized handoff file; preserved')
+    try:
+        value = json.loads(raw)
+    except (ValueError, RecursionError):
+        raise ValueError('Invalid handoff packet') from None
+    if not isinstance(value, dict):
+        raise ValueError('Invalid handoff packet')
+    return value, info.st_mtime_ns
 
 
 def read_packet(path):
-    info = path.lstat()
-    if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
-            or info.st_mode & 0o077 or info.st_nlink != 1 or info.st_size > 20000):
-        raise ValueError('Unsafe or oversized handoff file; preserved')
-    value = json.loads(path.read_bytes())
-    if not isinstance(value, dict):
-        raise ValueError('Invalid handoff packet')
-    return value
+    return packet_with_mtime(path)[0]
 
 
 def handoff(root, args, database):
     if args.action == 'latest':
-        return latest_handoff(root) or {'handoff': None}
+        if args.task is None:
+            return latest_handoff(root) or {'handoff': None}
+        task = bounded(args.task, 'Task ID', 100)
+        packet = latest_handoff(root, task)
+        if not packet:
+            return {'handoff': None}
+        lengths = {'created': 40, 'summary': 600, 'next': 300, 'blockers': 200}
+        result = {field: value[:limit] for field, limit in lengths.items()
+                  if isinstance(value := packet.get(field), str)}
+        facts = packet.get('git')
+        head = facts.get('head') if isinstance(facts, dict) else None
+        result['recorded_head'] = head if isinstance(head, str) and re.fullmatch(r'[0-9a-f]{40}(?:[0-9a-f]{24})?', head) else None
+        return {'task': task, **result}
     packet = {'kind': 'manual', 'created': datetime.now(timezone.utc).isoformat(timespec='seconds'),
               'owner': bounded(args.owner, 'Owner', 200), 'task': bounded(args.task, 'Task', 100, False),
               'summary': bounded(args.summary, 'Summary'), 'next': bounded(args.next, 'Next action'),
