@@ -590,6 +590,10 @@ def parser():
     secrets = commands.add_parser('secrets').add_subparsers(dest='action', required=True)
     scan = secrets.add_parser('scan'); scan.add_argument('--staged', action='store_true')
     scan.add_argument('--path', action='append')
+    registry = secrets.add_parser('inventory')
+    registry.add_argument('--root', action='append', help='directory to walk (repeatable; default: common host roots)')
+    registry.add_argument('--map', type=Path, help='reviewed secrets map (JSON, paths only)')
+    registry.add_argument('--state', type=Path, help='private file remembering reported paths (needs --map)')
     commands.add_parser('githooks').add_subparsers(dest='action', required=True).add_parser('install')
     githook = commands.add_parser('githook')
     githook.add_argument('kind', choices=('pre-commit', 'pre-push'))
@@ -690,6 +694,11 @@ def main(argv=None):
             result = work_cycle.handoff(root, args, database)
         elif args.command == 'docs':
             result = documentation(root)
+        elif args.command == 'secrets' and args.action == 'inventory':
+            import secret_registry
+            if args.state is not None and args.map is None:
+                raise ValueError('--state needs --map')
+            result = secret_registry.inventory(args.root, args.map, args.state)
         elif args.command in ('secrets', 'githooks'):
             import secret_guard
             result = secret_guard.execute(root, args)

@@ -6,6 +6,18 @@ This tracked document is the product implementation report; shared TODO owns tas
 It is not a GitHub Issue or independent task-closing authority. Keep it current when scope,
 validation, dependencies or readiness change; record exact candidate commits.
 
+## Secrets registry — 2026-11-23
+
+`secrets inventory` (module `secret_registry.py`) finds secret-looking files on a
+host by name, never opening them, and compares them with a reviewed paths-only
+secrets map (restore classes escrow, backup, reissue, offline, external, stale).
+It reports unregistered and missing files; `--state` keeps a private list so a
+daily timer reports each new file once. The operator's own deployment proved the
+idea first (registry-driven escrow plus a daily scan on two hosts); only the
+generic, read-only part is here: no SSH, escrow, upload or deletion. Seven
+synthetic tests cover names, links, pruning, first-match coverage, map
+validation and the CLI. This is a source change, not a release.
+
 ## Token-economy maintenance — 2026-11-12
 
 The starter contract now suggests batching independent reads and searching large

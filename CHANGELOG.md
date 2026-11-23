@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add `secrets inventory`: a read-only host secrets registry that finds secret-looking files by name (never opening them) and, with a reviewed paths-only secrets map, reports unregistered and missing files per restore class; `--state` reports only first-time findings.
 - Add a documentation guide for keeping an orchestrator agent responsive (worker isolation, diagnosis, pause instead of kill). No code change.
 
 ## 0.1.1 — 2026-10-14 (private release)
