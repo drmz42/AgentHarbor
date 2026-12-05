@@ -17,6 +17,20 @@ import install as installer
 
 
 class InstallerTests(unittest.TestCase):
+    def test_modules_cover_every_local_import_of_installed_files(self):
+        import ast
+        root = Path(installer.__file__).resolve().parent
+        local = {path.stem for path in root.glob('*.py')}
+        missing = set()
+        for module in installer.MODULES:
+            if not module.endswith('.py'):
+                continue
+            for node in ast.walk(ast.parse((root / module).read_text())):
+                names = [alias.name for alias in node.names] if isinstance(node, ast.Import) else \
+                    [node.module] if isinstance(node, ast.ImportFrom) and node.module and node.level == 0 else []
+                missing |= {name.split('.')[0] + '.py' for name in names if name.split('.')[0] in local}
+        self.assertEqual(sorted(missing - set(installer.MODULES)), [])
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
