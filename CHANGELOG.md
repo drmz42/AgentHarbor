@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add `waste snapshot` and `waste digest`: an optional weekly report built from `codeburn optimize --json` (report only, never `--apply`) with per-account snapshots, week-over-week comparison and a text/Markdown digest. See `docs/token-waste.md`.
 - Add `secrets inventory`: a read-only host secrets registry that finds secret-looking files by name (never opening them) and, with a reviewed paths-only secrets map, reports unregistered and missing files per restore class; `--state` reports only first-time findings.
 - Add a documentation guide for keeping an orchestrator agent responsive (worker isolation, diagnosis, pause instead of kill). No code change.
 

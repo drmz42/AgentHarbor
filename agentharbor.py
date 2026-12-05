@@ -17,6 +17,7 @@ import uuid
 import resource_guard
 import host_inventory
 import inventory_schedule
+import token_waste
 import workspace_lifecycle
 import web_panel
 import maintenance
@@ -594,6 +595,7 @@ def parser():
     registry.add_argument('--root', action='append', help='directory to walk (repeatable; default: common host roots)')
     registry.add_argument('--map', type=Path, help='reviewed secrets map (JSON, paths only)')
     registry.add_argument('--state', type=Path, help='private file remembering reported paths (needs --map)')
+    token_waste.configure(commands.add_parser('waste').add_subparsers(dest='action', required=True))
     commands.add_parser('githooks').add_subparsers(dest='action', required=True).add_parser('install')
     githook = commands.add_parser('githook')
     githook.add_argument('kind', choices=('pre-commit', 'pre-push'))
@@ -694,6 +696,8 @@ def main(argv=None):
             result = work_cycle.handoff(root, args, database)
         elif args.command == 'docs':
             result = documentation(root)
+        elif args.command == 'waste':
+            result = token_waste.execute(args)
         elif args.command == 'secrets' and args.action == 'inventory':
             import secret_registry
             if args.state is not None and args.map is None:
