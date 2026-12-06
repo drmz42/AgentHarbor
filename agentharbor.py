@@ -17,6 +17,7 @@ import uuid
 import resource_guard
 import host_inventory
 import inventory_schedule
+import token_waste
 import workspace_lifecycle
 import web_panel
 import maintenance
@@ -437,6 +438,7 @@ def parser():
     for name in ('owner', 'reason', 'release-when', 'review-on'):
         checkpoint.add_argument('--' + name, required=True)
     waste = commands.add_parser('waste').add_subparsers(dest='action', required=True)
+    token_waste.configure(waste)
     sessions = waste.add_parser('sessions')
     sessions.add_argument('--days', type=int, choices=range(1, 366), default=7)
     from insights import MAX_SESSION_FILES
@@ -660,7 +662,7 @@ def main(argv=None):
             root = harness_hooks.project_root(str(root)) or root
         return mcp_server.serve(root)
     try:
-        if args.command == 'waste':
+        if args.command == 'waste' and args.action == 'sessions':
             import waste_sessions
             try:
                 result = waste_sessions.sessions(args.claude_dir, args.codex_dir, args.days, args.top)
@@ -708,6 +710,8 @@ def main(argv=None):
             result = work_cycle.handoff(root, args, database)
         elif args.command == 'docs':
             result = documentation(root)
+        elif args.command == 'waste':
+            result = token_waste.execute(args)
         elif args.command == 'secrets' and args.action == 'inventory':
             import secret_registry
             if args.state is not None and args.map is None:
