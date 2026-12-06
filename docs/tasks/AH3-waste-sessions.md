@@ -108,7 +108,14 @@ workspace setup reproduction returns generic `FileNotFoundError`. No runtime
 gates or out-of-scope files were changed to bypass these failures. Re-running
 the 17 waste-session tests passed. Full-suite acceptance remains open; failure
 logs and an xhigh request are retained outside Git in the box `.out` directory.
-No DONE marker or successful audit is claimed.
+That earlier session did not create DONE or run the final audit.
+
+Continuation verification (2026-12-06): the caller explicitly assigns full-suite
+acceptance to the host and requires only the focused checks in this box.
+`python3 -B -m unittest tests/test_waste_sessions.py -q` passed 17 tests;
+`python3 -B -m unittest tests/test_web_panel.py -q` passed 8 tests;
+`git diff --check` passed. The full suite was not rerun. These focused results
+do not resolve the historical full-suite failures or establish release acceptance.
 
 SHA-256 of tested inputs at checkpoint `25c3101`:
 
