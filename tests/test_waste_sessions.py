@@ -192,10 +192,6 @@ class WasteSessionsTests(unittest.TestCase):
         self.assertEqual([r['id'] for r in self.report()], ['aaaaaaaa', 'bbbbbbbb'])
 
 
-if __name__ == '__main__':
-    unittest.main()
-
-
 class WasteIntegrationTests(unittest.TestCase):
     def test_cli_defaults_overrides_validation_and_preservation(self):
         import contextlib
@@ -290,3 +286,7 @@ class WasteIntegrationTests(unittest.TestCase):
                 server.shutdown()
                 server.server_close()
                 thread.join(timeout=5)
+
+
+if __name__ == '__main__':
+    unittest.main()
