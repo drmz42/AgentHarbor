@@ -436,6 +436,14 @@ def parser():
     checkpoint = backups.add_parser('create')
     for name in ('owner', 'reason', 'release-when', 'review-on'):
         checkpoint.add_argument('--' + name, required=True)
+    waste = commands.add_parser('waste').add_subparsers(dest='action', required=True)
+    sessions = waste.add_parser('sessions')
+    sessions.add_argument('--days', type=int, choices=range(1, 366), default=7)
+    from insights import MAX_SESSION_FILES
+    sessions.add_argument('--top', type=int, choices=range(1, MAX_SESSION_FILES + 1), default=10)
+    sessions.add_argument('--claude-dir', type=Path)
+    sessions.add_argument('--codex-dir', '--sessions-dir', dest='codex_dir', type=Path)
+    sessions.add_argument('--json', action='store_true', help='JSON output (also the default)')
     web = commands.add_parser('web').add_subparsers(dest='action', required=True)
     web.add_parser('init')
     serve = web.add_parser('serve')
@@ -652,7 +660,13 @@ def main(argv=None):
             root = harness_hooks.project_root(str(root)) or root
         return mcp_server.serve(root)
     try:
-        if args.command == 'init':
+        if args.command == 'waste':
+            import waste_sessions
+            try:
+                result = waste_sessions.sessions(args.claude_dir, args.codex_dir, args.days, args.top)
+            except (ValueError, OSError, OverflowError):
+                raise ValueError('Session report unavailable; inspect local inputs') from None
+        elif args.command == 'init':
             result = initialize(root)
         elif args.command == 'onboard':
             if args.action in ('preview-recover', 'recover'):

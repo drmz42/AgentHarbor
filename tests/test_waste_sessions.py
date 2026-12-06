@@ -194,3 +194,99 @@ class WasteSessionsTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class WasteIntegrationTests(unittest.TestCase):
+    def test_cli_defaults_overrides_validation_and_preservation(self):
+        import contextlib
+        import io
+        import agentharbor as ah
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            cl = root / '.claude/projects'
+            cx = root / '.codex/sessions'
+            cl.mkdir(parents=True)
+            cx.mkdir(parents=True)
+            recent = datetime.now(timezone.utc).isoformat()
+            (cl / 'fixture.jsonl').write_text(json.dumps(claude(timestamp=recent)))
+            before = {str(p.relative_to(root)): p.read_bytes() for p in root.rglob('*') if p.is_file()}
+            def run(options):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    code = ah.main(['--project', str(root), 'waste', 'sessions', *options])
+                self.assertEqual(code, 0)
+                self.assertNotIn(CANARY, out.getvalue())
+                self.assertNotIn(str(root), out.getvalue())
+                return json.loads(out.getvalue())
+            with patch.dict('os.environ', {'HOME': str(root)}):
+                self.assertEqual(len(run([])), 1)
+                self.assertEqual(run(['--json'])[0]['id'], 'abcdef01')
+            self.assertEqual(len(run(['--claude-dir', str(cl), '--codex-dir', str(cx),
+                                      '--days', '1', '--top', '1'])), 1)
+            self.assertEqual(run(['--claude-dir', str(cx), '--sessions-dir', str(cx)]), [])
+            for option in (['--days', '0'], ['--days', 'nan'], ['--top', '2001'], ['--top', '-1']):
+                with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                    ah.main(['waste', 'sessions', *option])
+            after = {str(p.relative_to(root)): p.read_bytes() for p in root.rglob('*') if p.is_file()}
+            self.assertEqual(before, after)
+
+    def test_http_authenticated_read_only_bounds_and_errors(self):
+        import agentharbor as ah
+        import web_panel as web
+        import threading
+        import http.client
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            ah.initialize(root)
+            web.initialize(root, ah.confined, ah.database)
+            token_value = (root / '.agentharbor/web-token').read_text().strip()
+            server = web.make_server(root, 0, ah.confined, ah.database, ah.tasks)
+            thread = threading.Thread(target=server.serve_forever, kwargs={'poll_interval': .01})
+            thread.start()
+            def request(query='', method='GET', auth=True, extra=None):
+                conn = http.client.HTTPConnection('127.0.0.1', server.server_port, timeout=5)
+                try:
+                    headers = {'Authorization': 'Bearer ' + token_value} if auth else {}
+                    headers.update(extra or {})
+                    conn.request(method, '/api/waste/sessions' + query, headers=headers)
+                    response = conn.getresponse()
+                    return response.status, response.read()
+                finally:
+                    conn.close()
+            try:
+                before = {str(p.relative_to(root)): p.read_bytes() for p in root.rglob('*') if p.is_file()}
+                with patch.object(ws, 'sessions', return_value=[]) as reader:
+                    self.assertEqual(request(auth=False)[0], 401)
+                    reader.assert_not_called()
+                    self.assertEqual(request(), (200, b'[]'))
+                    reader.assert_called_once_with(days=7, top=10)
+                    self.assertEqual(request('?days=1&top=2')[0], 200)
+                    reader.assert_called_with(days=1, top=2)
+                    for query in ('?days=0', '?top=2001', '?days=nan', '?top=', '?top=1&top=2',
+                                  '?claude_dir=/private', '?days=1&', '?days=%FF', '?'+ 'x'*257):
+                        self.assertEqual(request(query)[0], 400, query)
+                    for method in ('POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'):
+                        self.assertIn(request(method=method)[0], (404, 501))
+                    self.assertEqual(request(extra={'Origin': 'http://invalid.example'})[0], 403)
+                    self.assertEqual(request(extra={'Host': 'invalid.example'})[0], 403)
+                with patch.object(ws, 'sessions', side_effect=OSError('/private/' + CANARY)):
+                    code, raw = request()
+                    self.assertEqual(code, 409)
+                    self.assertNotIn(CANARY.encode(), raw)
+                cl = root / 'synthetic'
+                cl.mkdir()
+                (cl / 'fixture.jsonl').write_text(json.dumps(claude(timestamp=datetime.now(timezone.utc).isoformat())))
+                actual = ws.sessions
+                with patch.object(ws, 'sessions', side_effect=lambda **kw: actual(cl, cl, **kw)):
+                    code, raw = request('?top=1')
+                    self.assertEqual(code, 200)
+                    self.assertEqual(json.loads(raw)[0]['id'], 'abcdef01')
+                    self.assertNotIn(CANARY.encode(), raw)
+                    self.assertNotIn(str(root).encode(), raw)
+                after = {str(p.relative_to(root)): p.read_bytes() for p in root.rglob('*')
+                         if p.is_file() and cl not in p.parents}
+                self.assertEqual(before, after)
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join(timeout=5)

@@ -111,6 +111,25 @@ def task_page(root, query, token, database):
     return {'items': items, 'next_cursor': next_cursor, 'filters': scope, 'snapshot': False}
 
 
+def waste_page(query):
+    # Paths are deliberately not accepted over HTTP.
+    if len(query) > 256:
+        raise ValueError('Query exceeds budget')
+    parameters = parse_qs(query, keep_blank_values=True, strict_parsing=True,
+                          max_num_fields=2, encoding='utf-8', errors='strict')
+    if set(parameters) - {'days', 'top'} or any(len(v) != 1 for v in parameters.values()):
+        raise ValueError('Unsupported or duplicate parameter')
+    values = {}
+    from insights import MAX_SESSION_FILES
+    for name, default, maximum in (('days', '7', 365), ('top', '10', MAX_SESSION_FILES)):
+        value = parameters.get(name, [default])[0]
+        if not re.fullmatch(r'[0-9]{1,4}', value) or not 1 <= int(value) <= maximum:
+            raise ValueError('Invalid report bounds')
+        values[name] = int(value)
+    import waste_sessions
+    return waste_sessions.sessions(**values)
+
+
 class PanelServer(HTTPServer):
     def get_request(self):
         connection, address = super().get_request()
@@ -169,6 +188,14 @@ def make_server(root, port, confined, database, tasks):
                     self.send(200, ui, html=True)
                 return
             if not self.allowed():
+                return
+            if urlsplit(self.path).path == '/api/waste/sessions':
+                try:
+                    self.send(200, waste_page(urlsplit(self.path).query))
+                except ValueError:
+                    self.send(400, {'error': 'Invalid session report query'})
+                except (OSError, OverflowError):
+                    self.send(409, {'error': 'Session report unavailable; inspect local inputs'})
                 return
             if urlsplit(self.path).path == '/api/tasks/page':
                 try:
