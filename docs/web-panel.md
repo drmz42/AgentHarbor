@@ -70,3 +70,18 @@ added before the current position or changing state can alter later pages. Refre
 filter changes and task transitions restart at the first page. The database query
 has a two-second SQLite instruction deadline; this is not a host resource guard.
 Failed page requests preserve the rendered board and require refresh/retry.
+
+## Token spend
+
+The Token spend page reads authenticated `GET /api/waste/sessions`, using local
+Claude/Codex default roots. Optional `days=7` (1–365) and `top=10` (1–2000)
+are the only query parameters; duplicates, paths and malformed queries return
+400. Missing transcripts return `[]`; unavailable reads return a generic 409.
+The existing loopback Host, origin and project-token checks apply. There is no
+report write route or new listener. Protocol errors use generic JSON without
+reflecting request text. No remote host or session is contacted.
+
+The array uses the exact [CLI report fields](cli.md#session-token-proxy).
+“Spend” means a ranked token proxy, not measured currency or billing. Metadata
+is filtered; private local transcripts are never served. Limits, accounting
+heuristics and deferred release work are recorded in [AH3](tasks/AH3-waste-sessions.md).

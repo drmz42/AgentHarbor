@@ -13,6 +13,8 @@ otherwise a strictly greater than 50% context drop counts as a compaction.
 Readers return only allowlisted fields. IDs with a conventional hex/UUID shape
 use their first eight characters; all others are hashed. Models outside known
 public model-name shapes are replaced with 'unknown'. No filenames are emitted.
+This is a token proxy, not currency cost or billing reconciliation. Truncated
+IDs can collide; rows are grouped by full identity and tool before truncation.
 """
 import hashlib
 import json

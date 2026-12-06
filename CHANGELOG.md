@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add bounded, read-only `waste sessions` token-proxy reports and the local Token spend panel; filter private transcript metadata and suppress reflected HTTP error text. Currency billing and release integration remain deferred.
+
 - Add `secrets inventory`: a read-only host secrets registry that finds secret-looking files by name (never opening them) and, with a reviewed paths-only secrets map, reports unregistered and missing files per restore class; `--state` reports only first-time findings.
 - Add a documentation guide for keeping an orchestrator agent responsive (worker isolation, diagnosis, pause instead of kill). No code change.
 

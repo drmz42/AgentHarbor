@@ -96,3 +96,21 @@ upgrade. Database/schema/restore/host operations are excluded. See
 [project upgrades](project-upgrades.md).
 
 `guard preview-recover ID` / `guard recover ID --review TOKEN` implement the journaled pre-dispatch recovery contract in [Resource Guard](resource-guard.md#journaled-recovery-before-dispatch).
+
+## Session token proxy
+
+`waste sessions [--days 7] [--top 10] [--json]` returns a JSON array, including
+without `--json`. Days must be an integer 1–365, top 1–2000. Override local
+inputs with `--claude-dir DIR` and `--codex-dir DIR` (`--sessions-dir` is an
+alias); defaults are `~/.claude/projects` and `~/.codex/sessions`.
+Missing inputs produce an empty report. No project initialization is required.
+
+Rows contain exactly `id`, `tool`, `model`, `calls`, `peak_context`,
+`compactions`, `total_uncached_output_tokens`, `first_timestamp`,
+`last_timestamp`. Ranking uses uncached input plus output (Claude cache writes
+included), not money. IDs are shortened hex identities or hashes; unknown model
+names become `unknown`. Content, paths, cwd, branches and projects are excluded.
+The inclusive UTC event window ignores mtimes and excludes invalid timestamps,
+future events and Claude sidechains. Reads are bounded to 2000 candidate JSONL
+files total and 64 MiB per file; symlinks are skipped. Reports can be incomplete.
+See [resolved accounting and limitations](tasks/AH3-waste-sessions.md).

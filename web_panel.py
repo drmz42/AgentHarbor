@@ -152,6 +152,10 @@ def make_server(root, port, confined, database, tasks):
         def log_message(self, *_):
             pass  # Headers, task titles and tokens never enter access logs.
 
+        def send_error(self, code, message=None, explain=None):
+            # BaseHTTPRequestHandler otherwise reflects hostile request text.
+            self.send(code, {'error': 'HTTP request refused'})
+
         def send(self, code, value, html=False):
             data = value if html else json.dumps(value, ensure_ascii=False).encode()
             self.send_response(code)

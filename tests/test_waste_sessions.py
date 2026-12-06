@@ -11,6 +11,32 @@ import waste_sessions as ws
 NOW = datetime(2026, 12, 5, 12, tzinfo=timezone.utc)
 STAMP = '2026-12-05T10:00:00Z'
 CANARY = 'CANARY_NOT_A_VALUE_7f3a'
+PRIVATE = (CANARY, '/private/secret-path', 'secret-cwd', 'secret-branch', 'secret-project')
+KEYS = {'id', 'tool', 'model', 'calls', 'peak_context', 'compactions',
+        'total_uncached_output_tokens', 'first_timestamp', 'last_timestamp'}
+
+
+def plant(root):
+    # Owner files and existing state must survive reporting byte-for-byte.
+    for name in ('owner.txt', 'AGENTS.md', '.agentharbor/config.json',
+                 '.agentharbor/tasks.db', 'templates/owner.md'):
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if not path.exists():
+            path.write_text(CANARY)
+
+
+def hostile(recent):
+    row = claude(timestamp=recent, sessionId='/private/secret-path',
+                 cwd='secret-cwd', branch='secret-branch', project='secret-project')
+    row['message']['model'] = ' '.join(PRIVATE)
+    row['message']['content'] = list(PRIVATE)
+    return row
+
+
+def assert_private(test, output):
+    for value in PRIVATE:
+        test.assertNotIn(value, output)
 
 
 def claude(inp=100, out=10, cached=0, write=0, **extra):
@@ -204,25 +230,34 @@ class WasteIntegrationTests(unittest.TestCase):
             cl.mkdir(parents=True)
             cx.mkdir(parents=True)
             recent = datetime.now(timezone.utc).isoformat()
-            (cl / 'fixture.jsonl').write_text(json.dumps(claude(timestamp=recent)))
+            (cl / 'fixture.jsonl').write_text(json.dumps(hostile(recent)))
+            plant(root)
             before = {str(p.relative_to(root)): p.read_bytes() for p in root.rglob('*') if p.is_file()}
             def run(options):
-                out = io.StringIO()
-                with contextlib.redirect_stdout(out):
+                out, err = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                     code = ah.main(['--project', str(root), 'waste', 'sessions', *options])
                 self.assertEqual(code, 0)
-                self.assertNotIn(CANARY, out.getvalue())
+                assert_private(self, out.getvalue() + err.getvalue())
+                for row in json.loads(out.getvalue()):
+                    self.assertEqual(set(row), KEYS)
                 self.assertNotIn(str(root), out.getvalue())
                 return json.loads(out.getvalue())
             with patch.dict('os.environ', {'HOME': str(root)}):
                 self.assertEqual(len(run([])), 1)
-                self.assertEqual(run(['--json'])[0]['id'], 'abcdef01')
+                self.assertRegex(run(['--json'])[0]['id'], r'^[a-f0-9]{8}$')
             self.assertEqual(len(run(['--claude-dir', str(cl), '--codex-dir', str(cx),
                                       '--days', '1', '--top', '1'])), 1)
             self.assertEqual(run(['--claude-dir', str(cx), '--sessions-dir', str(cx)]), [])
             for option in (['--days', '0'], ['--days', 'nan'], ['--top', '2001'], ['--top', '-1']):
                 with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                     ah.main(['waste', 'sessions', *option])
+            with patch.object(ws, 'sessions', side_effect=OSError(' '.join(PRIVATE))):
+                out, err = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    self.assertEqual(ah.main(['waste', 'sessions']), 1)
+                assert_private(self, out.getvalue() + err.getvalue())
+                self.assertEqual(set(json.loads(out.getvalue())), {'error', 'command'})
             after = {str(p.relative_to(root)): p.read_bytes() for p in root.rglob('*') if p.is_file()}
             self.assertEqual(before, after)
 
@@ -235,6 +270,7 @@ class WasteIntegrationTests(unittest.TestCase):
             root = Path(directory)
             ah.initialize(root)
             web.initialize(root, ah.confined, ah.database)
+            plant(root)
             token_value = (root / '.agentharbor/web-token').read_text().strip()
             server = web.make_server(root, 0, ah.confined, ah.database, ah.tasks)
             thread = threading.Thread(target=server.serve_forever, kwargs={'poll_interval': .01})
@@ -246,7 +282,9 @@ class WasteIntegrationTests(unittest.TestCase):
                     headers.update(extra or {})
                     conn.request(method, '/api/waste/sessions' + query, headers=headers)
                     response = conn.getresponse()
-                    return response.status, response.read()
+                    body = response.read()
+                    assert_private(self, repr(response.getheaders()) + body.decode())
+                    return response.status, body
                 finally:
                     conn.close()
             try:
@@ -259,9 +297,9 @@ class WasteIntegrationTests(unittest.TestCase):
                     self.assertEqual(request('?days=1&top=2')[0], 200)
                     reader.assert_called_with(days=1, top=2)
                     for query in ('?days=0', '?top=2001', '?days=nan', '?top=', '?top=1&top=2',
-                                  '?claude_dir=/private', '?days=1&', '?days=%FF', '?'+ 'x'*257):
+                                  '?claude_dir=/private/secret-path', '?secret-project=' + CANARY, '?days=1&', '?days=%FF', '?'+ 'x'*257):
                         self.assertEqual(request(query)[0], 400, query)
-                    for method in ('POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'):
+                    for method in ('POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', CANARY):
                         self.assertIn(request(method=method)[0], (404, 501))
                     self.assertEqual(request(extra={'Origin': 'http://invalid.example'})[0], 403)
                     self.assertEqual(request(extra={'Host': 'invalid.example'})[0], 403)
@@ -271,12 +309,12 @@ class WasteIntegrationTests(unittest.TestCase):
                     self.assertNotIn(CANARY.encode(), raw)
                 cl = root / 'synthetic'
                 cl.mkdir()
-                (cl / 'fixture.jsonl').write_text(json.dumps(claude(timestamp=datetime.now(timezone.utc).isoformat())))
+                (cl / 'fixture.jsonl').write_text(json.dumps(hostile(datetime.now(timezone.utc).isoformat())))
                 actual = ws.sessions
                 with patch.object(ws, 'sessions', side_effect=lambda **kw: actual(cl, cl, **kw)):
                     code, raw = request('?top=1')
                     self.assertEqual(code, 200)
-                    self.assertEqual(json.loads(raw)[0]['id'], 'abcdef01')
+                    self.assertEqual(set(json.loads(raw)[0]), KEYS)
                     self.assertNotIn(CANARY.encode(), raw)
                     self.assertNotIn(str(root).encode(), raw)
                 after = {str(p.relative_to(root)): p.read_bytes() for p in root.rglob('*')
