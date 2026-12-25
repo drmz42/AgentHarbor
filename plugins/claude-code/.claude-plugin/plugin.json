@@ -1,6 +1,6 @@
 {
   "name": "agentharbor",
-  "version": "0.2.0-rc.3",
+  "version": "0.2.0-rc.4",
   "description": "Coordinate AI agents on one project: tasks with intent and review evidence, reserved edit scopes, isolated worktrees, destructive-command guard and automatic handoffs. Requires an installed AgentHarbor runtime.",
   "author": {"name": "AgentHarbor"},
   "license": "MIT",
