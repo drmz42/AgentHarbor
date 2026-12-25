@@ -6,6 +6,18 @@ This tracked document is the product implementation report; shared TODO owns tas
 It is not a GitHub Issue or independent task-closing authority. Keep it current when scope,
 validation, dependencies or readiness change; record exact candidate commits.
 
+## Release candidate 0.2.0-rc.1 — 2026-12-25
+
+The integration candidate adds the optional shared TODO, disk and cleanup
+bridge, operator-managed task scratch and structured AstraBooster evidence.
+The Confab integration adds project-scoped local session discovery, task
+search, selected handoffs and reviewed installer rollback. `d3aa0fa` passed 387
+local tests. The combined source before the version bump passed 408 tests.
+The installed shared tools returned disk and cleanup reports; an empty
+box-safe queue and private scratch allocation were also exercised live.
+The public export has its own root commit and stays subject to exact CI and
+owner approval. The read-only Actions route returned HTTP 401.
+
 ## Secrets registry — 2026-11-23
 
 `secrets inventory` (module `secret_registry.py`) finds secret-looking files on a
