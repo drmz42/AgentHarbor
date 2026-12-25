@@ -1,11 +1,15 @@
 # AgentHarbor
 
+[Русский](README.ru.md) · [All features](docs/features.md)
+
 Tasks, workspaces, documentation and safe maintenance for AI coding agents on shared servers.
 
-**Release candidate 0.2.0-rc.1.** This is a development foundation, not a complete VPS management platform. Python 3.11+ and Git are required; Linux is the initial target. No third-party Python packages, root privileges, daemon installation or network exposure are required. Optional guarded jobs additionally require systemd 254+, a reachable user manager and functioning cgroup v2 CPU/memory/PID controllers.
+**Release candidate 0.2.0-rc.2.** This is a development foundation, not a complete VPS management platform. Python 3.11+ and Git are required; Linux is the initial target. No third-party Python packages, root privileges, daemon installation or network exposure are required. Optional guarded jobs additionally require systemd 254+, a reachable user manager and functioning cgroup v2 CPU/memory/PID controllers.
 
 ## What works
 
+- Commit-bound task workflow for claim, launch, resume, transfer, submission and acceptance.
+- Shared heavy job slot, bounded job plans, status reports and project health.
 - Local SQLite task transactions, stable IDs, exclusive cooperative claims, completion and event history.
 - An opt-in loopback web task board with a private project token and no host-service changes.
 - Locked, isolated Git worktrees, atomic edit-scope reservations, owner-recorded retention and reviewed unlock-only release.
@@ -43,7 +47,7 @@ project selection. Start with a disposable project before using real source.
 
 After installation, run `agentharbor setup` to register projects, pick a client
 and choose scratch retention. Then run `agentharbor` in a terminal to open the
-project menu. See [setup and daily use](docs/launcher.md).
+project menu. See the [installation-to-acceptance walkthrough](docs/portable-workflow.md).
 
 
 Clone this repository into your own tools directory. Run from the clone:

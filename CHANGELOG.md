@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add one task flow from claim and isolated agent launch through transfer, commit-bound submission, return and acceptance.
+- Add explicit heavy-job plans, private reports, project health and task evidence storage.
+- Connect shared TODO task actions and review submission through installed hl.
+- Publish English and Russian product guides, the feature catalog and complete CLI reference with the candidate source package.
+
 - Add a per-user setup wizard and project menu for launching installed agent clients, viewing tasks and handoffs, and managing disposable scratch retention. Existing `hl` project lists can be imported.
 
 - Read the installed `hl` project's box-safe TODO queue, disk budgets and cleanup status from AgentHarbor. Allocate private task scratch under an operator-managed root.

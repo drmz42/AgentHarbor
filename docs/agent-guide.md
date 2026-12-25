@@ -23,7 +23,7 @@ PROJECT=/absolute/path/to/coordinator-project
 
 Replace placeholders with operator-supplied values. A missing task, another
 owner or unexpected title is a context error; do not silently create a duplicate.
-Version 0.2.0-rc.1 requires explicit project selection and operator checks. A shared
+Version 0.2.0-rc.2 requires explicit project selection and operator checks. A shared
 multi-project registry and enforced routing remain next-version work.
 
 ## Make edits in a task-linked workspace
@@ -69,7 +69,7 @@ agent's work or delete unknown outputs to satisfy a check.
 - Credentials remain operator-owned; never put them into tasks, reports or Git.
 - Multiple projects sharing one Unix user are not securely isolated from it.
 - Separate websites, databases, accounts, service ports and deploy permissions
-  need an operator-managed hosting design; version 0.2.0-rc.1 does not provision it.
+  need an operator-managed hosting design; version 0.2.0-rc.2 does not provision it.
 
 See [CLI contracts](cli.md), [recovery](recovery.md) and
 [common problems](troubleshooting.md). Preserve refused/ambiguous state and report

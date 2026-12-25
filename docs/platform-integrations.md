@@ -2,8 +2,9 @@
 
 Use `platform queue` when your server already provides `hl todo`. Pick the
 shared project key explicitly. The queue shows tasks eligible for a worker box.
-Claims, progress and completion use the server's existing `hl todo`
-transactions. Keep local AgentHarbor tasks for work whose lifecycle your project
+The shared task menu and `platform todo` send claims, releases, progress and
+completion to the existing `hl todo` transaction. `platform review` submits
+an acceptance packet to `hl review`. Keep local AgentHarbor tasks for work whose lifecycle your project
 manages locally.
 
 ```sh
