@@ -142,7 +142,7 @@ def default_config():
 
 
 def initialize(root, review=None):
-    # Serialize cooperating initializers without creating a lock in project sources.
+    # Serialize cooperating initializers without creating a lock in projectources.
     descriptor = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
     try:
         fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -333,7 +333,7 @@ def documentation(root):
     paths = sorted(expected | set((root / 'docs/agentharbor').glob('*.md')) |
                    set((root / '.agents/skills').glob('agentharbor-*/SKILL.md')))
     if len(paths) > 100:
-        raise ValueError('Documentation scan exceeds 100 files; split the project scope')
+        raise ValueError('Documentation scan exceeds 100 files; split the projectcope')
     results, failures = [], []
     for path in paths:
         relative = str(path.relative_to(root))
@@ -468,6 +468,16 @@ def parser():
     schedule.add_argument('--review')
     schedule.add_argument('--guard-state-dir', type=Path)
     commands.add_parser('resources')
+    platform = commands.add_parser('platform', help='Use an installed hl and allocate disposable scratch')
+    platform_actions = platform.add_subparsers(dest='action', required=True)
+    queue = platform_actions.add_parser('queue', help='Read the project box-safe hl todo queue')
+    queue.add_argument('--project-key', required=True)
+    queue.add_argument('--limit', type=int, choices=range(1, 101), default=20)
+    platform_actions.add_parser('disk')
+    platform_actions.add_parser('cleanup-status')
+    scratch = platform_actions.add_parser('scratch')
+    scratch.add_argument('--root', type=Path, required=True, help='Existing operator-managed scratch root')
+    scratch.add_argument('--task', required=True, help='Task ID used to label the allocation')
     guard = commands.add_parser('guard')
     guard.add_argument('--state-dir', type=Path)
     actions = guard.add_subparsers(dest='action', required=True)
@@ -589,6 +599,8 @@ def parser():
     for name in ('owner', 'checks', 'summary'):
         review.add_argument('--' + name, required=True)
     review.add_argument('--reviewer', default='self')
+    review.add_argument('--evidence-level', choices=work_cycle.EVIDENCE_LEVELS)
+    review.add_argument('--evidence-environment')
     spec = c.add_parser('spec'); spec.add_argument('id'); spec.add_argument('--owner', required=True)
     incident = c.add_parser('incident-open')
     incident.add_argument('--title', required=True); incident.add_argument('--owner', required=True)
@@ -683,6 +695,9 @@ def main(argv=None):
                 result = waste_sessions.sessions(args.claude_dir, args.codex_dir, args.days, args.top)
             except (ValueError, OSError, OverflowError):
                 raise ValueError('Session report unavailable; inspect local inputs') from None
+        elif args.command == 'platform':
+            import platform_bridge
+            result = platform_bridge.execute(args)
         elif args.command == 'init':
             result = initialize(root)
         elif args.command == 'onboard':

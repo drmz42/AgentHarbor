@@ -40,51 +40,69 @@ def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()).hexdigest()
 
 
-def trusted_binary(name):
-    value = shutil.which(name, path='/usr/sbin:/usr/bin:/sbin:/bin')
+SYSTEM_PATH = '/usr/sbin:/usr/bin:/sbin:/bin'
+
+
+def trusted_binary(name, search_path=SYSTEM_PATH):
+    value = shutil.which(name, path=search_path)
     if not value:
         raise OSError('Metadata tool unavailable')
     path = Path(value).resolve()
     info = path.stat()
     if (info.st_uid != 0 or info.st_mode & 0o022 or not path.is_file()
-            or path.parent not in (Path('/usr/bin'), Path('/usr/sbin'), Path('/bin'), Path('/sbin'))):
+            or str(path.parent) not in search_path.split(':')):
         raise OSError('Metadata tool is outside trusted system paths')
     return str(path)
 
 
 def command(name, *args):
     """No shell, remote target or inherited credential environment; bounded output/time."""
-    env = {'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LC_ALL': 'C',
+    env = {'PATH': SYSTEM_PATH, 'LC_ALL': 'C',
            'SYSTEMD_PAGER': '', 'SYSTEMD_COLORS': '0',
            'DBUS_SYSTEM_BUS_ADDRESS': 'unix:path=/run/dbus/system_bus_socket'}
     if '--user' in args:
         env['XDG_RUNTIME_DIR'] = '/run/user/' + str(os.getuid())
         env['DBUS_SESSION_BUS_ADDRESS'] = 'unix:path=' + env['XDG_RUNTIME_DIR'] + '/bus'
-    process = subprocess.Popen([trusted_binary(name), *args], stdout=subprocess.PIPE,
-                               stderr=subprocess.DEVNULL, env=env)
-    selector = selectors.DefaultSelector()
-    selector.register(process.stdout, selectors.EVENT_READ)
-    output = bytearray(); deadline = time.monotonic() + 10
+    return read_command([trusted_binary(name), *args], env, timeout=10)
+
+
+def read_command(argv, env, *, timeout, empty_result_line=None):
+    process = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE if empty_result_line else subprocess.DEVNULL, env=env)
+    output = bytearray()
+    errors = bytearray()
+    deadline = time.monotonic() + timeout
     try:
-        while selector.get_map():
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                raise TimeoutError('Metadata collection timed out')
-            for key, _ in selector.select(min(remaining, 0.2)):
-                data = os.read(key.fileobj.fileno(), 65536)
-                if not data:
-                    selector.unregister(key.fileobj)
-                    continue
-                output.extend(data)
-                if len(output) > MAX_BYTES:
-                    raise ValueError('Metadata output exceeds budget')
-        if process.wait(timeout=max(0.1, deadline - time.monotonic())) != 0:
+        with selectors.DefaultSelector() as selector:
+            selector.register(process.stdout, selectors.EVENT_READ, output)
+            if process.stderr is not None:
+                selector.register(process.stderr, selectors.EVENT_READ, errors)
+            while selector.get_map():
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError('Metadata collection timed out')
+                for key, _ in selector.select(remaining):
+                    data = os.read(key.fd, 65536)
+                    if not data:
+                        selector.unregister(key.fileobj)
+                        continue
+                    key.data.extend(data)
+                    if len(output) + len(errors) > MAX_BYTES:
+                        raise ValueError('Metadata output exceeds budget')
+        status = process.wait(timeout=max(0.1, deadline - time.monotonic()))
+        if status == 1 and empty_result_line and not output:
+            if errors.rstrip(b'\n').rsplit(b'\n', 1)[-1] == empty_result_line:
+                return ''
+        if status != 0:
             raise OSError('Metadata command failed')
         return output.decode('utf-8')
     finally:
-        selector.close(); process.stdout.close()
+        process.stdout.close()
+        if process.stderr is not None:
+            process.stderr.close()
         if process.poll() is None:
-            process.kill(); process.wait(timeout=5)
+            process.kill()
+            process.wait(timeout=5)
 
 
 def section(items, status='complete', reason=None):

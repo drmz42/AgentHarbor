@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Read the installed `hl` project's box-safe TODO queue, disk budgets and cleanup status from AgentHarbor. Allocate private task scratch under an operator-managed root.
+- Record the AstraBooster evidence level and environment in task reviews. Projects can opt into a minimum evidence level for completion.
+- Integrate project-scoped local session discovery, task and handoff search, and reviewed rollback to a retained installed release.
+
 - Fix the installer module list: `secret_registry.py` was missing, so an installed `secrets inventory` failed on import; a test now checks that every local module imported by an installed file is installed.
 - Add `waste snapshot` and `waste digest`: an optional weekly report built from `codeburn optimize --json` (report only, never `--apply`) with per-account snapshots, week-over-week comparison and a text/Markdown digest. See `docs/token-waste.md`.
 - Add bounded, read-only `waste sessions` token-proxy reports and the local Token spend panel; filter private transcript metadata and suppress reflected HTTP error text. Currency billing and release integration remain deferred.

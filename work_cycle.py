@@ -1,6 +1,6 @@
 """Work cycle: task intent, specs, review evidence, incidents and handoff packets.
 
-All tables are additive schema-v1 metadata created on first use; no migration.
+Work-cycle metadata is additive and keeps the core schema at v1.
 """
 from datetime import datetime, timezone
 import json
@@ -19,6 +19,7 @@ TEXT_LIMIT = 2000
 SLUG = re.compile(r'[^a-z0-9]+')
 GIT_HEAD = re.compile(r'[0-9a-f]{40}(?:[0-9a-f]{24})?')
 TASK_SEARCH_ROWS = 200
+EVIDENCE_LEVELS = ('changed', 'build-checked', 'behavior-checked', 'flow-checked', 'effect-confirmed')
 INCIDENT_SECTIONS = ('Impact', 'Timeline', 'Root cause', 'Detection', 'Fix', 'Prevention')
 
 
@@ -130,9 +131,35 @@ def reviewed(db, task_id):
         'SELECT 1 FROM task_reviews WHERE id=? LIMIT 1', (task_id,)).fetchone() is not None
 
 
+def evidence_columns(db):
+    return {row['name'] for row in db.execute('PRAGMA table_info(task_reviews)')}
+
+
 def require_review(root, db, task_id):
-    if config(root).get('require_review') and not reviewed(db, task_id):
+    policy = config(root)
+    minimum = policy.get('minimum_evidence_level')
+    if minimum is not None:
+        if minimum not in EVIDENCE_LEVELS:
+            raise ValueError('Invalid minimum evidence level in work-cycle configuration')
+        accepted = EVIDENCE_LEVELS[EVIDENCE_LEVELS.index(minimum):]
+        placeholders = ','.join('?' for _ in accepted)
+        if ('evidence_level' not in evidence_columns(db) or not db.execute(
+                f'SELECT 1 FROM task_reviews WHERE id=? AND evidence_level IN ({placeholders}) LIMIT 1',
+                (task_id, *accepted)).fetchone()):
+            raise ValueError(f'Record {minimum} or stronger review evidence before completing this task')
+    elif policy.get('require_review') and not reviewed(db, task_id):
         raise ValueError('Record review evidence first: cycle review ID --owner OWNER --checks TEXT --summary TEXT')
+
+
+def task_reviews(db, task_id):
+    columns = evidence_columns(db)
+    if not columns:
+        return []
+    fields = 'reviewer,checks,summary,created'
+    if 'evidence_level' in columns:
+        fields += ',evidence_level,evidence_environment'
+    rows = db.execute(f'SELECT {fields} FROM task_reviews WHERE id=? ORDER BY seq DESC LIMIT 10', (task_id,))
+    return [{key: value for key, value in dict(row).items() if value is not None} for row in rows]
 
 
 def details(db, task_id):
@@ -145,9 +172,7 @@ def details(db, task_id):
     result.update(dict(intent) if intent else {'why': '', 'success': ''})
     result['depends_on'] = dependencies(db, task_id)
     result['blocked'] = any(d['status'] != 'done' for d in result['depends_on'])
-    result['reviews'] = [dict(r) for r in db.execute(
-        'SELECT reviewer,checks,summary,created FROM task_reviews WHERE id=? ORDER BY seq DESC LIMIT 10',
-        (task_id,))] if has_table(db, 'task_reviews') else []
+    result['reviews'] = task_reviews(db, task_id)
     return result
 
 
@@ -181,9 +206,22 @@ def execute(root, args, database, confined):
                 if task['status'] != 'doing' or task['owner'] != owner:
                     raise ValueError('Only the recorded owner can record review evidence for a claimed task')
                 reviewer = bounded(args.reviewer or 'self', 'Reviewer', 200)
-                db.execute('INSERT INTO task_reviews(id,owner,reviewer,checks,summary,created) VALUES (?,?,?,?,?,?)',
-                           (args.id, owner, reviewer, bounded(args.checks, 'Checks'),
-                            bounded(args.summary, 'Summary'), int(time.time())))
+                columns = ['id', 'owner', 'reviewer', 'checks', 'summary', 'created']
+                values = [args.id, owner, reviewer, bounded(args.checks, 'Checks'),
+                          bounded(args.summary, 'Summary'), int(time.time())]
+                level = getattr(args, 'evidence_level', None)
+                environment = getattr(args, 'evidence_environment', None)
+                if level is not None or environment is not None:
+                    if level not in EVIDENCE_LEVELS:
+                        raise ValueError('Provide a valid evidence level with its environment')
+                    environment = bounded(environment, 'Evidence environment', 100)
+                    if 'evidence_level' not in evidence_columns(db):
+                        db.execute('ALTER TABLE task_reviews ADD COLUMN evidence_level TEXT')
+                        db.execute('ALTER TABLE task_reviews ADD COLUMN evidence_environment TEXT')
+                    columns.extend(('evidence_level', 'evidence_environment'))
+                    values.extend((level, environment))
+                placeholders = ','.join('?' for _ in values)
+                db.execute(f"INSERT INTO task_reviews({','.join(columns)}) VALUES ({placeholders})", values)
                 db.execute('INSERT INTO events(id,action,owner,created) VALUES (?,?,?,?)',
                            (args.id, 'review', owner, int(time.time())))
                 return details(db, args.id)

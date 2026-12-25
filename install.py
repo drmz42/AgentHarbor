@@ -13,7 +13,7 @@ import tempfile
 SOURCE = Path(__file__).resolve().parent
 MAX_FILE = 2 * 1024 * 1024
 MAX_FILES = 200
-MODULES = ('agentharbor.py', 'resource_guard.py', 'host_inventory.py', 'workspace_lifecycle.py', 'web_panel.py', 'web_ui.html', 'maintenance.py', 'project_backup.py', 'project_doctor.py', 'init_recovery.py', 'template_upgrade.py', 'inventory_schedule.py', 'work_cycle.py', 'harness_hooks.py', 'mcp_server.py', 'secret_guard.py', 'secret_registry.py', 'operator_reports.py', 'notify.py', 'insights.py', 'confab_bridge.py', 'cleanup_guard.py', 'host_watch.py', 'checkpoint_restore.py', 'token_waste.py', 'waste_sessions.py', 'LICENSE')
+MODULES = ('agentharbor.py', 'resource_guard.py', 'host_inventory.py', 'workspace_lifecycle.py', 'web_panel.py', 'web_ui.html', 'maintenance.py', 'project_backup.py', 'project_doctor.py', 'init_recovery.py', 'template_upgrade.py', 'inventory_schedule.py', 'work_cycle.py', 'harness_hooks.py', 'mcp_server.py', 'secret_guard.py', 'secret_registry.py', 'operator_reports.py', 'notify.py', 'insights.py', 'confab_bridge.py', 'platform_bridge.py', 'cleanup_guard.py', 'host_watch.py', 'checkpoint_restore.py', 'token_waste.py', 'waste_sessions.py', 'LICENSE')
 UNINSTALL_JOURNAL = '.agentharbor-uninstall.json'
 REQUIRED_LEGACY_MODULES = ('agentharbor.py', 'resource_guard.py', 'host_inventory.py', 'LICENSE')
 

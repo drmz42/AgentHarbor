@@ -62,6 +62,25 @@ class WorkCycleTests(unittest.TestCase):
         self.assertEqual(actions[:3], ['done', 'review', 'claim'])
         self.assertEqual(self.call('cycle', 'show', task_id)[1]['reviews'][0]['checks'], 'unit 12/12 pass')
 
+    def test_evidence_level_gates_completion_and_preserves_legacy_reviews(self):
+        task_id = self.claimed()
+        self.assertEqual(self.review(task_id)[0], 0)
+        old_review = self.call('tasks', 'show', task_id)[1]['reviews'][0]
+        config = self.root / '.agentharbor/config.json'
+        config.write_text(json.dumps(json.loads(config.read_text()) |
+                                     {'cycle': {'minimum_evidence_level': 'flow-checked'}}))
+        self.assertEqual(self.call('tasks', 'done', task_id, '--owner', 'a')[0], 1)
+        arguments = ('cycle', 'review', task_id, '--owner', 'a', '--checks', 'Read-back',
+                     '--summary', 'Verified project outcome', '--evidence-level')
+        self.assertEqual(self.call(*arguments, 'behavior-checked')[0], 1)
+        self.assertEqual(self.call(*arguments, 'behavior-checked', '--evidence-environment', 'local')[0], 0)
+        self.assertEqual(self.call('tasks', 'done', task_id, '--owner', 'a')[0], 1)
+        result = self.call(*arguments, 'effect-confirmed', '--evidence-environment', 'local fixture')[1]
+        self.assertEqual(result['reviews'][0]['evidence_environment'], 'local fixture')
+        self.assertEqual(result['reviews'][0]['evidence_level'], 'effect-confirmed')
+        self.assertEqual(result['reviews'][-1], old_review)
+        self.assertEqual(self.call('tasks', 'done', task_id, '--owner', 'a')[0], 0)
+
     def test_spec_created_once_from_template(self):
         task_id = self.claimed()
         status, result = self.call('cycle', 'spec', task_id, '--owner', 'a')

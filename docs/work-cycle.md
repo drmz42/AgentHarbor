@@ -18,6 +18,23 @@ Text fields are bounded (2000 characters). Review evidence records what was
 checked; it does not prove correctness. Never put credentials, private
 configuration or user data in task, review, incident or handoff text.
 
+For multi-step acceptance, record the level and environment alongside the
+checks. The levels, in order, are `changed`, `build-checked`,
+`behavior-checked`, `flow-checked` and `effect-confirmed`. Use the highest
+level you observed and describe the read-back in the checks.
+
+```sh
+agentharbor --project /absolute/project cycle review AH-000001 --owner OWNER \
+  --checks 'Read the test record independently from SQLite' \
+  --summary 'Confirmed the write in the disposable project' \
+  --evidence-level effect-confirmed --evidence-environment 'local fixture'
+```
+
+A project can set `"cycle": {"minimum_evidence_level": "flow-checked"}` to
+require a qualifying recorded review for task completion. Without a minimum,
+existing review records and the earlier `require_review` setting work as
+before. See the [AstraBooster acceptance protocol](https://github.com/drmz42/AstraBooster).
+
 Specs and reviews require the recorded owner of a claimed task. Incident closure
 requires its recorded owner. Invalid work-cycle configuration refuses completion
 instead of bypassing the review gate. Filesystem documents and SQLite records do

@@ -33,6 +33,7 @@ Tasks, workspaces, documentation and safe maintenance for AI coding agents on sh
 - **Weekly token-waste report:** optional [codeburn-based report](docs/token-waste.md).
 - **Keeping an orchestrator agent responsive:** [worker isolation habits](docs/orchestrator-isolation.md).
 - **Existing project:** [reviewed onboarding](docs/onboarding.md).
+- **Shared TODO, disk and task scratch:** [host integrations](docs/platform-integrations.md).
 - **Troubleshooting and recovery:** [common problems](docs/troubleshooting.md).
 
 The guides use separate tool, installation and project directories, and explicit
