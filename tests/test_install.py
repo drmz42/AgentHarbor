@@ -43,6 +43,49 @@ class InstallerTests(unittest.TestCase):
         plan = installer.plan(self.prefix, operation)
         return installer.apply(self.prefix, operation, plan['review'])
 
+    def test_wizard_selects_real_files_and_cancel_writes_nothing(self):
+        command = [sys.executable, '-B', installer.__file__, 'wizard', '--lang', 'ru', '--prefix', self.prefix]
+        cancelled = subprocess.run(command, input='a\n\n\n', text=True, capture_output=True, check=True)
+        self.assertIn('База + web + jobs + mcp + waste', cancelled.stdout)
+        self.assertFalse(self.prefix.exists())
+        subprocess.run(command, input='9\n1, 2\n\nда\n', text=True, capture_output=True, check=True)
+        manifest, _ = installer.load(self.prefix)
+        active = self.prefix / 'releases' / manifest['active']
+        self.assertTrue((active / 'web_ui.html').is_file())
+        self.assertTrue((active / 'waste_sessions.py').is_file())
+        self.assertFalse((active / 'token_waste.py').exists())
+        self.assertFalse((active / 'mcp_server.py').exists())
+        self.assertEqual(installer.plan(self.prefix, 'update')['modules'], ['web', 'jobs'])
+        self.assertEqual(installer.plan(self.prefix, 'update')['release'], manifest['active'])
+
+    def test_core_selection_review_and_component_rollback(self):
+        plan = installer.plan(self.prefix, 'install', modules='core')
+        with self.assertRaises(ValueError):
+            installer.apply(self.prefix, 'install', plan['review'], modules='web')
+        with self.assertRaises(ValueError):
+            installer.plan(self.prefix, 'install', modules='unknown')
+        installer.apply(self.prefix, 'install', plan['review'], modules='core')
+        cli = self.prefix / 'bin/agentharbor'
+        def run(*args):
+            return subprocess.check_output([cli, *args], text=True)
+        help_text = run('--help')
+        for command in installer.OPTIONS:
+            self.assertNotIn(command + ',', help_text)
+        project = self.base / 'project'
+        project.mkdir()
+        run('--project', project, 'init')
+        self.assertEqual(json.loads(run('--project', project, 'health'))['jobs'], {'installed': False})
+        upgrade = installer.plan(self.prefix, 'update', modules='waste,mcp')
+        installer.apply(self.prefix, 'update', upgrade['review'], modules='mcp,waste')
+        run('waste', 'sessions', '--help')
+        run('mcp', 'serve', '--help')
+        rollback = installer.plan(self.prefix, 'rollback', plan['release'])
+        self.assertEqual(rollback['modules'], [])
+        installer.apply(self.prefix, 'rollback', rollback['review'], plan['release'])
+        self.assertEqual(run('--help'), help_text)
+        self.apply('uninstall')
+        self.assertTrue((project / '.agentharbor/state.sqlite3').exists())
+
     def test_install_launcher_and_project_state_survive_uninstall(self):
         project = self.base / 'project'
         project.mkdir()

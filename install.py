@@ -41,6 +41,42 @@ def read(path):
     return path.read_bytes()
 
 
+# The first file identifies the component in a verified release.
+OPTIONS = {
+    'web': (('web_panel.py', 'web_ui.html'), 'Local task board', 'Локальная веб-доска задач'),
+    'jobs': (('jobs.py',), 'Queue heavy checks and reuse results', 'Очередь тяжёлых проверок и повторное использование результатов'),
+    'mcp': (('mcp_server.py', 'harness_hooks.py'), 'MCP server and agent hooks', 'Сервер MCP и хуки агентов'),
+    'waste': (('token_waste.py',), 'Token analysis and session reports', 'Анализ затрат токенов и отчёты по сессиям'),
+}
+
+
+def selection(value):
+    if value == 'all':
+        return list(OPTIONS)
+    if value == 'core':
+        return []
+    names = {part.strip() for part in value.split(',')}
+    if names - OPTIONS.keys():
+        raise ValueError('Choose core, all or a comma-separated list of ' + ', '.join(OPTIONS))
+    return [name for name in OPTIONS if name in names]
+
+
+def installed_modules(manifest, release):
+    return [name for name, (files, _, _) in OPTIONS.items()
+            if f'releases/{release}/{files[0]}' in manifest['files']]
+
+
+def selected_payload(modules):
+    files, version = payload()
+    for name, (members, _, _) in OPTIONS.items():
+        if name not in modules:
+            for member in members:
+                files.pop(member, None)
+    if 'web' not in modules and 'waste' not in modules:
+        files.pop('waste_sessions.py', None)
+    return files, version
+
+
 def payload():
     result = {name: read(safe_path(SOURCE, name)) for name in MODULES}
     if not safe_path(SOURCE, 'templates').is_dir():
@@ -252,7 +288,9 @@ def remove_owned(prefix, manifest):
             'project_data': 'untouched', 'recovery_complete': True}
 
 
-def plan(prefix, operation, release=None):
+def plan(prefix, operation, release=None, modules=None):
+    if modules is not None and operation not in ('install', 'update', 'recover-update'):
+        raise ValueError('Select modules only for install, update or recover-update')
     if (operation == 'rollback') != (release is not None):
         raise ValueError('Supply --release only for a reviewed rollback')
     prefix = normalize(prefix)
@@ -281,7 +319,11 @@ def plan(prefix, operation, release=None):
     elif operation in ('uninstall', 'recover-uninstall'):
         version, identity, count = None, None, len(manifest['files'])
     else:
-        files, version = payload()
+        if modules is None:
+            modules = installed_modules(manifest, manifest['active']) if manifest else list(OPTIONS)
+        else:
+            modules = selection(modules)
+        files, version = selected_payload(modules)
         identity, count = release_id(files), len(files) + 1
     if operation == 'recover-update':
         if any(name.startswith('releases/' + identity + '/') for name in manifest['files']):
@@ -294,6 +336,10 @@ def plan(prefix, operation, release=None):
               'previous_release': manifest['active'] if manifest else None,
               'managed_files': count,
               'project_data': 'untouched', 'old_releases': 'retained until uninstall'}
+    if operation == 'rollback':
+        modules = installed_modules(manifest, release)
+    if modules is not None:
+        result['modules'] = modules
     if operation == 'recover-uninstall':
         result['recovery'] = recovery
     result['review'] = digest(json.dumps(result, sort_keys=True).encode())
@@ -347,18 +393,18 @@ def atomic_manifest(prefix, manifest):
     sync_directory(prefix)
 
 
-def apply(prefix, operation, review, release=None):
+def apply(prefix, operation, review, release=None, modules=None):
     prefix = normalize(prefix)
     parents = missing_parents(prefix) if operation == 'install' else []
     if parents:
-        if plan(prefix, operation, release)['review'] != review:
+        if plan(prefix, operation, release, modules)['review'] != review:
             raise ValueError('Stale installation review; preview again')
         for directory in parents:
             directory.mkdir(mode=0o700)
     descriptor = os.open(prefix.parent, os.O_RDONLY | os.O_DIRECTORY)
     try:
         fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        proposed = plan(prefix, operation, release)
+        proposed = plan(prefix, operation, release, modules)
         if proposed['review'] != review:
             raise ValueError('Stale installation review; preview again')
         if operation in ('uninstall', 'recover-uninstall'):
@@ -381,7 +427,7 @@ def apply(prefix, operation, review, release=None):
             manifest.update(active=release, version=proposed['version'])
             atomic_manifest(prefix, manifest)
             return {'release': release, 'version': proposed['version'], 'project_data': 'untouched'}
-        files, version = payload()
+        files, version = selected_payload(proposed["modules"])
         identity = release_id(files)
         if identity != proposed['release']:
             raise ValueError('Source changed during installation; preview again')
@@ -434,10 +480,63 @@ def apply(prefix, operation, review, release=None):
         os.close(descriptor)
 
 
+def wizard(prefix, operation, language):
+    ru = language == 'ru'
+    if operation not in ('install', 'update'):
+        raise ValueError('Wizard supports install or update')
+    prefix = normalize(prefix)
+    chosen = []
+    if operation == 'update':
+        manifest, _ = load(prefix)
+        chosen = installed_modules(manifest, manifest['active'])
+    print('База · проекты, запуск агентов, задачи, Git, приёмка, резервные копии и диагностика'
+          if ru else 'Core · projects, agent launcher, tasks, Git, review, backups and diagnostics')
+    print('Для запуска клиентов нужен их CLI. Очистка и службы включаются отдельно.'
+          if ru else 'Agent clients require their own CLI. Cleanup and services are opt-in.')
+    names = list(OPTIONS)
+    valid_numbers = {str(i) for i in range(1, len(names) + 1)}
+    while True:
+        for number, (name, (_, en_label, ru_label)) in enumerate(OPTIONS.items(), 1):
+            mark = 'x' if name in chosen else ' '
+            print(f'  [{mark}] {number}  {name:<6} {ru_label if ru else en_label}')
+        response = input('Номера через пробел, a — всё, 0 — база, Enter — далее, q — выход > '
+                         if ru else 'Toggle numbers, a = all, 0 = core, Enter = review, q = quit > ').strip().lower()
+        if not response:
+            break
+        if response == 'q':
+            return
+        if response in ('0', 'a'):
+            chosen = names.copy() if response == 'a' else []
+            continue
+        numbers = response.replace(',', ' ').split()
+        if not numbers or any(n not in valid_numbers for n in numbers):
+            print('Выберите номера из списка.' if ru else 'Choose numbers from the list.')
+            continue
+        for number in sorted(set(numbers)):
+            name = names[int(number) - 1]
+            if name in chosen:
+                chosen.remove(name)
+            else:
+                chosen.append(name)
+    modules = ','.join(chosen) or 'core'
+    proposed = plan(prefix, operation, modules=modules)
+    print('AgentHarbor', proposed['version'], operation, json.dumps(str(prefix), ensure_ascii=False))
+    print('База' if ru else 'Core', *proposed['modules'], sep=' + ')
+    print(proposed['managed_files'], 'файлов' if ru else 'files')
+    if operation == 'update':
+        print('Предыдущая сборка сохранится для отката.' if ru else 'Previous release retained for rollback.')
+    if input('Применить? [д/N] ' if ru else 'Apply? [y/N] ').strip().lower() in ('да', 'д', 'y', 'yes'):
+        apply(prefix, operation, proposed['review'], modules=modules)
+        import shlex
+        print('Далее' if ru else 'Next', shlex.join([str(prefix / 'bin/agentharbor'), 'setup']))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('preview', 'apply', 'status'))
-    parser.add_argument('--prefix', required=True, type=Path)
+    parser.add_argument('action', choices=('wizard', 'preview', 'apply', 'status'))
+    parser.add_argument('--prefix', type=Path)
+    parser.add_argument('--lang', choices=('en', 'ru'), default='en')
+    parser.add_argument('--modules', help='core, all or comma-separated ' + ', '.join(OPTIONS))
     parser.add_argument('--operation', choices=('install', 'update', 'uninstall', 'recover-update', 'recover-uninstall',
                                                 'rollback'), default='install')
     parser.add_argument('--review')
@@ -446,17 +545,30 @@ def main(argv=None):
     try:
         if sys.version_info < (3, 11):
             raise ValueError('Python 3.11+ is required')
+        if args.action == 'wizard':
+            if args.modules is not None or args.release or args.review:
+                raise ValueError('Choose components and confirm inside the wizard')
+            home = Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local/share')
+            wizard(args.prefix or home / 'agentharbor', args.operation, args.lang)
+            return 0
+        if args.prefix is None:
+            parser.error('--prefix is required')
         if args.action == 'status':
+            if args.modules is not None:
+                raise ValueError('Status reads the active release')
             manifest, _ = load(normalize(args.prefix))
-            result = {'version': manifest['version'], 'release': manifest['active'], 'integrity': 'verified'}
+            result = {'version': manifest['version'], 'release': manifest['active'], 'integrity': 'verified',
+                      'modules': installed_modules(manifest, manifest['active'])}
         elif args.action == 'preview':
-            result = plan(args.prefix, args.operation, args.release)
+            result = plan(args.prefix, args.operation, args.release, args.modules)
         else:
             if not args.review:
                 raise ValueError('Apply requires the review token from preview')
-            result = apply(args.prefix, args.operation, args.review, args.release)
+            result = apply(args.prefix, args.operation, args.review, args.release, args.modules)
         print(json.dumps(result, indent=2))
         return 0
+    except EOFError:
+        return 130
     except (ValueError, OSError, KeyError, TypeError) as exc:
         print(json.dumps({'error': str(exc) if isinstance(exc, ValueError) else type(exc).__name__}))
         return 1

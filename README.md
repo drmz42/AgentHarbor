@@ -4,7 +4,7 @@
 
 Tasks, workspaces, documentation and safe maintenance for AI coding agents on shared servers.
 
-**Release candidate 0.2.0-rc.2.** This is a development foundation, not a complete VPS management platform. Python 3.11+ and Git are required; Linux is the initial target. No third-party Python packages, root privileges, daemon installation or network exposure are required. Optional guarded jobs additionally require systemd 254+, a reachable user manager and functioning cgroup v2 CPU/memory/PID controllers.
+**Release candidate 0.2.0-rc.3.** This is a development foundation, not a complete VPS management platform. Python 3.11+ and Git are required; Linux is the initial target. No third-party Python packages, root privileges, daemon installation or network exposure are required. Optional guarded jobs additionally require systemd 254+, a reachable user manager and functioning cgroup v2 CPU/memory/PID controllers.
 
 ## What works
 
@@ -44,6 +44,27 @@ The guides use separate tool, installation and project directories, and explicit
 project selection. Start with a disposable project before using real source.
 
 ## Quick start
+
+From the source directory, run the component picker as your own user.
+
+```sh
+python3 -B install.py wizard
+```
+
+Press Enter for core projects, tasks, agent launching, Git workspaces, review,
+backups and diagnostics. Type `1 2` to toggle the board and job queue together.
+Use `a` for all, `0` for core or `q` to cancel. Review the selection and
+destination, then press `y` to install. The wizard prints the exact setup command.
+
+| Number | Module | Use it to |
+| --- | --- | --- |
+| 1 | `web` | Open the local task board in a browser |
+| 2 | `jobs` | Queue heavy checks and reuse results |
+| 3 | `mcp` | Connect MCP and agent hooks |
+| 4 | `waste` | Analyze token costs and session activity |
+
+Run `python3 -B install.py wizard --operation update` to edit the current selection.
+See [installation](docs/installation.md) for scripted installs and custom paths.
 
 After installation, run `agentharbor setup` to register projects, pick a client
 and choose scratch retention. Then run `agentharbor` in a terminal to open the

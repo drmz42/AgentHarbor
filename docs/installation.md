@@ -6,6 +6,22 @@ Guard separately requires cgroup v2 and a compatible systemd user manager; see
 [Resource Guard](resource-guard.md). Installation never starts that manager or
 changes host services.
 
+Run `python3 -B install.py wizard` for the interactive installer. Add `--lang ru`
+for Russian or `--prefix PATH` for a dedicated location. The default path is
+`${XDG_DATA_HOME:-$HOME/.local/share}/agentharbor`. A new installation starts
+with core selected. Confirm the path and components to write files.
+
+For automation, pass the same `--modules` value to preview and apply. Use
+`core`, `all` or a comma-separated list such as `web,jobs`. Available extras
+are `web` (local board), `jobs` (heavy checks), `mcp` (server and agent hooks)
+and `waste` (token analysis). Web and waste share the session reader.
+The Claude Code plugin requires `mcp`. Each release contains the selected
+files and shared dependencies. The source checkout provides every command.
+Scripted fresh installs default to all for compatibility. Updates default to
+the active selection. Run `wizard --operation update` to change it, or use
+`--modules` with both update steps. Repeat the chosen modules when recovering
+an interrupted component change. Rollback restores the retained selection.
+
 From a reviewed source checkout, choose a **new dedicated directory** whose
 parent already exists and belongs to your user:
 

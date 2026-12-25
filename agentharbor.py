@@ -17,9 +17,7 @@ import uuid
 import resource_guard
 import host_inventory
 import inventory_schedule
-import token_waste
 import workspace_lifecycle
-import web_panel
 import maintenance
 import project_backup
 import project_doctor
@@ -28,10 +26,9 @@ import template_upgrade
 import work_cycle
 import launch
 import workflow
-import jobs
 import operator_reports
 
-VERSION = '0.2.0-rc.2'
+VERSION = '0.2.0-rc.3'
 SOURCE = Path(__file__).resolve().parent
 
 
@@ -441,12 +438,13 @@ def parser():
     for action in ('preview', 'run', 'tick'):
         maintenance_actions.add_parser(action)
     maintenance_actions.add_parser('scratch').add_argument('--task', required=True)
-    job_commands = commands.add_parser('jobs').add_subparsers(dest='action', required=True)
-    for action in ('preview', 'run'):
-        job = job_commands.add_parser(action)
-        job.add_argument('--plan', type=Path, required=True)
-        job.add_argument('--budget-seconds', type=int, default=3600)
-    job_commands.add_parser('report')
+    if (SOURCE / 'jobs.py').is_file():
+        job_commands = commands.add_parser('jobs').add_subparsers(dest='action', required=True)
+        for action in ('preview', 'run'):
+            job = job_commands.add_parser(action)
+            job.add_argument('--plan', type=Path, required=True)
+            job.add_argument('--budget-seconds', type=int, default=3600)
+        job_commands.add_parser('report')
     commands.add_parser('init')
     onboarding = commands.add_parser('onboard').add_subparsers(dest='action', required=True)
     onboarding.add_parser('preview')
@@ -481,19 +479,23 @@ def parser():
     checkpoint = backups.add_parser('create')
     for name in ('owner', 'reason', 'release-when', 'review-on'):
         checkpoint.add_argument('--' + name, required=True)
-    waste = commands.add_parser('waste').add_subparsers(dest='action', required=True)
-    token_waste.configure(waste)
-    sessions = waste.add_parser('sessions')
-    sessions.add_argument('--days', type=int, choices=range(1, 366), default=7)
-    from insights import MAX_SESSION_FILES
-    sessions.add_argument('--top', type=int, choices=range(1, MAX_SESSION_FILES + 1), default=10)
-    sessions.add_argument('--claude-dir', type=Path)
-    sessions.add_argument('--codex-dir', '--sessions-dir', dest='codex_dir', type=Path)
-    sessions.add_argument('--json', action='store_true', help='JSON output (also the default)')
-    web = commands.add_parser('web').add_subparsers(dest='action', required=True)
-    web.add_parser('init')
-    serve = web.add_parser('serve')
-    serve.add_argument('--port', type=web_panel.port_number, default=8765)
+    if (SOURCE / 'token_waste.py').is_file():
+        import token_waste
+        waste = commands.add_parser('waste').add_subparsers(dest='action', required=True)
+        token_waste.configure(waste)
+        sessions = waste.add_parser('sessions')
+        sessions.add_argument('--days', type=int, choices=range(1, 366), default=7)
+        from insights import MAX_SESSION_FILES
+        sessions.add_argument('--top', type=int, choices=range(1, MAX_SESSION_FILES + 1), default=10)
+        sessions.add_argument('--claude-dir', type=Path)
+        sessions.add_argument('--codex-dir', '--sessions-dir', dest='codex_dir', type=Path)
+        sessions.add_argument('--json', action='store_true', help='JSON output (also the default)')
+    if (SOURCE / 'web_panel.py').is_file():
+        import web_panel
+        web = commands.add_parser('web').add_subparsers(dest='action', required=True)
+        web.add_parser('init')
+        serve = web.add_parser('serve')
+        serve.add_argument('--port', type=web_panel.port_number, default=8765)
     inventory_command = commands.add_parser('inventory')
     inventory_command.add_argument('action', choices=('scan', 'observe', 'preview', 'apply', 'status', 'drift'), nargs='?', default='scan')
     inventory_command.add_argument('--notify', action='store_true', help='drift: send one opt-in notification per new drift')
@@ -700,8 +702,9 @@ def parser():
         note.add_argument('--' + name, required=True)
     for name in ('task', 'blockers', 'path'):
         note.add_argument('--' + name, default='')
-    commands.add_parser('hook').add_argument('event', nargs='?', default='')
-    commands.add_parser('mcp').add_subparsers(dest='action', required=True).add_parser('serve')
+    if (SOURCE / 'mcp_server.py').is_file():
+        commands.add_parser('hook').add_argument('event', nargs='?', default='')
+        commands.add_parser('mcp').add_subparsers(dest='action', required=True).add_parser('serve')
     secrets = commands.add_parser('secrets').add_subparsers(dest='action', required=True)
     scan = secrets.add_parser('scan'); scan.add_argument('--staged', action='store_true')
     scan.add_argument('--path', action='append')
@@ -770,9 +773,13 @@ def project_health(root, verify_backup):
     except (OSError, ValueError, sqlite3.Error, KeyError, TypeError):
         backup_status['verified'] = False
     usage = shutil.disk_usage(root)
+    job_report = {'installed': False}
+    if (SOURCE / 'jobs.py').is_file():
+        import jobs
+        job_report = jobs.execute(root, SimpleNamespace(action='report'))
     return {'project': project_doctor.diagnose(root, VERSION), 'backup': backup_status,
             'disk': {'total_bytes': usage.total, 'used_bytes': usage.used, 'free_bytes': usage.free},
-            'jobs': jobs.execute(root, SimpleNamespace(action='report')),
+            'jobs': job_report,
             'scratch': launch.maintenance('preview', launch.profile()['cleanup'])}
 
 
@@ -815,6 +822,7 @@ def main(argv=None):
         elif args.command == 'health':
             result = project_health(root, args.verify_backup)
         elif args.command == 'jobs':
+            import jobs
             if not args.project:
                 raise ValueError('Select the job project with --project')
             if args.action in ('preview', 'run') and not 1 <= args.budget_seconds <= 28800:
@@ -847,6 +855,7 @@ def main(argv=None):
         elif args.command == 'backup':
             result = project_backup.execute(root, args, confined, database)
         elif args.command == 'web':
+            import web_panel
             result = web_panel.execute(root, args, confined, database, tasks)
         elif args.command == 'guard':
             result = resource_guard.execute(root, args)
@@ -882,6 +891,7 @@ def main(argv=None):
         elif args.command == 'docs':
             result = documentation(root)
         elif args.command == 'waste':
+            import token_waste
             result = token_waste.execute(args)
         elif args.command == 'secrets' and args.action == 'inventory':
             import secret_registry
