@@ -26,6 +26,7 @@ import project_doctor
 import init_recovery
 import template_upgrade
 import work_cycle
+import launch
 import operator_reports
 
 VERSION = '0.2.0-rc.1'
@@ -407,6 +408,25 @@ def parser():
     p.add_argument('--version', action='version', version=VERSION)
     p.add_argument('--project', type=Path, default=Path.cwd())
     commands = p.add_subparsers(dest='command', required=True)
+    commands.add_parser('setup', help='Set up projects, agent and scratch retention')
+    start = commands.add_parser('start', help='Open the project launcher')
+    start.add_argument('--project-key', help='Launch a registered project directly')
+    start.add_argument('--agent', choices=launch.CLIENTS)
+    registry = commands.add_parser('projects').add_subparsers(dest='action', required=True)
+    registry.add_parser('list')
+    add_project = registry.add_parser('add')
+    add_project.add_argument('key')
+    add_project.add_argument('--path', type=Path, required=True)
+    add_project.add_argument('--agent', choices=launch.CLIENTS, default=launch.CLIENTS[0])
+    add_project.add_argument('--todo', choices=('local', 'hl'), default='local')
+    add_project.add_argument('--queue-key')
+    registry.add_parser('remove').add_argument('key')
+    import_projects = registry.add_parser('import-hl')
+    import_projects.add_argument('--agent', choices=launch.CLIENTS, default=launch.CLIENTS[0])
+    maintenance_actions = commands.add_parser('maintenance').add_subparsers(dest='action', required=True)
+    for action in ('preview', 'run', 'tick'):
+        maintenance_actions.add_parser(action)
+    maintenance_actions.add_parser('scratch').add_argument('--task', required=True)
     commands.add_parser('init')
     onboarding = commands.add_parser('onboard').add_subparsers(dest='action', required=True)
     onboarding.add_parser('preview')
@@ -672,6 +692,9 @@ def parser():
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if not argv and sys.stdin.isatty():
+        argv = ['start']
     args = parser().parse_args(argv)
     if args.command == 'hook':
         import harness_hooks  # reads hook JSON from stdin; always exits 0
@@ -690,7 +713,21 @@ def main(argv=None):
             root = harness_hooks.project_root(str(root)) or root
         return mcp_server.serve(root)
     try:
-        if args.command == 'waste' and args.action == 'sessions':
+        if args.command in ('setup', 'start'):
+            try:
+                return launch.interactive(args, main)
+            except EOFError:
+                return 0
+            except KeyboardInterrupt:
+                return 130
+        if args.command == 'projects':
+            result = launch.projects(args)
+        elif args.command == 'maintenance':
+            if args.action == 'scratch':
+                result = launch.allocate(args.task)
+            else:
+                result = launch.maintenance(args.action, launch.profile()['cleanup'])
+        elif args.command == 'waste' and args.action == 'sessions':
             import waste_sessions
             try:
                 result = waste_sessions.sessions(args.claude_dir, args.codex_dir, args.days, args.top)

@@ -46,6 +46,9 @@ No shell-profile edit is required. In the remaining examples `AH` holds the full
 executable path; quote it every time. Keep the source checkout for updates,
 rollback and uninstall. Do not install into your app or the source checkout.
 
+Run `"$HOME/.local/share/agentharbor/bin/agentharbor" setup` to choose projects, the agent client and scratch retention.
+Use the same executable with `start` for the project menu. See the [initial setup guide](launcher.md).
+
 ## 3. Create a practice project
 
 Use a new path. If `ah-practice` already exists, choose another name:

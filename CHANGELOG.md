@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a per-user setup wizard and project menu for launching installed agent clients, viewing tasks and handoffs, and managing disposable scratch retention. Existing `hl` project lists can be imported.
+
 - Read the installed `hl` project's box-safe TODO queue, disk budgets and cleanup status from AgentHarbor. Allocate private task scratch under an operator-managed root.
 - Record the AstraBooster evidence level and environment in task reviews. Projects can opt into a minimum evidence level for completion.
 - Integrate project-scoped local session discovery, task and handoff search, and reviewed rollback to a retained installed release.

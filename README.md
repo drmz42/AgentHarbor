@@ -41,6 +41,11 @@ project selection. Start with a disposable project before using real source.
 
 ## Quick start
 
+After installation, run `agentharbor setup` to register projects, pick a client
+and choose scratch retention. Then run `agentharbor` in a terminal to open the
+project menu. See [setup and daily use](docs/launcher.md).
+
+
 Clone this repository into your own tools directory. Run from the clone:
 
 ```sh
@@ -75,7 +80,7 @@ Codex, Gemini CLI and other MCP clients use `agentharbor mcp serve`; see [harnes
 
 ## Boundaries
 
-All commands emit JSON. Owners and locks coordinate cooperative workers sharing a Unix account; they are not authentication or security isolation. AgentHarbor does not run AI models or charge for model usage.
+All commands emit JSON. Owners and locks coordinate cooperative workers sharing a Unix account; they are not authentication or security isolation. AgentHarbor opens the client you install. The client handles its model and account.
 
 Cleanup discovery is report-only; opt-in guarded cleanup moves only owner-reviewed, fingerprint-bound reproducible artifacts into restorable private trash (see [cleanup](docs/cleanup.md)). The existing `resources` command remains an advisory host snapshot. Opt-in `guard run` creates a limited transient user service for its own command; systemd/kernel limits may terminate that enrolled workload on timeout or memory exhaustion. It does not stop unrelated processes, change existing services, install a daemon or enable lingering. Inventory does not recursively read user files, service configuration, logs, credentials or remote hosts. Service names and hardware metadata may still be private; review reports before sharing them.
 
