@@ -774,7 +774,7 @@ def project_health(root, verify_backup):
     usage = shutil.disk_usage(root)
     return {'project': project_doctor.diagnose(root, VERSION), 'backup': backup_status,
             'disk': {'total_bytes': usage.total, 'used_bytes': usage.used, 'free_bytes': usage.free},
-            'jobs': jobs.execute(root, SimpleNamespace(action='report'), git),
+            'jobs': jobs.execute(root, SimpleNamespace(action='report')),
             'scratch': launch.maintenance('preview', launch.profile()['cleanup'])}
 
 
@@ -821,7 +821,7 @@ def main(argv=None):
                 raise ValueError('Select the job project with --project')
             if args.action in ('preview', 'run') and not 1 <= args.budget_seconds <= 28800:
                 raise ValueError('Job budget must be between 1 and 28800 seconds')
-            result = jobs.execute(root, args, git)
+            result = jobs.execute(root, args)
             if args.action == 'run':
                 output(result)
                 return int(any(item['status'] not in ('passed', 'reused') for item in result['jobs']))

@@ -78,21 +78,38 @@ def run_job(root, entry, timeout):
         return ('passed' if status == 0 else 'failed'), status
 
 
-def fingerprint(root, entry, git):
+def fingerprint(root, entry, deadline):
     key = entry['cache_key']
     if not key:
         return None
-    if git(root, 'status', '--porcelain=v1', '--untracked-files=all', '--ignored', '--', '.', ':(exclude).agentharbor'):
+
+    def git(*args):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError
+        return subprocess.check_output(['git', '-C', str(root), *args], stderr=subprocess.DEVNULL,
+                                       timeout=min(remaining, 5)).strip().decode()
+
+    try:
+        if git('status', '--porcelain=v1', '--untracked-files=all', '--ignored', '--', '.', ':(exclude).agentharbor'):
+            return None
+        tree = git('rev-parse', 'HEAD^{tree}')
+        commit = git('rev-parse', 'HEAD')
+        argv = entry['argv']
+        search = os.pathsep.join(str(root / part) for part in os.get_exec_path())
+        executable = shutil.which(str(root / argv[0]) if '/' in argv[0] else argv[0], path=search)
+        if executable is None or os.stat(executable).st_size > 64 * 1024 * 1024:
+            return None
+        digest = hashlib.sha256()
+        with open(executable, 'rb') as handle:
+            for block in iter(lambda: handle.read(65536), b''):
+                if time.monotonic() >= deadline:
+                    return None
+                digest.update(block)
+    except (OSError, subprocess.SubprocessError, UnicodeError):
         return None
-    argv = entry['argv']
-    search = os.pathsep.join(str(root / part) for part in os.get_exec_path())
-    executable = shutil.which(str(root / argv[0]) if '/' in argv[0] else argv[0], path=search)
-    if executable is None:
-        return None
-    with open(executable, 'rb') as handle:
-        executable_hash = hashlib.file_digest(handle, 'sha256').hexdigest()
-    payload = (str(root), git(root, 'rev-parse', 'HEAD^{tree}'), git(root, 'rev-parse', 'HEAD'),
-               entry['argv'], entry['timeout_seconds'], key, executable, executable_hash, sorted(os.environ.items()))
+    payload = (str(root), tree, commit, argv, entry['timeout_seconds'], key, executable,
+               digest.hexdigest(), sorted(os.environ.items()))
     return hashlib.sha256(json.dumps(payload).encode()).hexdigest()
 
 
@@ -107,7 +124,7 @@ def report_name(root):
     return hashlib.sha256(os.fsencode(root)).hexdigest() + '.json'
 
 
-def execute(root, args, git):
+def execute(root, args):
     store = launch.user_root('XDG_STATE_HOME', '.local/state') / 'jobs'
     if args.action == 'report':
         try:
@@ -140,7 +157,11 @@ def execute(root, args, git):
             if remaining <= 0:
                 completed.append({'id': entry['id'], 'status': 'budget-exhausted'})
                 continue
-            key = fingerprint(root, entry, git)
+            key = fingerprint(root, entry, deadline)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                completed.append({'id': entry['id'], 'status': 'budget-exhausted'})
+                continue
             old = next((item for item in previous.get('jobs', []) if item['id'] == entry['id']), {})
             if (key and old.get('fingerprint') == key and old.get('status') in ('passed', 'reused')
                     and 0 <= time.time() - old.get('checked', 0) <= 3600):
@@ -151,7 +172,7 @@ def execute(root, args, git):
                 except OSError:
                     status, code = 'unavailable', None
                 item = {'status': status, 'exit_code': code, 'checked': int(time.time())}
-                if status == 'passed' and key and fingerprint(root, entry, git) == key:
+                if status == 'passed' and key and time.monotonic() < deadline and fingerprint(root, entry, deadline) == key:
                     item['fingerprint'] = key
             completed.append({'id': entry['id']} | item)
             launch.write_private(store / filename, report)
