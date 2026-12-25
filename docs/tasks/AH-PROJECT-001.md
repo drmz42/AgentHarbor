@@ -8,6 +8,13 @@ validation, dependencies or readiness change; record exact candidate commits.
 
 ## Release candidate 0.2.0-rc.1 — 2026-12-25
 
+Setup, a terminal project menu and a private local maintenance policy now
+provide one entry point. Existing hosts can import their readable project
+registry. Standalone maintenance starts off; the operator can enable manual
+or scheduled scratch expiration with an explicit idle window and cadence.
+The launcher opens installed clients within the selected project. See
+[setup](../launcher.md) and the [remaining work](../roadmap.md).
+
 The integration candidate adds the optional shared TODO, disk and cleanup
 bridge, operator-managed task scratch and structured AstraBooster evidence.
 The Confab integration adds project-scoped local session discovery, task

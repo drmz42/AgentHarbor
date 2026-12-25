@@ -1,5 +1,26 @@
 # Roadmap
 
+## Unified project workflow
+
+The [launcher](launcher.md) already brings projects, client selection,
+task lists, workspaces, handoffs and maintenance into the same terminal menu.
+The next steps complete the path from selecting a task to recording its result.
+
+1. Add task actions from the menu. Offer the same project-scoped task view
+   for the local database and shared TODO, with claims and completion applied
+   by the selected task system. Keep the worktree and evidence tied to that
+   task ID. Acceptance covers claim conflicts, failed launches and resume.
+2. Add a multi-project view to the local dashboard. Show active worktrees,
+   pending reviews, Resource Guard status, token usage and the latest host
+   maintenance result. Keep session discovery and private evidence scoped to
+   the chosen project.
+3. Make backup, notification and unattended maintenance options available
+   from setup. Show the schedule, last successful run, storage use and
+   the result of a restore test. Keep host policy changes separately reviewed.
+4. Provide previewed migration from existing launchers and server profiles.
+   Preserve project instructions, task history, agent profiles and retained
+   artifacts. Verify the imported profile by launching a test project.
+
 ## 0.1.0-alpha.1 — foundation
 
 Working local task transactions, locked worktrees, artifact metadata, instruction/skill/registry templates, documentation budgets, bounded host/service discovery and advisory resource thresholds.
