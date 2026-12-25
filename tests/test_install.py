@@ -52,7 +52,7 @@ class InstallerTests(unittest.TestCase):
         manifest, _ = installer.load(self.prefix)
         active = self.prefix / 'releases' / manifest['active']
         self.assertTrue((active / 'web_ui.html').is_file())
-        self.assertTrue((active / 'waste_sessions.py').is_file())
+        self.assertFalse((active / 'waste_sessions.py').exists())
         self.assertFalse((active / 'token_waste.py').exists())
         self.assertFalse((active / 'mcp_server.py').exists())
         self.assertEqual(installer.plan(self.prefix, 'update')['modules'], ['web', 'jobs'])

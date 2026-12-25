@@ -14,8 +14,9 @@ the `hl` tools, the wizard offers to import the projects you can access. You
 can also import later with `agentharbor projects import-hl --agent codex`.
 Import adds missing keys. Use Settings in the menu to edit a registered project.
 
-On a standalone machine, use AgentHarbor's local tasks. Initialize a new
-practice project as described in [getting started](getting-started.md).
+On a standalone machine, use AgentHarbor's local tasks. Select **Tasks** to preview first-time onboarding, confirm initialization
+and choose **Add task**. Cancel at the preview to leave the project untouched.
+See [getting started](getting-started.md) for the command-line flow.
 For a project with existing instructions, use [reviewed onboarding](onboarding.md).
 On a shared server, choose `hl` for projects whose tasks live in the shared TODO.
 

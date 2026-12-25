@@ -80,7 +80,7 @@ def selected_payload(modules):
         if name not in modules:
             for member in members:
                 files.pop(member, None)
-    if 'web' not in modules and 'waste' not in modules:
+    if 'waste' not in modules:
         files.pop('waste_sessions.py', None)
     return files, version
 

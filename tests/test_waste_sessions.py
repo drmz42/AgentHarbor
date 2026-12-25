@@ -244,9 +244,9 @@ class WasteIntegrationTests(unittest.TestCase):
                 self.assertNotIn(str(root), out.getvalue())
                 return json.loads(out.getvalue())
             with patch.dict('os.environ', {'HOME': str(root)}):
-                self.assertEqual(len(run([])), 1)
-                self.assertRegex(run(['--json'])[0]['id'], r'^[a-f0-9]{8}$')
-            self.assertEqual(len(run(['--claude-dir', str(cl), '--codex-dir', str(cx),
+                self.assertEqual(run([]), [])
+                self.assertRegex(run(['--all-projects', '--json'])[0]['id'], r'^[a-f0-9]{8}$')
+            self.assertEqual(len(run(['--all-projects', '--claude-dir', str(cl), '--codex-dir', str(cx),
                                       '--days', '1', '--top', '1'])), 1)
             self.assertEqual(run(['--claude-dir', str(cx), '--sessions-dir', str(cx)]), [])
             for option in (['--days', '0'], ['--days', 'nan'], ['--top', '2001'], ['--top', '-1']):
@@ -261,6 +261,53 @@ class WasteIntegrationTests(unittest.TestCase):
             after = {str(p.relative_to(root)): p.read_bytes() for p in root.rglob('*') if p.is_file()}
             self.assertEqual(before, after)
 
+    def test_reports_require_opt_in_and_exact_project_for_both_tools(self):
+        import agentharbor as ah
+        import web_panel as web
+        import threading
+        import http.client
+        import contextlib
+        with tempfile.TemporaryDirectory() as directory, patch.dict('os.environ', {'HOME': directory}):
+            home = Path(directory)
+            stamp = datetime.now(timezone.utc).isoformat()
+            cl = home / '.claude/projects'
+            cx = home / '.codex/sessions'
+            cl.mkdir(parents=True)
+            cx.mkdir(parents=True)
+            roots = [home / 'app', home / 'app-private']
+            for index, root in enumerate(roots):
+                root.mkdir()
+                ah.initialize(root)
+                web.initialize(root, ah.confined, ah.database)
+                (cl / f'{index}.jsonl').write_text(json.dumps(claude(
+                    cwd=str(root), sessionId=f'aaaaaaaa-{index}', timestamp=stamp, inp=100+index)))
+                records = [dict(type='session_meta', payload=dict(id=f'bbbbbbbb-{index}', cwd=str(root))),
+                           token(200+index, stamp=stamp)]
+                (cx / f'{index}.jsonl').write_text('\n'.join(map(json.dumps, records)))
+            (cl / 'unknown.jsonl').write_text(json.dumps(claude(timestamp=stamp)))
+            for index, root in enumerate(roots):
+                for installed, enabled in ((False, False), (False, True), (True, False), (True, True)):
+                    with self.subTest(project=index, waste=installed, enabled=enabled):
+                        with patch.object(web, 'reports_installed', return_value=installed):
+                            server = web.make_server(root, 0, ah.confined, ah.database, ah.tasks,
+                                                     project_sessions=enabled)
+                        thread = threading.Thread(target=server.handle_request)
+                        server.timeout = 3
+                        thread.start()
+                        with server, contextlib.closing(http.client.HTTPConnection(
+                                '127.0.0.1', server.server_port, timeout=5)) as conn:
+                            value = (root / '.agentharbor/web-token').read_text().strip()
+                            conn.request('GET', '/api/waste/sessions', headers={'Authorization': 'Bearer ' + value})
+                            response = conn.getresponse()
+                            rows = json.loads(response.read())
+                        thread.join(timeout=5)
+                        if installed and enabled:
+                            self.assertEqual(response.status, 200)
+                            self.assertEqual({r['tool']: r['total_uncached_output_tokens'] for r in rows},
+                                             {'claude': 110+index, 'codex': 200+index})
+                        else:
+                            self.assertEqual(response.status, 404)
+
     def test_http_authenticated_read_only_bounds_and_errors(self):
         import agentharbor as ah
         import web_panel as web
@@ -272,7 +319,7 @@ class WasteIntegrationTests(unittest.TestCase):
             web.initialize(root, ah.confined, ah.database)
             plant(root)
             token_value = (root / '.agentharbor/web-token').read_text().strip()
-            server = web.make_server(root, 0, ah.confined, ah.database, ah.tasks)
+            server = web.make_server(root, 0, ah.confined, ah.database, ah.tasks, project_sessions=True)
             thread = threading.Thread(target=server.serve_forever, kwargs={'poll_interval': .01})
             thread.start()
             def request(query='', method='GET', auth=True, extra=None):
@@ -293,9 +340,9 @@ class WasteIntegrationTests(unittest.TestCase):
                     self.assertEqual(request(auth=False)[0], 401)
                     reader.assert_not_called()
                     self.assertEqual(request(), (200, b'[]'))
-                    reader.assert_called_once_with(days=7, top=10)
+                    reader.assert_called_once_with(project=str(root), days=7, top=10)
                     self.assertEqual(request('?days=1&top=2')[0], 200)
-                    reader.assert_called_with(days=1, top=2)
+                    reader.assert_called_with(project=str(root), days=1, top=2)
                     for query in ('?days=0', '?top=2001', '?days=nan', '?top=', '?top=1&top=2',
                                   '?claude_dir=/private/secret-path', '?secret-project=' + CANARY, '?days=1&', '?days=%FF', '?'+ 'x'*257):
                         self.assertEqual(request(query)[0], 400, query)
@@ -309,7 +356,7 @@ class WasteIntegrationTests(unittest.TestCase):
                     self.assertNotIn(CANARY.encode(), raw)
                 cl = root / 'synthetic'
                 cl.mkdir()
-                (cl / 'fixture.jsonl').write_text(json.dumps(hostile(datetime.now(timezone.utc).isoformat())))
+                (cl / 'fixture.jsonl').write_text(json.dumps(hostile(datetime.now(timezone.utc).isoformat()) | {'cwd': str(root)}))
                 actual = ws.sessions
                 with patch.object(ws, 'sessions', side_effect=lambda **kw: actual(cl, cl, **kw)):
                     code, raw = request('?top=1')

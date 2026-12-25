@@ -307,17 +307,37 @@ def choose(options, label):
     return options[value - 1] if value else None
 
 
-def task_menu(project, cli):
+def task_menu(project, cli, preview):
     root = project['path']
     if project['todo'] == 'hl':
         shared_task_menu(project, cli)
         return
     local = ['--project', root]
+    directory = Path(root)
+    if directory.resolve(strict=True) != directory:
+        raise ValueError('Registered project directory changed. Review its path.')
+    state = directory / '.agentharbor'
+    if not state.exists() and not state.is_symlink():
+        plan = preview(directory)
+        print('Review project files / Проверьте файлы проекта', root)
+        for entry in plan['files']:
+            print(entry['action'], entry['path'])
+        print('Create private task storage. Existing instructions are preserved.')
+        print('Будут созданы хранилище задач и шаблоны. Ваши инструкции сохранятся.')
+        if prompt('Initialize project / Подготовить проект (y/N)').lower() not in ('y', 'да'):
+            return
+        if cli([*local, 'onboard', 'apply', '--review', plan['review']]):
+            return
     if cli([*local, 'tasks', 'list']):
         return
-    action = choose(['Show task', 'Take and launch', 'Resume and launch', 'Transfer',
+    action = choose(['Add task / Создать задачу', 'Show task', 'Take and launch', 'Resume and launch', 'Transfer',
                      'Task storage', 'Submit', 'Accept', 'Return'], 'Task action')
     if action is None:
+        return
+    if action == 'Add task / Создать задачу':
+        title = prompt('Task title / Название задачи')
+        if title and not cli([*local, 'tasks', 'add', '--title', title]):
+            cli([*local, 'tasks', 'list'])
         return
     task = prompt('Task ID')
     route = {
@@ -364,7 +384,7 @@ def shared_task_menu(project, cli):
         cli(command)
 
 
-def interactive(args, cli):
+def interactive(args, cli, preview):
     if args.command == 'setup':
         if not sys.stdin.isatty():
             raise ValueError('Setup needs a terminal. Use projects add for scripted registration.')
@@ -398,7 +418,7 @@ def interactive(args, cli):
             continue
         project = registered[key]
         root = project['path']
-        actions = (f'Launch {project["agent"]}', 'Tasks', 'Workspaces', 'Latest handoff',
+        actions = (f'Launch {project["agent"]}', 'Tasks / Задачи', 'Workspaces', 'Latest handoff',
                    'Project health', 'Scratch cleanup preview', 'Disk usage')
         if project['todo'] == 'hl':
             actions += ('Host cleanup status',)
@@ -406,8 +426,8 @@ def interactive(args, cli):
         action = choose(actions, 'Action')
         if action == actions[0]:
             return run_client(project)
-        if action == 'Tasks':
-            task_menu(project, cli)
+        if action == 'Tasks / Задачи':
+            task_menu(project, cli, preview)
         if action == 'Workspaces':
             cli(['--project', root, 'workspace', 'list'])
         if action == 'Latest handoff':

@@ -73,6 +73,13 @@ Failed page requests preserve the rendered board and require refresh/retry.
 
 ## Token spend
 
+Install both `web` and `waste` and pass `--project-sessions` to `web serve`
+to enable this page. By default the endpoint returns 404 before any scan.
+Only sessions with a working directory matching the selected project qualify.
+Claude usage needs a matching cwd on each message. Codex needs a matching
+session header and a change of directory in turn metadata ends attribution.
+The report trusts locally generated metadata. Keep transcript storage private.
+
 The Token spend page reads authenticated `GET /api/waste/sessions`, using local
 Claude/Codex default roots. Optional `days=7` (1–365) and `top=10` (1–2000)
 are the only query parameters; duplicates, paths and malformed queries return

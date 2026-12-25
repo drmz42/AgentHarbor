@@ -106,7 +106,9 @@ upgrade. Database/schema/restore/host operations are excluded. See
 without `--json`. Days must be an integer 1–365, top 1–2000. Override local
 inputs with `--claude-dir DIR` and `--codex-dir DIR` (`--sessions-dir` is an
 alias); defaults are `~/.claude/projects` and `~/.codex/sessions`.
-Missing inputs produce an empty report. No project initialization is required.
+Reports select the exact project directory from transcript metadata. Missing
+or ambiguous paths are excluded. Use `--all-projects` on the CLI for an
+explicit account-wide report. Missing inputs produce an empty report. No project initialization is required.
 
 Rows contain exactly `id`, `tool`, `model`, `calls`, `peak_context`,
 `compactions`, `total_uncached_output_tokens`, `first_timestamp`,

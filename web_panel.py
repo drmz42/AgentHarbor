@@ -111,7 +111,7 @@ def task_page(root, query, token, database):
     return {'items': items, 'next_cursor': next_cursor, 'filters': scope, 'snapshot': False}
 
 
-def waste_page(query):
+def waste_page(root, query):
     # Paths are deliberately not accepted over HTTP.
     if len(query) > 256:
         raise ValueError('Query exceeds budget')
@@ -127,7 +127,7 @@ def waste_page(query):
             raise ValueError('Invalid report bounds')
         values[name] = int(value)
     import waste_sessions
-    return waste_sessions.sessions(**values)
+    return waste_sessions.sessions(project=str(root), **values)
 
 
 class PanelServer(HTTPServer):
@@ -137,12 +137,18 @@ class PanelServer(HTTPServer):
         return connection, address
 
 
-def make_server(root, port, confined, database, tasks):
+def reports_installed():
+    return Path(__file__).with_name('token_waste.py').is_file()
+
+
+def make_server(root, port, confined, database, tasks, *, project_sessions=False):
     with closing(database(root)):
         pass
     token = load_token(root, confined)
     nonce = secrets.token_hex(16)
-    ui = (Path(__file__).with_name('web_ui.html')).read_text().replace('__NONCE__', nonce).encode()
+    reports = project_sessions and reports_installed()
+    template = Path(__file__).with_name('web_ui.html').read_text()
+    ui = template.replace('__NONCE__', nonce).replace('__REPORTS__', str(reports).lower()).encode()
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = 'HTTP/1.0'
@@ -195,7 +201,10 @@ def make_server(root, port, confined, database, tasks):
                 return
             if urlsplit(self.path).path == '/api/waste/sessions':
                 try:
-                    self.send(200, waste_page(urlsplit(self.path).query))
+                    if not reports:
+                        self.send(404, {'error': 'Session reports disabled'})
+                        return
+                    self.send(200, waste_page(root, urlsplit(self.path).query))
                 except ValueError:
                     self.send(400, {'error': 'Invalid session report query'})
                 except (OSError, OverflowError):
@@ -249,7 +258,8 @@ def make_server(root, port, confined, database, tasks):
 def execute(root, args, confined, database, tasks):
     if args.action == 'init':
         return initialize(root, confined, database)
-    with make_server(root, args.port, confined, database, tasks) as server:
+    with make_server(root, args.port, confined, database, tasks,
+                     project_sessions=getattr(args, 'project_sessions', False)) as server:
         print(json.dumps({'url': 'http://127.0.0.1:' + str(server.server_port),
                           'scope': 'single project; foreground loopback server', 'stop': 'Ctrl-C'}), flush=True)
         try:

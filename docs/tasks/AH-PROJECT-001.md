@@ -6,6 +6,15 @@ This tracked document is the product implementation report; shared TODO owns tas
 It is not a GitHub Issue or independent task-closing authority. Keep it current when scope,
 validation, dependencies or readiness change; record exact candidate commits.
 
+## Release candidate 0.2.0-rc.4
+
+Based on private rc.3 integration 4f88c25b93428d82e33b898f1358adf23c1672be.
+The panel requires explicit session reporting and both optional modules.
+Synthetic HTTP fixtures cover two roots, both providers and default denial.
+The launcher previews onboarding and can create a first task. The responsive
+board supports English and Russian. Exact candidate CI evidence belongs to
+the release record after the commit is built.
+
 ## Release candidate 0.2.0-rc.1 — 2026-12-25
 
 Setup, a terminal project menu and a private local maintenance policy now

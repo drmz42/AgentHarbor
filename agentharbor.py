@@ -28,7 +28,7 @@ import launch
 import workflow
 import operator_reports
 
-VERSION = '0.2.0-rc.3'
+VERSION = '0.2.0-rc.4'
 SOURCE = Path(__file__).resolve().parent
 
 
@@ -489,12 +489,17 @@ def parser():
         sessions.add_argument('--top', type=int, choices=range(1, MAX_SESSION_FILES + 1), default=10)
         sessions.add_argument('--claude-dir', type=Path)
         sessions.add_argument('--codex-dir', '--sessions-dir', dest='codex_dir', type=Path)
+        sessions.add_argument('--all-projects', action='store_true',
+                              help='Include all local sessions across projects (CLI only)')
         sessions.add_argument('--json', action='store_true', help='JSON output (also the default)')
     if (SOURCE / 'web_panel.py').is_file():
         import web_panel
         web = commands.add_parser('web').add_subparsers(dest='action', required=True)
         web.add_parser('init')
         serve = web.add_parser('serve')
+        if (SOURCE / 'token_waste.py').is_file():
+            serve.add_argument('--project-sessions', action='store_true',
+                               help='Enable local session reports for this project')
         serve.add_argument('--port', type=web_panel.port_number, default=8765)
     inventory_command = commands.add_parser('inventory')
     inventory_command.add_argument('action', choices=('scan', 'observe', 'preview', 'apply', 'status', 'drift'), nargs='?', default='scan')
@@ -807,7 +812,7 @@ def main(argv=None):
     try:
         if args.command in ('setup', 'start'):
             try:
-                return launch.interactive(args, main)
+                return launch.interactive(args, main, onboarding_plan)
             except EOFError:
                 return 0
             except KeyboardInterrupt:
@@ -834,7 +839,8 @@ def main(argv=None):
         elif args.command == 'waste' and args.action == 'sessions':
             import waste_sessions
             try:
-                result = waste_sessions.sessions(args.claude_dir, args.codex_dir, args.days, args.top)
+                result = waste_sessions.sessions(args.claude_dir, args.codex_dir, args.days, args.top,
+                                                  project=None if args.all_projects else str(root))
             except (ValueError, OSError, OverflowError):
                 raise ValueError('Session report unavailable; inspect local inputs') from None
         elif args.command == 'platform':

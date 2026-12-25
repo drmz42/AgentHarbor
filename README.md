@@ -4,7 +4,82 @@
 
 Tasks, workspaces, documentation and safe maintenance for AI coding agents on shared servers.
 
-**Release candidate 0.2.0-rc.3.** This is a development foundation, not a complete VPS management platform. Python 3.11+ and Git are required; Linux is the initial target. No third-party Python packages, root privileges, daemon installation or network exposure are required. Optional guarded jobs additionally require systemd 254+, a reachable user manager and functioning cgroup v2 CPU/memory/PID controllers.
+**Release candidate 0.2.0-rc.4.** This is a development foundation, not a complete VPS management platform. Python 3.11+ and Git are required; Linux is the initial target. No third-party Python packages, root privileges, daemon installation or network exposure are required. Optional guarded jobs additionally require systemd 254+, a reachable user manager and functioning cgroup v2 CPU/memory/PID controllers.
+
+## Create your first task in 10 minutes
+
+On Linux with Python 3.11+ and Git, unpack the archive and open a terminal
+in its directory. Run the installer as your own user.
+
+```sh
+python3 -B install.py wizard
+```
+
+For a practice run, accept the default installation directory and confirm
+with `y`. Run these commands in the same terminal.
+
+```sh
+AH="${XDG_DATA_HOME:-$HOME/.local/share}/agentharbor/bin/agentharbor"
+demo=$(mktemp -d)
+echo "$demo"
+"$AH" setup
+"$AH" start
+```
+
+1. Enter `demo` as the project key and paste the directory printed above.
+   Accept the default client, local tasks and cleanup off. You can manage
+   tasks before installing any AI client.
+2. Pick **demo → Tasks**. Review the file list and type `y` to initialize.
+   Existing instructions stay in place.
+3. Pick **Add task**, enter a title and check its ID in the queue. Press
+   `0` to exit. Reopen with `"$AH" start` to resume.
+
+For a browser board, select **1 (web)** in the installer. Run
+`"$AH" --project "$demo" web init` once and then
+`"$AH" --project "$demo" web serve`. Open the printed loopback URL and
+paste the contents of `.agentharbor/web-token` from that project.
+[Remote access and token handling](docs/web-panel.md).
+
+### Components
+
+Press Enter for core projects, tasks, agent launching, Git workspaces, review,
+backups and diagnostics. Type `1 2` to toggle the board and job queue together.
+Use `a` for all, `0` for core or `q` to cancel. Review the selection and
+destination, then press `y` to install. The wizard prints the exact setup command.
+
+| Number | Module | Use it to |
+| --- | --- | --- |
+| 1 | `web` | Open the local task board in a browser |
+| 2 | `jobs` | Queue heavy checks and reuse results |
+| 3 | `mcp` | Connect MCP and agent hooks |
+| 4 | `waste` | Analyze token costs and session activity |
+
+Run `python3 -B install.py wizard --operation update` to edit the current selection.
+See [installation](docs/installation.md) for scripted installs and custom paths.
+
+After installation, run `agentharbor setup` to register projects, pick a client
+and choose scratch retention. Then run `agentharbor` in a terminal to open the
+project menu. See the [installation-to-acceptance walkthrough](docs/portable-workflow.md).
+
+
+## Command line for a separate project
+
+Run from the source directory. Replace the example path with a new directory you already created.
+
+```sh
+python3 agentharbor.py --version
+python3 agentharbor.py --project /absolute/path/to/your/project doctor
+python3 agentharbor.py --project /absolute/path/to/your/project init
+python3 agentharbor.py --project /absolute/path/to/your/project docs check
+python3 agentharbor.py --project /absolute/path/to/your/project tasks add --title 'Document the project entrypoints'
+python3 agentharbor.py --project /absolute/path/to/your/project tasks list
+```
+
+The project directory must already exist. Init refuses existing generated template files or state; it never overwrites your AGENTS.md. Existing projects use `onboard preview` and an explicitly reviewed `onboard apply`; owner-edited instructions remain preserved and conflicting candidates require manual comparison. For Git projects, init adds only the private state exclusion to local Git info/exclude.
+
+Use the returned task ID with `tasks claim ID --owner YOUR_NAME`, then `tasks done ID --owner YOUR_NAME` after acceptance checks. See [the CLI guide](docs/cli.md) and [Russian quick start](docs/quickstart-ru.md).
+
+For server/project discovery, start with `inventory scan --save` after init. Then review the saved snapshot with `inventory preview` and apply its exact token when authorized. See [inventory coverage and privacy](docs/inventory.md). No real server snapshots or application data are included in this repository.
 
 ## What works
 
@@ -42,51 +117,6 @@ Tasks, workspaces, documentation and safe maintenance for AI coding agents on sh
 
 The guides use separate tool, installation and project directories, and explicit
 project selection. Start with a disposable project before using real source.
-
-## Quick start
-
-From the source directory, run the component picker as your own user.
-
-```sh
-python3 -B install.py wizard
-```
-
-Press Enter for core projects, tasks, agent launching, Git workspaces, review,
-backups and diagnostics. Type `1 2` to toggle the board and job queue together.
-Use `a` for all, `0` for core or `q` to cancel. Review the selection and
-destination, then press `y` to install. The wizard prints the exact setup command.
-
-| Number | Module | Use it to |
-| --- | --- | --- |
-| 1 | `web` | Open the local task board in a browser |
-| 2 | `jobs` | Queue heavy checks and reuse results |
-| 3 | `mcp` | Connect MCP and agent hooks |
-| 4 | `waste` | Analyze token costs and session activity |
-
-Run `python3 -B install.py wizard --operation update` to edit the current selection.
-See [installation](docs/installation.md) for scripted installs and custom paths.
-
-After installation, run `agentharbor setup` to register projects, pick a client
-and choose scratch retention. Then run `agentharbor` in a terminal to open the
-project menu. See the [installation-to-acceptance walkthrough](docs/portable-workflow.md).
-
-
-Clone this repository into your own tools directory. Run from the clone:
-
-```sh
-python3 agentharbor.py --version
-python3 agentharbor.py --project /absolute/path/to/your/project doctor
-python3 agentharbor.py --project /absolute/path/to/your/project init
-python3 agentharbor.py --project /absolute/path/to/your/project docs check
-python3 agentharbor.py --project /absolute/path/to/your/project tasks add --title 'Document the project entrypoints'
-python3 agentharbor.py --project /absolute/path/to/your/project tasks list
-```
-
-The project directory must already exist. Init refuses existing generated template files or state; it never overwrites your AGENTS.md. Existing projects use `onboard preview` and an explicitly reviewed `onboard apply`; owner-edited instructions remain preserved and conflicting candidates require manual comparison. For Git projects, init adds only the private state exclusion to local Git info/exclude.
-
-Use the returned task ID with `tasks claim ID --owner YOUR_NAME`, then `tasks done ID --owner YOUR_NAME` after acceptance checks. See [the CLI guide](docs/cli.md) and [Russian quick start](docs/quickstart-ru.md).
-
-For server/project discovery, start with `inventory scan --save` after init. Then review the saved snapshot with `inventory preview` and apply its exact token when authorized. See [inventory coverage and privacy](docs/inventory.md). No real server snapshots or application data are included in this repository.
 
 ## Claude Code plugin
 

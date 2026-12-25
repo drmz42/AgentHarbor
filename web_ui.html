@@ -1,28 +1,320 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AgentHarbor · Tasks</title>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgentHarbor</title>
 <style nonce="__NONCE__">
-:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#111827;color:#e5e7eb}body{margin:0}main{max-width:1000px;margin:auto;padding:32px 20px}h1{font-size:32px;margin:0 0 8px}p{color:#aebbd0;line-height:1.5}.card{background:#1b263a;border:1px solid #34435a;border-radius:14px;padding:20px;margin:20px 0}label{display:block;margin:12px 0 6px;font-weight:600}input,select{box-sizing:border-box;width:100%;padding:12px;border:1px solid #536780;border-radius:8px;background:#111827;color:#fff;font:inherit}button{padding:10px 16px;background:#79d5bd;color:#102b29;border:0;border-radius:8px;font:inherit;font-weight:650;cursor:pointer;margin:12px 8px 0 0}button:disabled{opacity:.5;cursor:wait}button.secondary{background:#34435a;color:#fff}.bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.bar h2{flex:1}article{border-top:1px solid #34435a;padding:16px 0;overflow-wrap:anywhere}article h3{font-size:17px;margin:0 0 8px}.meta{color:#afbed3;font-size:14px}.empty{padding:20px 0;color:#afbed3}#message{min-height:24px;color:#a8e8d5;overflow-wrap:anywhere}#workspace[hidden]{display:none}ol{padding-left:24px}li{padding:8px 0;overflow-wrap:anywhere}input[type=checkbox]{width:auto;margin-right:8px}input:focus-visible,button:focus-visible{outline:3px solid #a8e8d5;outline-offset:3px}@media(max-width:500px){main{padding:24px 12px}.card{padding:16px}h1{font-size:27px}button{min-height:44px}}
-</style></head><body><main>
-<header><h1>AgentHarbor</h1><p>A shared task board for your project. Claims use the same transactions as the command line.</p></header>
-<section class="card" id="connection"><h2>Connect to your project</h2><p>Paste the project token from your private token file. It stays in this tab's memory.</p><form id="connect"><label for="token">Project token</label><input id="token" type="password" autocomplete="off" required maxlength="64"><button>Connect</button></form></section>
+:root {font: 16px/1.5 system-ui,sans-serif; color:#14273a; background:#f3f6fa}
+* {box-sizing:border-box}
+body,h1,h2,h3,p {margin:0}
+main {max-width:1160px; margin:auto; padding:24px}
+header,nav,.row,article {display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+header {justify-content:space-between; margin-bottom:22px}
+h1 {letter-spacing:-1px; font-size:26px}
+h2 {font-size:20px}
+h3 {font-size:16px; white-space:pre-wrap}
+section {background:white; padding:22px; border:1px solid #d8e0e9; border-radius:14px}
+#connection {max-width:480px; margin:10vh auto 0}
+#connection p, #spend-page p {margin:12px 0}
+#columns {display:grid; grid-template-columns:minmax(0, 3fr) minmax(0, 1fr); gap:18px; align-items:start}
+label {display:grid; gap:5px; font-size:14px; font-weight:600; min-width:0}
+form {display:flex; gap:10px; align-items:end; flex-wrap:wrap; margin:16px 0}
+form label {flex:1 1 150px}
+input,select,button {font:inherit; font-size:16px; min-width:0; max-width:100%; min-height:44px;
+                      border:1px solid #bac9d6; border-radius:8px; padding:9px 12px; background:white; color:inherit}
+button {cursor:pointer; font-weight:600; background:#125c59; color:white; border-color:transparent}
+button:hover {background:#0d4946}
+.secondary {background:#edf2f7; color:#1a435e}
+.secondary:hover {background:#dfe8f0}
+button:disabled {opacity:.6; cursor:wait}
+:focus-visible {outline:3px solid #047aa8; outline-offset:2px}
+article {border-top:1px solid #dee5ec; padding:16px 0}
+article>div {flex:1 1 230px; min-width:0}
+.meta,li,.empty,p {font-size:14px; color:#486077}
+.meta {margin-top:4px}
+ol {padding:0; list-style:none}
+li {margin:12px 0}
+article,li,code,p {overflow-wrap:anywhere}
+#message {margin:10px 0; color:#125c59}
+#message[data-error=true] {color:#9d2020}
+#tasks {margin:14px 0}
+#owner {width:100%}
+#pages {justify-content:space-between}
+nav {margin-bottom:14px}
+nav button[aria-pressed=false] {background:white; color:#125c59}
+[hidden] {display:none}
+@media(max-width:760px) {
+  main {padding:12px}
+  section {padding:15px}
+  #columns {grid-template-columns:minmax(0,1fr)}
+  form label,form button {flex:1 1 100%}
+  article {gap:8px}
+  article button {width:100%}
+  #connection {margin-top:3vh}
+}
+</style>
+</head>
+<body>
+<main>
+<header><h1>AgentHarbor</h1><button class="secondary" id="language">Русский</button></header>
+<section id="connection">
+  <h2 data-ru="Вход в проект">Connect to project</h2>
+  <p data-ru="Откройте файл в каталоге проекта и вставьте его содержимое. Токен хранится в памяти вкладки до отключения.">Open the file in the project directory and paste its contents. The token stays in this tab’s memory until you disconnect.</p>
+  <code>.agentharbor/web-token</code>
+  <form id="connect">
+    <label><span data-ru="Токен проекта">Project token</span>
+      <input id="token" type="password" required autocomplete="off" maxlength="64">
+    </label>
+    <button data-ru="Войти">Connect</button>
+  </form>
+</section>
 <p id="message" role="status" aria-live="polite"></p>
-<div id="workspace" hidden><nav aria-label="Pages"><button id="show-tasks">Tasks</button><button id="show-spend">Token spend</button></nav><div id="task-page"><section class="card"><div class="bar"><h2>Project tasks</h2><button id="refresh" class="secondary">Refresh</button><button id="disconnect" class="secondary">Disconnect</button></div><label for="owner">Your agent or owner name</label><input id="owner" maxlength="100" placeholder="agent-1" autocomplete="off"><p>Owner names coordinate work; they are not user accounts.</p><form id="add"><label for="title">New task</label><input id="title" required maxlength="500" placeholder="Describe the work and acceptance criteria"><button>Add task</button></form><form id="filter"><label for="status-filter">Task state</label><select id="status-filter"><option value="active">Open and in progress</option><option value="open">Open</option><option value="doing">In progress</option><option value="done">Completed</option><option value="all">All tasks</option></select><label for="search">Find a task</label><input id="search" maxlength="100" placeholder="Words in the title"><button class="secondary">Apply filters</button></form><p class="meta">20 tasks per page in queue order. Refresh starts from the first page.</p><div id="tasks"></div><div class="bar"><button id="previous" class="secondary" hidden>Previous page</button><button id="next" class="secondary" hidden>Next page</button><span id="page-label" class="meta"></span></div></section><section class="card"><h2>Recent activity</h2><ol id="history"></ol></section></div><section id="spend-page" class="card" hidden><h2>Token spend</h2><p>Local agent sessions ranked by uncached and output tokens, not monetary cost.</p><form id="spend-filter"><label for="spend-days">Days</label><input id="spend-days" type="number" min="1" max="365" value="7" required><label for="spend-top">Top sessions</label><input id="spend-top" type="number" min="1" max="2000" value="10" required><button>Refresh token spend</button></form><div id="spend-results"></div><button id="spend-disconnect" class="secondary">Disconnect</button></section></div>
-</main><script nonce="__NONCE__">
-let token='';let busy=false;let cursors=[''];let page=0;let nextCursor=null;let filters={status:'active',search:''};const $=id=>document.getElementById(id);const message=text=>$('message').textContent=text;
-async function api(path,body){const response=await fetch(path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Request failed');return data}
-function textElement(tag,text,className){const element=document.createElement(tag);element.textContent=text;if(className)element.className=className;return element}
-async function refresh(reset=true){if(reset){cursors=[''];page=0;}const query=new URLSearchParams({limit:'20',...filters,...(cursors[page]?{cursor:cursors[page]}:{})});const [result,history]=await Promise.all([api('/api/tasks/page?'+query),api('/api/history')]);const tasks=result.items;nextCursor=result.next_cursor;$('tasks').replaceChildren();if(!tasks.length)$('tasks').append(textElement('p','No tasks match these filters. Add a task or change the filters.','empty'));for(const task of tasks){const item=document.createElement('article');item.append(textElement('h3',task.title),textElement('div',task.id+' · '+task.status+(task.owner?' · '+task.owner:''),'meta'));if(task.status!=='done'){const button=textElement('button',task.status==='open'?'Claim task':'Complete task');button.className='secondary';button.onclick=()=>action(async()=>{const owner=$('owner').value.trim();if(!owner)throw new Error('Enter your owner name first.');await api('/api/tasks',{action:task.status==='open'?'claim':'done',id:task.id,owner});await refresh();message('Task updated.');});item.append(button)}$('tasks').append(item)}$('history').replaceChildren(...history.map(event=>textElement('li',event.id+' · '+event.action+(event.owner?' · '+event.owner:''))));if(!history.length)$('history').append(textElement('li','No activity yet.'));$('previous').hidden=page===0;$('next').hidden=!nextCursor;$('page-label').textContent='Page '+(page+1)+' · '+tasks.length+' tasks';}
-async function refreshSpend(){const rows=await api('/api/waste/sessions?'+new URLSearchParams({days:$('spend-days').value,top:$('spend-top').value}));const items=rows.map(row=>{const item=document.createElement('article');item.append(textElement('h3',row.tool+' · '+row.id+' · '+row.model));for(const [key,label] of [['calls','Calls'],['peak_context','Peak context'],['compactions','Compactions'],['total_uncached_output_tokens','Uncached + output tokens'],['first_timestamp','First'],['last_timestamp','Last']])item.append(textElement('div',label+': '+row[key],'meta'));return item});$('spend-results').replaceChildren(...items);if(!rows.length)$('spend-results').append(textElement('p','No sessions in this time window.','empty'));}
-$('show-spend').onclick=()=>action(async()=>{await refreshSpend();$('task-page').hidden=true;$('spend-page').hidden=false;message('');});
-$('show-tasks').onclick=()=>{$('task-page').hidden=false;$('spend-page').hidden=true;};
-$('spend-filter').onsubmit=event=>{event.preventDefault();action(async()=>{await refreshSpend();message('');});};
-$('spend-disconnect').onclick=()=>$('disconnect').click();
-async function action(work){if(busy)return;busy=true;for(const button of document.querySelectorAll('button'))button.disabled=true;try{await work()}catch(error){message(error.message)}finally{busy=false;for(const button of document.querySelectorAll('button'))button.disabled=false}}
-$('connect').onsubmit=event=>{event.preventDefault();action(async()=>{token=$('token').value.trim();await refresh();$('token').value='';$('connection').hidden=true;$('workspace').hidden=false;message('Connected.');})};
-$('add').onsubmit=event=>{event.preventDefault();action(async()=>{await api('/api/tasks',{action:'add',title:$('title').value});$('title').value='';await refresh();message('Task added.');})};
-$('filter').onsubmit=event=>{event.preventDefault();action(async()=>{filters={status:$('status-filter').value,search:$('search').value};await refresh();message('Filters applied.');})};
-$('next').onclick=()=>action(async()=>{const previous=page;cursors[page+1]=nextCursor;page++;try{await refresh(false)}catch(error){page=previous;throw error}});
-$('previous').onclick=()=>action(async()=>{const previous=page;page--;try{await refresh(false)}catch(error){page=previous;throw error}});
-$('refresh').onclick=()=>action(async()=>{await refresh();message('Up to date.');});
-$('disconnect').onclick=()=>{$('spend-results').replaceChildren();$('spend-days').value='7';$('spend-top').value='10';$('task-page').hidden=false;$('spend-page').hidden=true;token='';$('token').value='';$('tasks').replaceChildren();$('history').replaceChildren();$('owner').value='';$('title').value='';$('search').value='';$('status-filter').value='active';filters={status:'active',search:''};cursors=[''];page=0;nextCursor=null;$('workspace').hidden=true;$('connection').hidden=false;message('Disconnected.');};
-</script></body></html>
+<div id="workspace" hidden>
+  <nav>
+    <button id="show-tasks" aria-pressed="true" data-ru="Задачи">Tasks</button>
+    <button id="show-spend" aria-pressed="false" data-ru="Расход токенов" hidden>Token spend</button>
+    <button id="disconnect" class="secondary" data-ru="Выйти">Disconnect</button>
+  </nav>
+  <div id="columns">
+    <section>
+      <div class="row">
+        <h2 data-ru="Очередь задач">Task queue</h2>
+        <button id="refresh" class="secondary" data-ru="Обновить">Refresh</button>
+      </div>
+      <form id="add">
+        <label><span data-ru="Новая задача">New task</span><input id="title" required maxlength="500"></label>
+        <button data-ru="Добавить">Add task</button>
+      </form>
+      <form id="filter">
+        <label><span data-ru="Статус">Status</span>
+          <select id="status-filter">
+            <option value="active" data-ru="Активные">Active</option>
+            <option value="open" data-ru="Свободные">Open</option>
+            <option value="doing" data-ru="В работе">In progress</option>
+            <option value="done" data-ru="Готовые">Completed</option>
+            <option value="all" data-ru="Все">All</option>
+          </select>
+        </label>
+        <label><span data-ru="Поиск по названию">Search titles</span><input id="search" maxlength="100"></label>
+        <button class="secondary" data-ru="Применить">Apply filters</button>
+      </form>
+      <label><span data-ru="Ваше имя для работы с задачами">Claim or complete as</span>
+        <input id="owner" maxlength="100" autocomplete="off" placeholder="agent-1">
+      </label>
+      <div id="tasks"></div>
+      <div class="row" id="pages">
+        <button id="previous" class="secondary" data-ru="Назад" hidden>Previous</button>
+        <span id="page-label" class="meta"></span>
+        <button id="next" class="secondary" data-ru="Далее" hidden>Next</button>
+      </div>
+    </section>
+    <section><h2 data-ru="Последние действия">Recent activity</h2><ol id="history"></ol></section>
+  </div>
+  <section id="spend-page" hidden>
+    <h2 data-ru="Расход токенов">Token spend</h2>
+    <p data-ru="Сессии в каталоге этого проекта по числу входных токенов без кэша и выходных токенов.">Sessions in this project directory ranked by uncached input and output tokens.</p>
+    <form id="spend-filter">
+      <label><span data-ru="Дней">Days</span><input id="spend-days" type="number" min="1" max="365" value="7" required></label>
+      <label><span data-ru="Количество сессий">Top sessions</span><input id="spend-top" type="number" min="1" max="2000" value="10" required></label>
+      <button data-ru="Обновить отчёт">Refresh report</button>
+    </form>
+    <div id="spend-results"></div>
+  </section>
+</div>
+</main>
+<script nonce="__NONCE__">
+const $ = id => document.getElementById(id);
+const reports = '__REPORTS__' === 'true';
+let ru = navigator.language.startsWith('ru');
+let token = '';
+let page = 0;
+let cursors = [''];
+let filters = {status:'active', search:''};
+let result, historyRows, sessions;
+const translate = (english, russian) => ru ? russian : english;
+function message(text, error=false) {
+  $('message').textContent = text;
+  $('message').dataset.error = String(error);
+}
+function element(tag, text, className='') {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  node.className = className;
+  return node;
+}
+function language() {
+  document.documentElement.lang = ru ? 'ru' : 'en';
+  $('language').textContent = ru ? 'English' : 'Русский';
+  for (const node of document.querySelectorAll('[data-ru]')) {
+    node.dataset.en ??= node.textContent;
+    node.textContent = translate(node.dataset.en, node.dataset.ru);
+  }
+  message('');
+  if (result) renderTasks();
+  if (sessions) renderSpend();
+}
+async function api(path, body) {
+  const options = {headers:{Authorization:'Bearer ' + token}};
+  if (body) {
+    options.method = 'POST';
+    options.headers['Content-Type'] = 'application/json';
+    options.body = JSON.stringify(body);
+  }
+  const response = await fetch(path, options);
+  if (response.status === 401) throw new Error(translate('Check the project token.', 'Проверьте токен проекта.'));
+  if (!response.ok) throw new Error(translate('Check the input and refresh the page.', 'Проверьте данные и обновите страницу.'));
+  return response.json();
+}
+async function action(work) {
+  const controls = document.querySelectorAll('button, input, select');
+  if ($('workspace').inert) return;
+  $('workspace').inert = true;
+  controls.forEach(node => node.disabled = true);
+  message('');
+  try {
+    await work();
+  } catch (error) {
+    message(error.message, true);
+  } finally {
+    $('workspace').inert = false;
+    controls.forEach(node => node.disabled = false);
+  }
+}
+function renderTasks() {
+  const labels = {open:translate('Open','Свободна'), doing:translate('In progress','В работе'),
+                  done:translate('Completed','Готова')};
+  const items = result.items.map(task => {
+    const item = document.createElement('article');
+    const details = document.createElement('div');
+    details.append(element('h3', task.title), element('div',
+      [task.id, labels[task.status], task.owner].filter(Boolean).join(' · '), 'meta'));
+    item.append(details);
+    if (task.status !== 'done') {
+      const open = task.status === 'open';
+      const button = element('button', open ? translate('Claim','Взять') : translate('Complete','Завершить'), 'secondary');
+      button.onclick = () => action(async () => {
+        const owner = $('owner').value.trim();
+        if (!owner) throw new Error(translate('Enter your name first.', 'Сначала укажите имя.'));
+        if (!open && task.owner !== owner) throw new Error(translate('Only the current owner can complete this task.', 'Завершить задачу может её исполнитель.'));
+        await api('/api/tasks', {action:open?'claim':'done', id:task.id, owner});
+        await refresh();
+        message(translate('Task updated.', 'Задача обновлена.'));
+      });
+      item.append(button);
+    }
+    return item;
+  });
+  if (!items.length) items.push(element('p', translate('Add a task or change your filters.', 'Добавьте задачу или измените фильтры.')));
+  $('tasks').replaceChildren(...items);
+  const actions = {add:'создание', claim:'назначение', done:'завершение', release:'освобождение'};
+  $('history').replaceChildren(...historyRows.map(event =>
+    element('li', [event.id, ru ? actions[event.action] || event.action : event.action, event.owner].filter(Boolean).join(' · '))));
+  if (!historyRows.length) $('history').append(element('li', translate('No activity yet.', 'Событий пока нет.')));
+  $('previous').hidden = page === 0;
+  $('next').hidden = !result.next_cursor;
+  $('page-label').textContent = translate('Page ', 'Страница ') + (page + 1) + ' · ' + result.items.length + ' / 20';
+}
+async function refresh(target=0, selection=filters) {
+  const query = new URLSearchParams({limit:'20', ...selection});
+  if (target) query.set('cursor', cursors[target]);
+  const [data, events] = await Promise.all([api('/api/tasks/page?' + query), api('/api/history')]);
+  result = data;
+  historyRows = events;
+  filters = selection;
+  page = target;
+  cursors.length = target + 1;
+  cursors[page + 1] = result.next_cursor;
+  renderTasks();
+}
+function renderSpend() {
+  const items = sessions.map(row => {
+    const item = document.createElement('article');
+    const details = document.createElement('div');
+    details.append(element('h3', [row.tool, row.id, row.model].join(' · ')));
+    for (const [key, en, ruLabel] of [
+      ['calls','Calls','Вызовы'], ['peak_context','Peak context','Пик контекста'],
+      ['compactions','Compactions','Сжатия'], ['total_uncached_output_tokens','Tokens','Токены'],
+      ['first_timestamp','First','Начало'], ['last_timestamp','Last','Конец']]) {
+      details.append(element('div', translate(en,ruLabel) + ' · ' + row[key], 'meta'));
+    }
+    item.append(details);
+    return item;
+  });
+  if (!items.length) items.push(element('p', translate('No project sessions for this period.', 'За этот период сессий проекта нет.')));
+  $('spend-results').replaceChildren(...items);
+}
+async function refreshSpend() {
+  const query = new URLSearchParams({days:$('spend-days').value, top:$('spend-top').value});
+  sessions = await api('/api/waste/sessions?' + query);
+  renderSpend();
+}
+function spendView(visible) {
+  $('columns').hidden = visible;
+  $('spend-page').hidden = !visible;
+  $('show-spend').setAttribute('aria-pressed', String(visible));
+  $('show-tasks').setAttribute('aria-pressed', String(!visible));
+}
+$('language').onclick = () => { ru = !ru; language(); };
+$('connect').onsubmit = event => {
+  event.preventDefault();
+  action(async () => {
+    token = $('token').value.trim();
+    try {
+      await refresh();
+    } catch (error) {
+      token = '';
+      throw error;
+    } finally {
+      $('token').value = '';
+    }
+    $('connection').hidden = true;
+    $('workspace').hidden = false;
+  });
+};
+$('add').onsubmit = event => {
+  event.preventDefault();
+  action(async () => {
+    await api('/api/tasks', {action:'add', title:$('title').value});
+    $('title').value = '';
+    $('search').value = '';
+    $('status-filter').value = 'active';
+    await refresh(0, {status:'active',search:''});
+    message(translate('Task added.', 'Задача добавлена.'));
+  });
+};
+$('filter').onsubmit = event => {
+  event.preventDefault();
+  action(() => refresh(0, {status:$('status-filter').value, search:$('search').value}));
+};
+$('next').onclick = () => action(() => refresh(page+1));
+$('previous').onclick = () => action(() => refresh(page-1));
+$('refresh').onclick = () => action(() => refresh());
+$('show-spend').onclick = () => action(async () => {
+  await refreshSpend();
+  spendView(true);
+});
+$('show-tasks').onclick = () => spendView(false);
+$('spend-filter').onsubmit = event => {
+  event.preventDefault();
+  action(refreshSpend);
+};
+$('disconnect').onclick = () => {
+  token = '';
+  sessions = result = historyRows = null;
+  page = 0;
+  cursors = [''];
+  filters = {status:'active',search:''};
+  for (const form of document.forms) form.reset();
+  for (const id of ['spend-results','tasks','history','page-label']) $(id).replaceChildren();
+  $('owner').value = '';
+  spendView(false);
+  $('workspace').hidden = true;
+  $('connection').hidden = false;
+  message('');
+};
+$('show-spend').hidden = !reports;
+language();
+</script>
+</body>
+</html>

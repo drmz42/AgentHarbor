@@ -114,7 +114,7 @@ class _Session:
         self.previous, self.explicit = context, False
 
 
-def _read(path, tool, states, since, until):
+def _read(path, tool, states, since, until, project):
     session = None
     model = None
     for record in _records(path):
@@ -123,15 +123,22 @@ def _read(path, tool, states, since, until):
         if tool == 'claude':
             if record.get('isSidechain'):
                 continue
+            if project is not None and record.get('cwd') != project:
+                continue
             identity = record.get('sessionId')
         else:
             if record.get('type') == 'session_meta':
                 identity = payload.get('id') or payload.get('session_id')
                 session = None
                 model = None
+                if project is not None and payload.get('cwd') != project:
+                    continue
                 if isinstance(identity, str) and 0 < len(identity) <= 256:
                     session = states.setdefault((tool, identity), _Session(identity, tool))
             if record.get('type') == 'turn_context':
+                if project is not None and payload.get('cwd', project) != project:
+                    # Cumulative counters after a project switch include foreign usage.
+                    session = None
                 model = payload.get('model')
             identity = None
         if tool == 'claude' and isinstance(identity, str) and 0 < len(identity) <= 256:
@@ -185,7 +192,7 @@ def _read(path, tool, states, since, until):
             session.call(timestamp, inside, model, context, max(0, delta[0] - delta[2]) + delta[1])
 
 
-def sessions(claude_dir=None, codex_dir=None, days=7, top=10, *, now=None):
+def sessions(claude_dir=None, codex_dir=None, days=7, top=10, *, now=None, project=None):
     """Return ranked safe rows; scan at most MAX_SESSION_FILES candidates total.
 
     Missing roots are empty. Defaults match local Claude/Codex storage. File
@@ -216,7 +223,7 @@ def sessions(claude_dir=None, codex_dir=None, days=7, top=10, *, now=None):
                 if scanned >= MAX_SESSION_FILES:
                     break
                 scanned += 1
-                _read(Path(directory) / name, tool, states, since, until)
+                _read(Path(directory) / name, tool, states, since, until, project)
             if scanned >= MAX_SESSION_FILES:
                 break
     rows = [s.row for s in states.values() if s.row['calls']]

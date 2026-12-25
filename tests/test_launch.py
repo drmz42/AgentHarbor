@@ -32,6 +32,21 @@ class LauncherTests(unittest.TestCase):
         raw = stream.getvalue()
         return status, json.loads(raw) if raw.startswith('{') else raw
 
+    def test_first_task_review_cancel_accept_and_repeat(self):
+        self.cli('projects', 'add', 'demo', '--path', str(self.project))
+        def start(*steps):
+            with patch('sys.stdin.isatty', return_value=True), patch(
+                    'builtins.input', side_effect=['1', '2', *steps, '0']):
+                self.assertEqual(self.cli('start')[0], 0)
+        start('n')
+        self.assertFalse((self.project / '.agentharbor').exists())
+        start('да', '1', 'Первая задача')
+        start('1', 'Second task')
+        self.assertEqual(self.sentinel.read_text(), 'Preserve owner instructions')
+        status, tasks = self.cli('--project', str(self.project), 'tasks', 'list')
+        self.assertEqual(status, 0)
+        self.assertEqual({row['title'] for row in json.loads(tasks)}, {'Первая задача', 'Second task'})
+
     def test_setup_menu_and_client_use_explicit_project(self):
         with (patch('sys.stdin.isatty', return_value=True),
               patch('launch.platform_bridge.trusted_binary', side_effect=OSError),
