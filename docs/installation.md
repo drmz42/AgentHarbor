@@ -77,6 +77,24 @@ below. Older unjournaled partial states and incomplete/modified journals remain
 refused for manual preservation; never recursively remove the prefix or project
 state to force recovery. Changes made by other tools outside the cooperative lock are not isolated.
 
+## Reactivate a retained release
+
+Keep the newer reviewed installer source and the installation's previous
+release ID from the update preview. To roll the launcher back:
+
+```sh
+python3 install.py preview --operation rollback --prefix /path/to/installation --release PREVIOUS_RELEASE_ID
+python3 install.py apply --operation rollback --prefix /path/to/installation --release PREVIOUS_RELEASE_ID --review TOKEN
+python3 install.py status --prefix /path/to/installation
+```
+
+Rollback verifies the installed files and the exact retained release ID, binds
+review to the current manifest, and switches the active release atomically under
+the installer lock. The newer installer is needed because older installers may
+refuse modules introduced by later releases. The operation leaves both release
+trees and all project state in place. Review project-state compatibility
+separately before rolling back across a schema or project-template change.
+
 ## Recover a staged update after interruption
 
 If an update staged its complete release but stopped before the manifest switch,

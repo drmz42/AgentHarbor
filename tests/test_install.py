@@ -7,9 +7,11 @@ import shutil
 import http.client
 import selectors
 import signal
+import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -56,6 +58,36 @@ class InstallerTests(unittest.TestCase):
         self.assertFalse(self.prefix.exists())
         self.assertEqual((project / '.agentharbor/state.sqlite3').read_bytes(), state)
         self.assertIn(task['id'].encode(), state)
+
+    def test_installed_session_discovery_is_explicit_and_can_be_disabled(self):
+        self.apply()
+        project = self.base / 'project'
+        project.mkdir()
+        command = [str(self.prefix / 'bin/agentharbor'), '--project', str(project),
+                   'confab', 'local', '--provider', 'gemini']
+        result = subprocess.run(command, env={'PATH': f'{Path(sys.executable).parent}:/usr/bin:/bin', 'HOME': str(self.base),
+                                               'AGENTHARBOR_DISABLE_SESSION_DISCOVERY': '1'},
+                                check=True, capture_output=True, timeout=10)
+        self.assertEqual(json.loads(result.stdout),
+                         {'enabled': False, 'provider': 'gemini', 'sessions': []})
+        self.assertEqual(list(project.iterdir()), [])
+
+    def test_installed_launcher_reads_opencode_metadata(self):
+        self.apply()
+        project = self.base / 'project'
+        project.mkdir()
+        path = self.base / 'opencode-fixture.db'
+        identity = 'ses_installed123'
+        with contextlib.closing(sqlite3.connect(path)) as db, db:
+            db.execute('CREATE TABLE session (id TEXT, directory TEXT, time_updated INTEGER)')
+            db.execute('INSERT INTO session VALUES (?,?,?)', (identity, str(project), int(time.time() * 1000)))
+        command = [str(self.prefix / 'bin/agentharbor'), '--project', str(project),
+                   'confab', 'local', '--provider', 'opencode']
+        result = subprocess.run(command, env={'PATH': f'{Path(sys.executable).parent}:/usr/bin:/bin',
+                                               'HOME': str(self.base), 'OPENCODE_DB': str(path)},
+                                check=True, capture_output=True, timeout=10)
+        self.assertEqual([session['id'] for session in json.loads(result.stdout)['sessions']], [identity])
+        self.assertEqual(list(project.iterdir()), [])
 
     def test_installed_doctor_reports_without_changing_project_state(self):
         self.apply()
@@ -211,6 +243,25 @@ class InstallerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             installer.plan(self.prefix, 'uninstall')
         self.assertEqual(unique.read_bytes(), b'unique')
+
+    def test_reviewed_rollback_selects_only_a_verified_retained_release(self):
+        old = self.apply()['release']
+        source, version = installer.payload()
+        source['LICENSE'] += b'\nUpdate fixture\n'
+        with patch.object(installer, 'payload', return_value=(source, version)):
+            current = self.apply('update')['release']
+        with self.assertRaisesRegex(ValueError, 'not registered'):
+            installer.plan(self.prefix, 'rollback', 'a' * 64)
+        with self.assertRaisesRegex(ValueError, 'different retained'):
+            installer.plan(self.prefix, 'rollback', current)
+        with patch.object(installer, 'payload', side_effect=AssertionError('rollback uses installed files')):
+            plan = installer.plan(self.prefix, 'rollback', old)
+            with self.assertRaisesRegex(ValueError, 'Stale'):
+                installer.apply(self.prefix, 'rollback', '0' * 64, old)
+            before = installer.load(self.prefix)[0]
+            self.assertEqual(installer.apply(self.prefix, 'rollback', plan['review'], old)['release'], old)
+        after = installer.load(self.prefix)[0]
+        self.assertEqual(after, before | {'active': old})
 
     def test_interrupted_update_keeps_active_release(self):
         self.apply()

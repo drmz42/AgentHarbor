@@ -187,11 +187,6 @@ def session_start(event, root):
             db.close()
         lines.append('Claimed tasks: ' + ('; '.join('%s %s (%s)' % (r['id'], r['title'][:80], r['owner'])
                                                      for r in doing) or 'none') + '. Open: %d.' % open_count)
-    packet = work_cycle.latest_handoff(root)
-    if packet:
-        lines.append('Latest handoff (%s, %s): %s Next: %s' % (
-            packet.get('kind'), packet.get('created'), str(packet.get('summary', ''))[:600],
-            str(packet.get('next', ''))[:300]))
     lines.append('Cycle: claim -> spec if large -> preflight scope -> code/tests -> cycle review -> done; '
                  'incidents close only with a follow-up task or decision.')
     text = '\n'.join(lines)[:MAX_CONTEXT]

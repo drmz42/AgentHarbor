@@ -1,10 +1,12 @@
 import contextlib
+from datetime import datetime, timedelta, timezone
 import io
 import json
 from pathlib import Path
 import sqlite3
 import sys
 import tempfile
+import time
 import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import agentharbor as ah
@@ -110,6 +112,74 @@ class WorkCycleTests(unittest.TestCase):
         packet = self.root / written['written']
         self.assertEqual(packet.stat().st_mode & 0o777, 0o600)
         self.assertEqual(self.call('handoff', 'latest')[1]['next'], 'Run tests')
+
+    def test_review_search_is_literal_time_filtered_and_project_local(self):
+        target = self.claimed()
+        self.assertEqual(self.call('tasks', 'search', 'unit', '--reviews')[1]['tasks'], [])
+        for _ in range(2):
+            self.assertEqual(self.review(target)[0], 0)
+        result = self.call('tasks', 'search', 'UNIT 12/12', '--reviews', '--days', '7')[1]
+        self.assertEqual([task['id'] for task in result['tasks']], [target])
+        self.assertIn('matched_at', result['tasks'][0])
+        self.assertNotIn('checks', result['tasks'][0])
+        self.assertNotIn('summary', result['tasks'][0])
+        self.assertEqual(self.call('tasks', 'search', '%', '--reviews')[1]['tasks'], [])
+        other = self.root.with_name('other')
+        other.mkdir()
+        self.root, original = other, self.root
+        try:
+            self.assertEqual(self.call('init')[0], 0)
+            self.assertEqual(self.call('tasks', 'search', 'UNIT 12/12', '--reviews')[1]['tasks'], [])
+        finally:
+            self.root = original
+        with contextlib.closing(ah.database(self.root)) as db, db:
+            db.execute('UPDATE task_reviews SET created=?', (int(time.time()) - 8 * 86400,))
+            db.execute('UPDATE tasks SET created=?', (int(time.time()) - 8 * 86400,))
+        self.assertEqual(self.call('tasks', 'search', 'unit', '--reviews', '--days', '7')[1]['tasks'], [])
+        self.assertEqual(self.call('tasks', 'search', 'ship feature', '--days', '7')[1]['tasks'], [])
+
+    def test_compact_handoff_can_require_recency_and_matching_git_head(self):
+        import work_cycle
+        target = self.claimed()
+        head = 'a' * 40
+        now = datetime.now(timezone.utc)
+        for owner, created, commit in (('stale', now - timedelta(days=8), head),
+                                       ('current', now, head), ('drifted', now, 'b' * 40)):
+            work_cycle.write_handoff(self.root, {'kind': 'manual', 'owner': owner, 'task': target,
+                'summary': owner, 'created': created.isoformat(timespec='seconds'), 'git': {'head': commit}})
+        status, note = self.call('handoff', 'latest', '--task', target, '--days', '7', '--head', head)
+        self.assertEqual((status, note['summary'], note['recorded_head']), (0, 'current', head))
+        self.assertEqual(self.call('handoff', 'latest', '--task', target, '--days', '7', '--head', 'c' * 40)[1],
+                         {'handoff': None})
+        self.assertEqual(self.call('handoff', 'latest', '--task', target, '--head', 'invalid')[0], 1)
+        self.assertEqual(self.call('handoff', 'latest', '--days', '7')[0], 1)
+
+    def test_reuse_existing_task_and_select_only_its_compact_handoff(self):
+        old = self.call('tasks', 'add', '--title', 'Fehler Straße 100%')[1]['id']
+        self.call('tasks', 'claim', old, '--owner', 'claude')
+        self.call('tasks', 'done', old, '--owner', 'claude')
+        self.call('tasks', 'add', '--title', 'Unrelated follow-up')
+        matches = self.call('tasks', 'search', 'STRASSE 100%')[1]['tasks']
+        self.assertEqual(matches, [{'id': old, 'title': 'Fehler Straße 100%', 'status': 'done'}])
+        with contextlib.closing(sqlite3.connect(self.root / '.agentharbor/state.sqlite3')) as db:
+            db.executemany("INSERT INTO tasks VALUES (?, ?, 'open', NULL, 0)",
+                           [(f'AH-FIXTURE-{n}', 'Another item') for n in range(198)])
+            db.commit()
+        self.assertEqual(self.call('tasks', 'search', '100%')[1]['tasks'][0]['id'], old)
+        self.call('tasks', 'add', '--title', 'Outside recent window')
+        self.assertEqual(self.call('tasks', 'search', '100%')[1]['tasks'], [])
+
+        self.call('handoff', 'write', '--task', old, '--owner', 'claude',
+                  '--summary', 'x' * 900, '--next', 'Verify fix')
+        self.call('handoff', 'write', '--task', 'AH-UNRELATED', '--owner', 'other',
+                  '--summary', 'Unrelated investigation', '--next', 'Later')
+        selected = self.call('handoff', 'latest', '--task', old)[1]
+        self.assertEqual((selected['task'], selected['summary'], selected['next']),
+                         (old, 'x' * 600, 'Verify fix'))
+        self.assertNotIn('git', selected)
+        self.assertNotIn('Unrelated', json.dumps(selected))
+        self.assertEqual(self.call('handoff', 'latest', '--task', 'AH-NONE')[1], {'handoff': None})
+        self.assertEqual(self.call('handoff', 'latest')[1]['next'], 'Later')
 
     def test_distinct_owners_with_same_slug_preserve_both_handoffs(self):
         paths = []

@@ -66,7 +66,7 @@ It is deterministic, local and stores no transcript contents.
 
 | Event | Behavior |
 | --- | --- |
-| `SessionStart` | Adds at most 3000 characters: project, claimed tasks, open count, latest handoff, cycle reminder. |
+| `SessionStart` | Adds at most 3000 characters: project, claimed tasks, open count and cycle reminder. Handoff retrieval is explicit. |
 | `PreToolUse` Bash | Denies hard reset, `git clean -f`, force push, forced branch deletion, recursive deletion of `/`, `~`, `.`, `..` or `*`, recursive `777`, raw device writes and direct SQLite access to `.agentharbor/`. Asks for destructive SQL, host power changes, discarding all local changes and printing likely credential files. Every `&&`, `;`, pipe and substitution segment is checked. |
 | `PreToolUse` edits | Denies edits to `.agentharbor/`, to workspaces that are ready, released or need review, and outside reserved preflight scopes when the workspace has any. Asks before editing likely credential files. |
 | `PreCompact`, `SessionEnd` | Writes an automatic private handoff packet: Git head/branch, up to 50 changed paths and claimed tasks. One file per session. |
@@ -80,9 +80,9 @@ denials still apply.
 
 Limits: pattern rules are a safety net for cooperative agents, not a sandbox;
 obfuscated commands (variables, `eval`, scripts) can bypass them. A broken hook
-fails open with a stderr note, because the CLI remains the authority. Harnesses
-without hooks (Codex, Gemini CLI) get the same checks only through the CLI
-transactions, instructions and Git hooks they run.
+fails open with a stderr note, because the CLI remains the authority. This package wires hooks for Claude Code. Codex and Gemini CLI also support
+hooks, and can use the AgentHarbor CLI, MCP, instructions and Git hooks
+independently.
 
 The stdio transport bounds each input line at 1 MiB characters and tool output
 at 60000 bytes, with a 60-second tool deadline. Oversized messages are drained

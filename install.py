@@ -13,7 +13,7 @@ import tempfile
 SOURCE = Path(__file__).resolve().parent
 MAX_FILE = 2 * 1024 * 1024
 MAX_FILES = 200
-MODULES = ('agentharbor.py', 'resource_guard.py', 'host_inventory.py', 'workspace_lifecycle.py', 'web_panel.py', 'web_ui.html', 'maintenance.py', 'project_backup.py', 'project_doctor.py', 'init_recovery.py', 'template_upgrade.py', 'inventory_schedule.py', 'work_cycle.py', 'harness_hooks.py', 'mcp_server.py', 'secret_guard.py', 'secret_registry.py', 'operator_reports.py', 'notify.py', 'insights.py', 'cleanup_guard.py', 'host_watch.py', 'checkpoint_restore.py', 'token_waste.py', 'waste_sessions.py', 'LICENSE')
+MODULES = ('agentharbor.py', 'resource_guard.py', 'host_inventory.py', 'workspace_lifecycle.py', 'web_panel.py', 'web_ui.html', 'maintenance.py', 'project_backup.py', 'project_doctor.py', 'init_recovery.py', 'template_upgrade.py', 'inventory_schedule.py', 'work_cycle.py', 'harness_hooks.py', 'mcp_server.py', 'secret_guard.py', 'secret_registry.py', 'operator_reports.py', 'notify.py', 'insights.py', 'confab_bridge.py', 'cleanup_guard.py', 'host_watch.py', 'checkpoint_restore.py', 'token_waste.py', 'waste_sessions.py', 'LICENSE')
 UNINSTALL_JOURNAL = '.agentharbor-uninstall.json'
 REQUIRED_LEGACY_MODULES = ('agentharbor.py', 'resource_guard.py', 'host_inventory.py', 'LICENSE')
 
@@ -53,10 +53,14 @@ def payload():
             result[name] = read(safe_path(SOURCE, name))
     if len(result) > MAX_FILES:
         raise ValueError('Too many installation files')
-    version = re.search(rb"^VERSION = '([^']+)'$", result['agentharbor.py'], re.M)
-    if version is None:
+    return result, runtime_version(result['agentharbor.py'])
+
+
+def runtime_version(contents):
+    match = re.search(rb"^VERSION = '([^']+)'$", contents, re.M)
+    if match is None:
         raise ValueError('Missing source version')
-    return result, version[1].decode('ascii')
+    return match[1].decode('ascii')
 
 
 def release_id(files):
@@ -248,7 +252,9 @@ def remove_owned(prefix, manifest):
             'project_data': 'untouched', 'recovery_complete': True}
 
 
-def plan(prefix, operation):
+def plan(prefix, operation, release=None):
+    if (operation == 'rollback') != (release is not None):
+        raise ValueError('Supply --release only for a reviewed rollback')
     prefix = normalize(prefix)
     if operation == 'install':
         if prefix.exists():
@@ -261,8 +267,22 @@ def plan(prefix, operation):
         manifest, baseline = load(prefix)
     if operation == 'uninstall' and prefix.stat().st_mode & 0o077:
         raise ValueError('Uninstall requires a private installation prefix')
-    files, version = payload() if operation not in ('uninstall', 'recover-uninstall') else ({}, None)
-    identity = release_id(files) if files else None
+    if operation == 'rollback':
+        if not re.fullmatch('[0-9a-f]{64}', release) or release == manifest['active']:
+            raise ValueError('Choose a different retained release by its exact identity')
+        runtime = f'releases/{release}/agentharbor.py'
+        if runtime not in manifest['files']:
+            raise ValueError('Release is not registered in this installation')
+        contents = read(safe_path(prefix, runtime))
+        if digest(contents) != manifest['files'][runtime]:
+            raise ValueError('Retained release changed during review')
+        version, identity = runtime_version(contents), release
+        count = sum(name.startswith(f'releases/{release}/') for name in manifest['files'])
+    elif operation in ('uninstall', 'recover-uninstall'):
+        version, identity, count = None, None, len(manifest['files'])
+    else:
+        files, version = payload()
+        identity, count = release_id(files), len(files) + 1
     if operation == 'recover-update':
         if any(name.startswith('releases/' + identity + '/') for name in manifest['files']):
             raise ValueError('Release is already registered; use normal update')
@@ -272,7 +292,7 @@ def plan(prefix, operation):
     result = {'prefix': str(prefix), 'operation': operation, 'baseline': baseline,
               'release': identity, 'version': version,
               'previous_release': manifest['active'] if manifest else None,
-              'managed_files': len(manifest['files']) if operation in ('uninstall', 'recover-uninstall') else len(files) + 1,
+              'managed_files': count,
               'project_data': 'untouched', 'old_releases': 'retained until uninstall'}
     if operation == 'recover-uninstall':
         result['recovery'] = recovery
@@ -327,18 +347,18 @@ def atomic_manifest(prefix, manifest):
     sync_directory(prefix)
 
 
-def apply(prefix, operation, review):
+def apply(prefix, operation, review, release=None):
     prefix = normalize(prefix)
     parents = missing_parents(prefix) if operation == 'install' else []
     if parents:
-        if plan(prefix, operation)['review'] != review:
+        if plan(prefix, operation, release)['review'] != review:
             raise ValueError('Stale installation review; preview again')
         for directory in parents:
             directory.mkdir(mode=0o700)
     descriptor = os.open(prefix.parent, os.O_RDONLY | os.O_DIRECTORY)
     try:
         fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        proposed = plan(prefix, operation)
+        proposed = plan(prefix, operation, release)
         if proposed['review'] != review:
             raise ValueError('Stale installation review; preview again')
         if operation in ('uninstall', 'recover-uninstall'):
@@ -354,6 +374,13 @@ def apply(prefix, operation, review):
                 sync_directory(prefix)  # record authority before any owned-file removal
             manifest, _ = uninstall_recovery(prefix)
             return remove_owned(prefix, manifest)
+        if operation == 'rollback':
+            manifest, baseline = load(prefix)
+            if baseline != proposed['baseline']:
+                raise ValueError('Installation changed during rollback; preview again')
+            manifest.update(active=release, version=proposed['version'])
+            atomic_manifest(prefix, manifest)
+            return {'release': release, 'version': proposed['version'], 'project_data': 'untouched'}
         files, version = payload()
         identity = release_id(files)
         if identity != proposed['release']:
@@ -411,8 +438,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('preview', 'apply', 'status'))
     parser.add_argument('--prefix', required=True, type=Path)
-    parser.add_argument('--operation', choices=('install', 'update', 'uninstall', 'recover-update', 'recover-uninstall'), default='install')
+    parser.add_argument('--operation', choices=('install', 'update', 'uninstall', 'recover-update', 'recover-uninstall',
+                                                'rollback'), default='install')
     parser.add_argument('--review')
+    parser.add_argument('--release')
     args = parser.parse_args(argv)
     try:
         if sys.version_info < (3, 11):
@@ -421,11 +450,11 @@ def main(argv=None):
             manifest, _ = load(normalize(args.prefix))
             result = {'version': manifest['version'], 'release': manifest['active'], 'integrity': 'verified'}
         elif args.action == 'preview':
-            result = plan(args.prefix, args.operation)
+            result = plan(args.prefix, args.operation, args.release)
         else:
             if not args.review:
                 raise ValueError('Apply requires the review token from preview')
-            result = apply(args.prefix, args.operation, args.review)
+            result = apply(args.prefix, args.operation, args.review, args.release)
         print(json.dumps(result, indent=2))
         return 0
     except (ValueError, OSError, KeyError, TypeError) as exc:
