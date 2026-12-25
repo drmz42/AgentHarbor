@@ -332,8 +332,6 @@ def artifacts(root, args):
         with db:
             db.execute('BEGIN IMMEDIATE')
             task_id = workspace_lifecycle.task_link(db, args.task, args.owner)
-            exclusive = getattr(args, 'workflow', False)
-            workspace_lifecycle.check_task_link(db, task_id, target, exclusive=exclusive)
             db.execute('INSERT INTO artifacts VALUES (?,?,?,?,?,?)',
                        (args.path, args.policy, args.reason, args.owner, args.release_when, args.recipe))
             workspace_lifecycle.save_artifact_metadata(db, args.path, fields | {'task_id': task_id, 'owner': args.owner})
