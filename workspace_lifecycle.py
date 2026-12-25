@@ -41,6 +41,19 @@ def task_link(db, task_id, owner):
     return task_id or None
 
 
+def check_task_link(db, task_id, target, *, exclusive=False):
+    if not task_id or not db.execute(
+            "SELECT 1 FROM sqlite_master WHERE name='workspace_lifecycle'").fetchone():
+        return
+    rows = db.execute('SELECT path,contract FROM workspace_lifecycle LIMIT 1001').fetchall()
+    if len(rows) > 1000:
+        raise ValueError('Workspace linkage exceeds the project limit')
+    for path, raw in rows:
+        contract = json.loads(raw)
+        if path != str(target) and contract.get('task_id') == task_id and (exclusive or contract.get('workflow')):
+            raise ValueError('This workflow task already has a linked workspace')
+
+
 def artifacts(contract):
     return contract.get('artifacts', {})
 
@@ -417,6 +430,10 @@ def claim_scopes(root, target, row, args, db, git):
 def release_plan(root, target, row, contract, retain_ref, git, db):
     if row['status'] != 'ready' or not contract or contract.get('state') != 'ready':
         raise ValueError('Record ready with an explicit retention contract first')
+    if contract.get('workflow'):
+        task = db.execute('SELECT status FROM tasks WHERE id=?', (contract.get('task_id'),)).fetchone()
+        if not task or task['status'] != 'done':
+            raise ValueError('Accept the workflow task before unlocking its workspace')
     purpose(contract.get('purpose'))
     if date.fromisoformat(contract['review_on']) < date.today():
         raise ValueError('Retention review expired; record ready again')
@@ -464,6 +481,8 @@ def execute(root, args, git, database):
         with db:
             db.execute('BEGIN IMMEDIATE')
             row = db.execute('SELECT * FROM workspaces WHERE path=?', (str(target),)).fetchone()
+            if row is None or args.owner != row['owner']:
+                raise ValueError('Workspace ownership changed; inspect its current lifecycle')
             previous = metadata(db, str(target)) or {}
             if args.action in ('annotate', 'register-artifact', 'resolve-artifact'):
                 if row['status'] not in (('active', 'retain', 'ready') if args.action == 'annotate' else ('active', 'retain')):
@@ -474,6 +493,7 @@ def execute(root, args, git, database):
                     contract['purpose'] = purpose(args.purpose)
                     if args.task:
                         linked = task_link(db, args.task, args.owner)
+                        check_task_link(db, linked, target)
                         if contract.get('task_id') and contract['task_id'] != linked:
                             raise ValueError('Workspace task identity cannot be replaced')
                         contract['task_id'] = linked
@@ -542,8 +562,8 @@ def execute(root, args, git, database):
                     save(db, str(target), previous)
                 return result
             if args.action == 'resume':
-                if row['status'] != 'retain':
-                    raise ValueError('Only retained work can be explicitly resumed')
+                if row['status'] not in ('retain', 'ready'):
+                    raise ValueError('Only retained or ready work can be explicitly resumed')
                 verified_worktree(root, target, git)
                 if not args.reason.strip() or len(args.reason) > 500 or any(c in args.reason for c in '\n\r'):
                     raise ValueError('Resume requires a bounded single-line reason')
@@ -552,7 +572,7 @@ def execute(root, args, git, database):
                     raise ValueError('Missing retention contract; inspect the workspace manually')
                 if contract.get('task_id'):
                     task_link(db, contract['task_id'], args.owner)
-                contract.update(state='active', resume_reason=args.reason)
+                contract.update(state='active', completed=False, resume_reason=args.reason)
                 save(db, str(target), contract)
                 db.execute("UPDATE workspaces SET status='active' WHERE path=?", (str(target),))
                 return {'path': str(target), 'contract': contract, 'locked': True, 'scopes_preserved': True}

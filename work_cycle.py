@@ -135,6 +135,15 @@ def evidence_columns(db):
     return {row['name'] for row in db.execute('PRAGMA table_info(task_reviews)')}
 
 
+def check_evidence_level(root, level):
+    minimum = config(root).get('minimum_evidence_level')
+    if minimum is not None:
+        if minimum not in EVIDENCE_LEVELS:
+            raise ValueError('Invalid minimum evidence level in work-cycle configuration')
+        if level not in EVIDENCE_LEVELS[EVIDENCE_LEVELS.index(minimum):]:
+            raise ValueError(f'The submitted candidate needs {minimum} or stronger evidence')
+
+
 def require_review(root, db, task_id):
     policy = config(root)
     minimum = policy.get('minimum_evidence_level')
@@ -186,6 +195,24 @@ def write_new(path, text):
         handle.write(text)
 
 
+def store_review(db, task_id, owner, reviewer, checks, summary, level, environment):
+    tables(db)
+    columns = ['id', 'owner', 'reviewer', 'checks', 'summary', 'created']
+    values = [task_id, owner, reviewer, bounded(checks, 'Checks'),
+              bounded(summary, 'Summary'), int(time.time())]
+    if level is not None or environment is not None:
+        if level not in EVIDENCE_LEVELS:
+            raise ValueError('Provide a valid evidence level with its environment')
+        environment = bounded(environment, 'Evidence environment', 100)
+        if 'evidence_level' not in evidence_columns(db):
+            db.execute('ALTER TABLE task_reviews ADD COLUMN evidence_level TEXT')
+            db.execute('ALTER TABLE task_reviews ADD COLUMN evidence_environment TEXT')
+        columns.extend(('evidence_level', 'evidence_environment'))
+        values.extend((level, environment))
+    placeholders = ','.join('?' for _ in values)
+    db.execute(f"INSERT INTO task_reviews({','.join(columns)}) VALUES ({placeholders})", values)
+
+
 def execute(root, args, database, confined):
     db = database(root)
     try:
@@ -206,22 +233,8 @@ def execute(root, args, database, confined):
                 if task['status'] != 'doing' or task['owner'] != owner:
                     raise ValueError('Only the recorded owner can record review evidence for a claimed task')
                 reviewer = bounded(args.reviewer or 'self', 'Reviewer', 200)
-                columns = ['id', 'owner', 'reviewer', 'checks', 'summary', 'created']
-                values = [args.id, owner, reviewer, bounded(args.checks, 'Checks'),
-                          bounded(args.summary, 'Summary'), int(time.time())]
-                level = getattr(args, 'evidence_level', None)
-                environment = getattr(args, 'evidence_environment', None)
-                if level is not None or environment is not None:
-                    if level not in EVIDENCE_LEVELS:
-                        raise ValueError('Provide a valid evidence level with its environment')
-                    environment = bounded(environment, 'Evidence environment', 100)
-                    if 'evidence_level' not in evidence_columns(db):
-                        db.execute('ALTER TABLE task_reviews ADD COLUMN evidence_level TEXT')
-                        db.execute('ALTER TABLE task_reviews ADD COLUMN evidence_environment TEXT')
-                    columns.extend(('evidence_level', 'evidence_environment'))
-                    values.extend((level, environment))
-                placeholders = ','.join('?' for _ in values)
-                db.execute(f"INSERT INTO task_reviews({','.join(columns)}) VALUES ({placeholders})", values)
+                store_review(db, args.id, owner, reviewer, args.checks, args.summary,
+                             getattr(args, 'evidence_level', None), getattr(args, 'evidence_environment', None))
                 db.execute('INSERT INTO events(id,action,owner,created) VALUES (?,?,?,?)',
                            (args.id, 'review', owner, int(time.time())))
                 return details(db, args.id)

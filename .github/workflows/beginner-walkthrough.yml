@@ -16,3 +16,4 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: sh tests/beginner_walkthrough.sh "$GITHUB_WORKSPACE"
       - run: sh tests/selective_walkthrough.sh "$GITHUB_WORKSPACE"
+      - run: python -B tests/portable_walkthrough.py

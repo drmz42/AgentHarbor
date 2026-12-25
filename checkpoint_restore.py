@@ -95,7 +95,8 @@ def state_path(root, confined):
 
 def protected_state(path):
     counts = project_backup.inspect_database(path)
-    protected = ('workspaces', 'artifacts', 'workspace_lifecycle', 'workspace_edit_scopes', 'cleanup_log', 'artifact_lifecycle')
+    protected = ('workspaces', 'artifacts', 'workspace_lifecycle', 'workspace_edit_scopes', 'cleanup_log', 'artifact_lifecycle',
+                 'review_packets', 'workflow_handoffs')
     reasons = [name for name in protected if counts.get(name, 0)]
     with closing(sqlite3.connect(path.as_uri() + '?mode=ro&immutable=1', uri=True, timeout=2)) as db:
         if db.execute("SELECT count(*) FROM tasks WHERE status='doing' OR status NOT IN ('open','doing','done')").fetchone()[0]:

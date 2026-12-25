@@ -63,7 +63,39 @@ def scratch(root, task, *, as_directory=False):
             'kind': 'directory' if as_directory else 'file'}
 
 
+def todo_action(args):
+    if not TASK_LABEL.fullmatch(args.id):
+        raise ValueError('Use an exact shared TODO task ID')
+    command = ['todo', args.operation, args.id]
+    if args.operation in ('claim', 'release'):
+        if not re.fullmatch(r'[a-z0-9][a-z0-9._-]{0,31}', args.owner or ''):
+            raise ValueError('The shared TODO action requires a valid --owner')
+        command.extend(('--by', args.owner))
+    else:
+        if not isinstance(args.note, str) or not args.note.strip() or len(args.note) > 1000:
+            raise ValueError('The shared TODO action requires a note up to 1000 characters')
+        command.extend(('--note', args.note))
+    return {'source': 'hl todo', 'operation': args.operation, 'task': args.id,
+            'result': platform_output(*command).strip()}
+
+
+def submit_review(args):
+    if not TASK_LABEL.fullmatch(args.id):
+        raise ValueError('Use an exact shared TODO task ID')
+    fields = ('title', 'summary', 'accept')
+    if any(not getattr(args, key).strip() or len(getattr(args, key)) > 2000 for key in fields):
+        raise ValueError('Provide bounded title, summary and acceptance instructions')
+    command = ['review', 'add', args.id]
+    for key in fields:
+        command.extend(('--' + key, getattr(args, key)))
+    return {'source': 'hl review', 'task': args.id, 'result': platform_output(*command).strip()}
+
+
 def execute(args):
+    if args.action == 'todo':
+        return todo_action(args)
+    if args.action == 'review':
+        return submit_review(args)
     if args.action == 'queue':
         return queue(args.project_key, args.limit)
     if args.action == 'scratch':

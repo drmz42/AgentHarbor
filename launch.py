@@ -279,7 +279,7 @@ def maintenance(action, policy):
     return result | {'status': 'preview' if action == 'preview' else 'complete'}
 
 
-def run_client(project, override=None):
+def run_client(project, override=None, *, task=None):
     name = override or project['agent']
     executable = shutil.which(name)
     if executable is None:
@@ -287,7 +287,13 @@ def run_client(project, override=None):
     root = Path(project['path'])
     if root.resolve(strict=True) != root or not root.is_dir():
         raise ValueError('Registered project directory changed. Review its path.')
-    result = subprocess.run([str(Path(executable).absolute())], cwd=root)
+    command = [str(Path(executable).absolute())]
+    if task:
+        env = os.environ | {'AGENTHARBOR_PROJECT': task[0], 'AGENTHARBOR_TASK': task[1],
+                            'AGENTHARBOR_OWNER': task[2]}
+        result = subprocess.run(command, cwd=root, env=env)
+    else:
+        result = subprocess.run(command, cwd=root)
     return result.returncode if result.returncode >= 0 else 128 - result.returncode
 
 
@@ -299,6 +305,63 @@ def choose(options, label):
         raise ValueError('Choose one of the displayed numbers')
     value = int(selected)
     return options[value - 1] if value else None
+
+
+def task_menu(project, cli):
+    root = project['path']
+    if project['todo'] == 'hl':
+        shared_task_menu(project, cli)
+        return
+    local = ['--project', root]
+    if cli([*local, 'tasks', 'list']):
+        return
+    action = choose(['Show task', 'Take and launch', 'Resume and launch', 'Transfer',
+                     'Task storage', 'Submit', 'Accept', 'Return'], 'Task action')
+    if action is None:
+        return
+    task = prompt('Task ID')
+    route = {
+        'Show task': 'status', 'Take and launch': 'take', 'Resume and launch': 'resume',
+        'Transfer': 'transfer', 'Task storage': 'storage', 'Submit': 'submit',
+        'Accept': 'accept', 'Return': 'return',
+    }[action]
+    command = [*local, 'workflow', route, task]
+    if route in ('take', 'resume', 'transfer', 'storage', 'submit'):
+        command.extend(('--owner', prompt('Task owner')))
+    if route in ('take', 'resume'):
+        command.extend(('--agent', project['agent']))
+    if route == 'transfer':
+        command.extend(('--to', prompt('Next owner'), '--summary', prompt('Handoff summary')))
+    if route == 'storage':
+        command.append('--scratch')
+    if route == 'submit':
+        command.extend(('--summary', prompt('Summary'), '--checks', prompt('Checks'),
+                        '--level', prompt('Evidence level', 'behavior-checked'),
+                        '--environment', prompt('Evidence environment', 'local')))
+    if route in ('accept', 'return'):
+        command.extend(('--packet', prompt('Packet sequence'), '--reviewer', prompt('Reviewer'),
+                        '--feedback', prompt('Feedback')))
+    cli(command)
+
+
+def shared_task_menu(project, cli):
+    if cli(['platform', 'queue', '--project-key', project['queue_key']]):
+        return
+    action = choose(['Claim', 'Release', 'Progress', 'Complete', 'Submit for review'], 'Shared task action')
+    if action is None:
+        return
+    task = prompt('Shared TODO ID')
+    if action == 'Submit for review':
+        command = ['platform', 'review', task, '--title', prompt('Title'),
+                   '--summary', prompt('Summary'), '--accept', prompt('Acceptance steps')]
+    else:
+        command = ['platform', 'todo', action.lower(), task]
+        if action in ('Claim', 'Release'):
+            command.extend(('--owner', prompt('Shared account label')))
+        else:
+            command.extend(('--note', prompt('Note')))
+    if prompt('Apply to shared TODO (y/N)').lower() == 'y':
+        cli(command)
 
 
 def interactive(args, cli):
@@ -336,7 +399,7 @@ def interactive(args, cli):
         project = registered[key]
         root = project['path']
         actions = (f'Launch {project["agent"]}', 'Tasks', 'Workspaces', 'Latest handoff',
-                   'Project doctor', 'Scratch cleanup preview', 'Disk usage')
+                   'Project health', 'Scratch cleanup preview', 'Disk usage')
         if project['todo'] == 'hl':
             actions += ('Host cleanup status',)
         print(f'\n{key}  {root} (0 to return)')
@@ -344,10 +407,7 @@ def interactive(args, cli):
         if action == actions[0]:
             return run_client(project)
         if action == 'Tasks':
-            if project['todo'] == 'hl':
-                cli(['platform', 'queue', '--project-key', project['queue_key']])
-            else:
-                cli(['--project', root, 'tasks', 'list'])
+            task_menu(project, cli)
         if action == 'Workspaces':
             cli(['--project', root, 'workspace', 'list'])
         if action == 'Latest handoff':
@@ -360,8 +420,8 @@ def interactive(args, cli):
                 print(json.dumps({'total_bytes': total, 'used_bytes': used, 'free_bytes': free}, indent=2))
         if action == 'Host cleanup status':
             cli(['platform', 'cleanup-status'])
-        if action == 'Project doctor':
-            cli(['--project', root, 'doctor'])
+        if action == 'Project health':
+            cli(['--project', root, 'health'])
         if action == 'Scratch cleanup preview':
             print(json.dumps(maintenance('preview', settings['cleanup']), indent=2))
 

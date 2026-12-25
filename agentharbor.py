@@ -27,9 +27,11 @@ import init_recovery
 import template_upgrade
 import work_cycle
 import launch
+import workflow
+import jobs
 import operator_reports
 
-VERSION = '0.2.0-rc.1'
+VERSION = '0.2.0-rc.2'
 SOURCE = Path(__file__).resolve().parent
 
 
@@ -233,6 +235,10 @@ def tasks(root, args):
                 if args.action == 'claim':
                     if row['status'] != 'open':
                         raise ValueError('Task is already claimed or completed')
+                    held = workflow.workspaces_for(db, task_id)
+                    if any(row['contract'].get('workflow') and row['status'] != 'released'
+                           and row['owner'] != owner for row in held):
+                        raise ValueError('The task workspace belongs to another owner')
                     blockers = work_cycle.open_dependencies(db, task_id)
                     if blockers:
                         raise ValueError('Blocked by unfinished tasks: ' + ', '.join(blockers))
@@ -241,6 +247,10 @@ def tasks(root, args):
                     # Hand an abandoned claim back to the queue; files and workspaces are untouched.
                     if row['status'] != 'doing' or row['owner'] != owner:
                         raise ValueError('Only the recorded owner can release a claimed task')
+                    held = workflow.workspaces_for(db, task_id)
+                    if workflow.pending(db, task_id) or any(
+                            row['contract'].get('workflow') and row['status'] != 'released' for row in held):
+                        raise ValueError('Use workflow transfer to hand off a task with a held workspace')
                     reason = (args.reason or '').strip()
                     if not reason or len(reason) > 500 or '\n' in reason:
                         raise ValueError('Release needs a single-line reason up to 500 characters')
@@ -248,6 +258,7 @@ def tasks(root, args):
                 else:
                     if row['status'] != 'doing' or row['owner'] != owner:
                         raise ValueError('Only the recorded owner can complete a claimed task')
+                    workflow.require_decision(db, task_id)
                     work_cycle.require_review(root, db, task_id)
                     workspace_lifecycle.require_completion(root, db, task_id, git)
                     db.execute("UPDATE tasks SET status='done' WHERE id=?", (task_id,))
@@ -281,8 +292,11 @@ def workspace(root, args):
         with db:
             db.execute('BEGIN IMMEDIATE')
             task_id = workspace_lifecycle.task_link(db, args.task, args.owner)
+            exclusive = getattr(args, 'workflow', False)
+            workspace_lifecycle.check_task_link(db, task_id, target, exclusive=exclusive)
             db.execute('INSERT INTO workspaces VALUES (?,?,?,?)', (str(target), base, args.owner, 'creating'))
-            workspace_lifecycle.save(db, str(target), workspace_lifecycle.creation_intent(args.owner, base, deliverable, task_id))
+            intent = workspace_lifecycle.creation_intent(args.owner, base, deliverable, task_id)
+            workspace_lifecycle.save(db, str(target), intent | {'workflow': True} if exclusive else intent)
         try:
             git(root, 'worktree', 'add', '--detach', '--lock', '--reason', 'agentharbor-active', str(target), base)
         except Exception:
@@ -318,6 +332,8 @@ def artifacts(root, args):
         with db:
             db.execute('BEGIN IMMEDIATE')
             task_id = workspace_lifecycle.task_link(db, args.task, args.owner)
+            exclusive = getattr(args, 'workflow', False)
+            workspace_lifecycle.check_task_link(db, task_id, target, exclusive=exclusive)
             db.execute('INSERT INTO artifacts VALUES (?,?,?,?,?,?)',
                        (args.path, args.policy, args.reason, args.owner, args.release_when, args.recipe))
             workspace_lifecycle.save_artifact_metadata(db, args.path, fields | {'task_id': task_id, 'owner': args.owner})
@@ -406,7 +422,7 @@ def inventory():
 def parser():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--version', action='version', version=VERSION)
-    p.add_argument('--project', type=Path, default=Path.cwd())
+    p.add_argument('--project', type=Path)
     commands = p.add_subparsers(dest='command', required=True)
     commands.add_parser('setup', help='Set up projects, agent and scratch retention')
     start = commands.add_parser('start', help='Open the project launcher')
@@ -427,6 +443,12 @@ def parser():
     for action in ('preview', 'run', 'tick'):
         maintenance_actions.add_parser(action)
     maintenance_actions.add_parser('scratch').add_argument('--task', required=True)
+    job_commands = commands.add_parser('jobs').add_subparsers(dest='action', required=True)
+    for action in ('preview', 'run'):
+        job = job_commands.add_parser(action)
+        job.add_argument('--plan', type=Path, required=True)
+        job.add_argument('--budget-seconds', type=int, default=3600)
+    job_commands.add_parser('report')
     commands.add_parser('init')
     onboarding = commands.add_parser('onboard').add_subparsers(dest='action', required=True)
     onboarding.add_parser('preview')
@@ -447,6 +469,8 @@ def parser():
         if action in ('apply', 'recover'):
             q.add_argument('--review', required=True)
     commands.add_parser('doctor')
+    health = commands.add_parser('health')
+    health.add_argument('--verify-backup', action='store_true')
     backups = commands.add_parser('backup').add_subparsers(dest='action', required=True)
     backups.add_parser('list')
     backups.add_parser('verify').add_argument('id')
@@ -493,6 +517,15 @@ def parser():
     queue = platform_actions.add_parser('queue', help='Read the project box-safe hl todo queue')
     queue.add_argument('--project-key', required=True)
     queue.add_argument('--limit', type=int, choices=range(1, 101), default=20)
+    shared_task = platform_actions.add_parser('todo')
+    shared_task.add_argument('operation', choices=('claim', 'release', 'progress', 'complete'))
+    shared_task.add_argument('id')
+    shared_task.add_argument('--owner')
+    shared_task.add_argument('--note')
+    shared_review = platform_actions.add_parser('review')
+    shared_review.add_argument('id')
+    for field in ('title', 'summary', 'accept'):
+        shared_review.add_argument('--' + field, required=True)
     platform_actions.add_parser('disk')
     platform_actions.add_parser('cleanup-status')
     scratch = platform_actions.add_parser('scratch')
@@ -533,6 +566,37 @@ def parser():
         if action == 'release':
             q.add_argument('--reason', required=True)
     add.add_argument('--depends', action='append', metavar='TASK_ID')
+    flow = commands.add_parser('workflow').add_subparsers(dest='action', required=True)
+    flow.add_parser('status').add_argument('id')
+    storage = flow.add_parser('storage')
+    storage.add_argument('id')
+    storage.add_argument('--owner', required=True)
+    storage.add_argument('--scratch', action='store_true')
+    for action in ('take', 'resume'):
+        operate = flow.add_parser(action)
+        operate.add_argument('id')
+        operate.add_argument('--owner', required=True)
+        operate.add_argument('--agent', choices=launch.CLIENTS)
+        operate.add_argument('--path', type=Path)
+        if action == 'take':
+            operate.add_argument('--purpose')
+            operate.add_argument('--base', default='HEAD')
+    transfer = flow.add_parser('transfer')
+    transfer.add_argument('id')
+    for field in ('owner', 'to', 'summary'):
+        transfer.add_argument('--' + field, required=True)
+    submit = flow.add_parser('submit')
+    submit.add_argument('id')
+    for field in ('owner', 'summary', 'checks', 'environment'):
+        submit.add_argument('--' + field, required=True)
+    submit.add_argument('--level', choices=work_cycle.EVIDENCE_LEVELS, required=True)
+    submit.add_argument('--retain-ref')
+    for action in ('accept', 'return'):
+        review_packet = flow.add_parser(action)
+        review_packet.add_argument('id')
+        review_packet.add_argument('--packet', required=True, type=int)
+        review_packet.add_argument('--reviewer', required=True)
+        review_packet.add_argument('--feedback', required=True)
     w = commands.add_parser('workspace').add_subparsers(dest='action', required=True)
     w.add_parser('list')
     audit = w.add_parser('audit')
@@ -691,6 +755,29 @@ def parser():
     return p
 
 
+def project_health(root, verify_backup):
+    from types import SimpleNamespace
+    backup_status = {'latest': None, 'verified': None}
+    try:
+        parent = project_backup.directory(root, confined)
+        backups = project_backup.execute(root, SimpleNamespace(action='list'), confined, database)
+        records = [parent / row['id'] for row in backups['checkpoints'] if not row['symlink']]
+        if records:
+            latest = max(records, key=lambda path: path.lstat().st_mtime)
+            backup_status['latest'] = {'id': latest.name, 'age_seconds': max(0, int(time.time() - latest.lstat().st_mtime))}
+            if verify_backup:
+                project_backup.verify(latest)
+                backup_status['verified'] = True
+        backup_status['listing_complete'] = backups['listing_complete']
+    except (OSError, ValueError, sqlite3.Error, KeyError, TypeError):
+        backup_status['verified'] = False
+    usage = shutil.disk_usage(root)
+    return {'project': project_doctor.diagnose(root, VERSION), 'backup': backup_status,
+            'disk': {'total_bytes': usage.total, 'used_bytes': usage.used, 'free_bytes': usage.free},
+            'jobs': jobs.execute(root, SimpleNamespace(action='report'), git),
+            'scratch': launch.maintenance('preview', launch.profile()['cleanup'])}
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if not argv and sys.stdin.isatty():
@@ -699,7 +786,7 @@ def main(argv=None):
     if args.command == 'hook':
         import harness_hooks  # reads hook JSON from stdin; always exits 0
         return harness_hooks.main()
-    root = args.project.resolve()
+    root = (args.project or Path.cwd()).resolve()
     if args.command == 'githook':
         import secret_guard  # Git hook protocol: stderr messages and exit status only
         try:
@@ -727,6 +814,17 @@ def main(argv=None):
                 result = launch.allocate(args.task)
             else:
                 result = launch.maintenance(args.action, launch.profile()['cleanup'])
+        elif args.command == 'health':
+            result = project_health(root, args.verify_backup)
+        elif args.command == 'jobs':
+            if not args.project:
+                raise ValueError('Select the job project with --project')
+            if args.action in ('preview', 'run') and not 1 <= args.budget_seconds <= 28800:
+                raise ValueError('Job budget must be between 1 and 28800 seconds')
+            result = jobs.execute(root, args, git)
+            if args.action == 'run':
+                output(result)
+                return int(any(item['status'] not in ('passed', 'reused') for item in result['jobs']))
         elif args.command == 'waste' and args.action == 'sessions':
             import waste_sessions
             try:
@@ -756,6 +854,13 @@ def main(argv=None):
             result = resource_guard.execute(root, args)
         elif args.command == 'tasks':
             result = tasks(root, args)
+        elif args.command == 'workflow':
+            if args.project is None:
+                raise ValueError('Select the workflow coordinator with --project')
+            result = workflow.execute(root, args, sys.modules[__name__])
+            if 'exit_code' in result:
+                output(result)
+                return result['exit_code']
         elif args.command == 'workspace':
             result = workspace(root, args)
         elif args.command == 'cleanup' and args.action not in ('preview', 'discover'):
