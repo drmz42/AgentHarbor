@@ -66,6 +66,14 @@ def installed_modules(manifest, release):
             if f'releases/{release}/{files[0]}' in manifest['files']]
 
 
+def update_modules(manifest):
+    # Releases before the component picker shipped the full product.
+    active = manifest['active']
+    if f'releases/{active}/launch.py' not in manifest['files']:
+        return list(OPTIONS)
+    return installed_modules(manifest, active)
+
+
 def selected_payload(modules):
     files, version = payload()
     for name, (members, _, _) in OPTIONS.items():
@@ -320,7 +328,7 @@ def plan(prefix, operation, release=None, modules=None):
         version, identity, count = None, None, len(manifest['files'])
     else:
         if modules is None:
-            modules = installed_modules(manifest, manifest['active']) if manifest else list(OPTIONS)
+            modules = update_modules(manifest) if manifest else list(OPTIONS)
         else:
             modules = selection(modules)
         files, version = selected_payload(modules)
@@ -488,7 +496,7 @@ def wizard(prefix, operation, language):
     chosen = []
     if operation == 'update':
         manifest, _ = load(prefix)
-        chosen = installed_modules(manifest, manifest['active'])
+        chosen = update_modules(manifest)
     print('База · проекты, запуск агентов, задачи, Git, приёмка, резервные копии и диагностика'
           if ru else 'Core · projects, agent launcher, tasks, Git, review, backups and diagnostics')
     print('Для запуска клиентов нужен их CLI. Очистка и службы включаются отдельно.'
