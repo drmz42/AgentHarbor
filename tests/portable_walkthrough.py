@@ -65,6 +65,9 @@ def exercise(base):
     storage = call(*local, 'workflow', 'storage', task, '--owner', 'second', '--scratch')
     Path(storage['scratch']['path']).write_text('temporary fixture')
     Path(storage['evidence'], 'verified.txt').write_text(task)
+    call(*local, 'artifacts', 'register', '--path', 'result.txt', '--policy', 'retain', '--owner', 'second',
+         '--reason', 'Preserve original fixture', '--dependency', 'Task review',
+         '--release-when', 'Explicit owner review', '--review-on', date.today().isoformat(), '--task', task)
     packet = call(*local, 'workflow', 'submit', task, '--owner', 'second', '--summary', 'Stored fixture',
                   '--checks', 'Marker read directly from worktree', '--level', 'effect-confirmed',
                   '--environment', 'disposable Linux account')
