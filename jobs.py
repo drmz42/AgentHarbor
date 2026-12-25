@@ -61,21 +61,34 @@ def stop_group(process):
 
 def run_job(root, entry, timeout):
     deadline = time.monotonic() + timeout
-    with subprocess.Popen(entry['argv'], cwd=root, stdin=subprocess.DEVNULL,
-                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True) as process:
-        try:
-            while True:
-                # Keep the leader unreaped until after group cleanup so its ID cannot be recycled.
-                if os.waitid(os.P_PID, process.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG) is not None:
-                    break
-                remaining = deadline - time.monotonic()
-                if remaining <= 0:
-                    return 'timed-out', None
-                time.sleep(min(0.05, remaining))
-        finally:
-            stop_group(process)
-        status = process.returncode
-        return ('passed' if status == 0 else 'failed'), status
+    interrupted = False
+
+    def cancel(signum, frame):
+        nonlocal interrupted
+        interrupted = True
+
+    handlers = {name: signal.signal(name, cancel) for name in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+    try:
+        with subprocess.Popen(entry['argv'], cwd=root, stdin=subprocess.DEVNULL,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True) as process:
+            try:
+                while True:
+                    if interrupted:
+                        return 'interrupted', None
+                    # Keep the leader unreaped until group cleanup so its ID cannot be recycled.
+                    if os.waitid(os.P_PID, process.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG) is not None:
+                        break
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        return 'timed-out', None
+                    time.sleep(min(0.05, remaining))
+            finally:
+                stop_group(process)
+            status = process.returncode
+            return ('passed' if status == 0 else 'failed'), status
+    finally:
+        for name, handler in handlers.items():
+            signal.signal(name, handler)
 
 
 def fingerprint(root, entry, deadline):
@@ -176,6 +189,9 @@ def execute(root, args):
                     item['fingerprint'] = key
             completed.append({'id': entry['id']} | item)
             launch.write_private(store / filename, report)
+            if item['status'] == 'interrupted':
+                os.fsync(fd)
+                return report
         report['complete'] = True
         launch.write_private(store / filename, report)
         os.fsync(fd)
