@@ -53,7 +53,7 @@ def scratch(root, task, *, as_directory=False):
         info = os.fstat(descriptor)
         if info.st_uid != os.getuid() or info.st_mode & 0o002:
             raise ValueError('Scratch root must be owned by the caller and not world-writable')
-        name = f'{task}-{uuid.uuid4().hex}'
+        name = f'task-{task}-{uuid.uuid4().hex}'
         if as_directory:
             os.mkdir(name, mode=0o700, dir_fd=descriptor)
         else:

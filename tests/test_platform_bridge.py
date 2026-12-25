@@ -34,11 +34,12 @@ class PlatformBridgeTests(unittest.TestCase):
     def test_scratch_allocates_private_files_and_directories_and_refuses_links(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            first = Path(platform_bridge.scratch(root, 'AH1')['path'])
+            first = Path(platform_bridge.scratch(root, 'keep-AH1')['path'])
             second = Path(platform_bridge.scratch(root, 'AH1')['path'])
             self.assertEqual(first.parent, second.parent)
             self.assertNotEqual(first, second)
             self.assertTrue(first.is_file())
+            self.assertTrue(first.name.startswith('task-keep-AH1-'))
             self.assertEqual(first.stat().st_mode & 0o777, 0o600)
             scratch_dir = Path(platform_bridge.scratch(root, 'AH1', as_directory=True)['path'])
             self.assertEqual(scratch_dir.stat().st_mode & 0o777, 0o700)
