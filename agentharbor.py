@@ -28,7 +28,7 @@ import template_upgrade
 import work_cycle
 import operator_reports
 
-VERSION = '0.1.1'
+VERSION = '0.2.0-rc.1'
 SOURCE = Path(__file__).resolve().parent
 
 
