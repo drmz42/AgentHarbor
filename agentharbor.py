@@ -478,6 +478,7 @@ def parser():
     scratch = platform_actions.add_parser('scratch')
     scratch.add_argument('--root', type=Path, required=True, help='Existing operator-managed scratch root')
     scratch.add_argument('--task', required=True, help='Task ID used to label the allocation')
+    scratch.add_argument('--directory', action='store_true', help='Use a root with directory retention')
     guard = commands.add_parser('guard')
     guard.add_argument('--state-dir', type=Path)
     actions = guard.add_subparsers(dest='action', required=True)

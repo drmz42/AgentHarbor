@@ -15,6 +15,8 @@ search, selected handoffs and reviewed installer rollback. `d3aa0fa` passed 387
 local tests. The combined source before the version bump passed 408 tests.
 The installed shared tools returned disk and cleanup reports; an empty
 box-safe queue and private scratch allocation were also exercised live.
+Scratch defaults to a direct regular file, the type the existing host
+expiry policy processes.
 The public export has its own root commit and stays subject to exact CI and
 owner approval. The read-only Actions route returned HTTP 401.
 

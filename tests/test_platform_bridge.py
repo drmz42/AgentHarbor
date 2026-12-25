@@ -31,18 +31,21 @@ class PlatformBridgeTests(unittest.TestCase):
             platform_bridge.read_command([sys.executable, '-c', 'raise SystemExit(1)'], {}, timeout=5,
                                          empty_result_line=line)
 
-    def test_scratch_allocates_unique_private_directories_and_refuses_links(self):
+    def test_scratch_allocates_private_files_and_directories_and_refuses_links(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             first = Path(platform_bridge.scratch(root, 'AH1')['path'])
             second = Path(platform_bridge.scratch(root, 'AH1')['path'])
             self.assertEqual(first.parent, second.parent)
             self.assertNotEqual(first, second)
-            self.assertEqual(first.stat().st_mode & 0o777, 0o700)
+            self.assertTrue(first.is_file())
+            self.assertEqual(first.stat().st_mode & 0o777, 0o600)
+            scratch_dir = Path(platform_bridge.scratch(root, 'AH1', as_directory=True)['path'])
+            self.assertEqual(scratch_dir.stat().st_mode & 0o777, 0o700)
             link = root / 'linked'
-            link.symlink_to(first)
+            link.symlink_to(scratch_dir)
             with self.assertRaises(ValueError):
                 platform_bridge.scratch(link, 'AH1')
             with self.assertRaises(ValueError):
                 platform_bridge.scratch(root, '../AH1')
-            self.assertEqual(list(first.iterdir()), [])
+            self.assertEqual(first.read_bytes(), b'')

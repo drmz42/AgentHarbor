@@ -20,14 +20,16 @@ Host reports and task titles can contain private information.
 ## Disposable task storage
 
 Ask the host operator which directory is enrolled in automatic expiration and
-how its retention window is measured. Allocate a private folder for a task
-under that existing root.
+how its retention window is measured. Allocate a private file for a task
+directly under that existing root.
 
 ```sh
 agentharbor platform scratch --root /absolute/managed-scratch/expire --task TASK-123
 ```
 
-The JSON response contains the new path. Use it for reproducible intermediates.
+The JSON response contains the new path. Allocate one file per disposable
+output. Use `--directory` only under an operator-managed root with directory
+retention.
 Move accepted evidence and unique outputs to the project's retained storage.
 The host's cleanup job controls expiration. For a managed worktree, use its
 existing worktree and artifact retention rules.

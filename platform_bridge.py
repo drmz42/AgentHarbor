@@ -43,7 +43,7 @@ def queue(project, limit):
     return {'source': 'hl todo', 'project': project, 'selection': 'box-safe', 'tasks': tasks}
 
 
-def scratch(root, task):
+def scratch(root, task, *, as_directory=False):
     if not TASK_LABEL.fullmatch(task):
         raise ValueError('Invalid scratch task label')
     if not root.is_absolute() or root.is_symlink():
@@ -54,15 +54,20 @@ def scratch(root, task):
         if info.st_uid != os.getuid() or info.st_mode & 0o002:
             raise ValueError('Scratch root must be owned by the caller and not world-writable')
         name = f'{task}-{uuid.uuid4().hex}'
-        os.mkdir(name, mode=0o700, dir_fd=descriptor)
-    return {'task': task, 'path': str(root / name), 'retention': 'host-managed'}
+        if as_directory:
+            os.mkdir(name, mode=0o700, dir_fd=descriptor)
+        else:
+            file = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=descriptor)
+            os.close(file)
+    return {'task': task, 'path': str(root / name), 'retention': 'host-managed',
+            'kind': 'directory' if as_directory else 'file'}
 
 
 def execute(args):
     if args.action == 'queue':
         return queue(args.project_key, args.limit)
     if args.action == 'scratch':
-        return scratch(args.root, args.task)
+        return scratch(args.root, args.task, as_directory=args.directory)
     command = ('disk', '--json') if args.action == 'disk' else ('cleanup', 'status', '--json')
     report = json.loads(platform_output(*command))
     if not isinstance(report, dict):
