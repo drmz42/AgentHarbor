@@ -76,7 +76,7 @@ Secret scanning and Git hooks, read-only paths-only secrets inventory, agent coo
 
 ## Token usage and waste
 
-Task usage reporting, Codex and Gemini usage imports, private Claude/Codex session spend and optional codeburn snapshots and digests. [Guide](token-waste.md)
+Task usage reporting, Codex and Gemini usage imports, private Claude/Codex session spend. [Guide](cli.md)
 
 ## Notifications
 

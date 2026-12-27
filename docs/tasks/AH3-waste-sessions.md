@@ -22,9 +22,6 @@ Goal: a privacy-safe report of the most expensive agent sessions, plus a local p
 7. Tests with synthetic fixtures in tests/ (test_waste_sessions.py); docs/cli.md and docs/web-panel.md
    sections; CHANGELOG entry. Run `python3 -B -m unittest discover -s tests -q`.
 
-## Out of scope (lead does later, not in the box)
-Wiring into weekly pl-codeburn, pl-codeburn.pin SHA bump, release/push, installing.
-
 ## Resolved report contract (source candidate, 2026-12-06)
 
 This is read-only local transcript accounting, not measured currency cost,
@@ -94,7 +91,7 @@ transcripts, remote hosts, other sessions or real project data were accessed.
 
 ## Deferred acceptance and release work
 
-Weekly pl-codeburn integration, pin SHA bump, exact public candidate CI,
+Exact public candidate CI,
 installation/upgrade acceptance, push/publication and release remain with the
 lead. No systemd/kernel acceptance, deployment, browser automation or measured
 currency accounting was performed in this box. Existing source UI navigation

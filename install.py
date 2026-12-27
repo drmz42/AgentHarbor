@@ -13,7 +13,7 @@ import tempfile
 SOURCE = Path(__file__).resolve().parent
 MAX_FILE = 2 * 1024 * 1024
 MAX_FILES = 200
-MODULES = ('agentharbor.py', 'resource_guard.py', 'host_inventory.py', 'workspace_lifecycle.py', 'web_panel.py', 'web_ui.html', 'maintenance.py', 'project_backup.py', 'project_doctor.py', 'init_recovery.py', 'template_upgrade.py', 'inventory_schedule.py', 'work_cycle.py', 'harness_hooks.py', 'mcp_server.py', 'secret_guard.py', 'secret_registry.py', 'operator_reports.py', 'notify.py', 'insights.py', 'confab_bridge.py', 'platform_bridge.py', 'launch.py', 'workflow.py', 'jobs.py', 'cleanup_guard.py', 'host_watch.py', 'checkpoint_restore.py', 'token_waste.py', 'waste_sessions.py', 'LICENSE')
+MODULES = ('agentharbor.py', 'resource_guard.py', 'host_inventory.py', 'workspace_lifecycle.py', 'web_panel.py', 'web_ui.html', 'maintenance.py', 'project_backup.py', 'project_doctor.py', 'init_recovery.py', 'template_upgrade.py', 'inventory_schedule.py', 'work_cycle.py', 'harness_hooks.py', 'mcp_server.py', 'secret_guard.py', 'secret_registry.py', 'operator_reports.py', 'notify.py', 'insights.py', 'confab_bridge.py', 'platform_bridge.py', 'launch.py', 'workflow.py', 'jobs.py', 'cleanup_guard.py', 'host_watch.py', 'checkpoint_restore.py', 'waste_sessions.py', 'LICENSE')
 UNINSTALL_JOURNAL = '.agentharbor-uninstall.json'
 REQUIRED_LEGACY_MODULES = ('agentharbor.py', 'resource_guard.py', 'host_inventory.py', 'LICENSE')
 
@@ -46,7 +46,7 @@ OPTIONS = {
     'web': (('web_panel.py', 'web_ui.html'), 'Local task board', 'Локальная веб-доска задач'),
     'jobs': (('jobs.py',), 'Queue heavy checks and reuse results', 'Очередь тяжёлых проверок и повторное использование результатов'),
     'mcp': (('mcp_server.py', 'harness_hooks.py'), 'MCP server and agent hooks', 'Сервер MCP и хуки агентов'),
-    'waste': (('token_waste.py',), 'Token analysis and session reports', 'Анализ затрат токенов и отчёты по сессиям'),
+    'waste': (('waste_sessions.py',), 'Token analysis and session reports', 'Анализ затрат токенов и отчёты по сессиям'),
 }
 
 
@@ -63,7 +63,8 @@ def selection(value):
 
 def installed_modules(manifest, release):
     return [name for name, (files, _, _) in OPTIONS.items()
-            if f'releases/{release}/{files[0]}' in manifest['files']]
+            if f'releases/{release}/{files[0]}' in manifest['files']
+            or (name == 'waste' and f'releases/{release}/token_waste.py' in manifest['files'])]
 
 
 def update_modules(manifest):
@@ -80,8 +81,6 @@ def selected_payload(modules):
         if name not in modules:
             for member in members:
                 files.pop(member, None)
-    if 'waste' not in modules:
-        files.pop('waste_sessions.py', None)
     return files, version
 
 

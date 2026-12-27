@@ -86,6 +86,13 @@ class InstallerTests(unittest.TestCase):
         self.apply('uninstall')
         self.assertTrue((project / '.agentharbor/state.sqlite3').exists())
 
+    def test_existing_waste_component_remains_selected_after_update(self):
+        manifest = {'active': 'old', 'files': {
+            'releases/old/launch.py': {},
+            'releases/old/token_waste.py': {},
+        }}
+        self.assertEqual(installer.update_modules(manifest), ['waste'])
+
     def test_install_launcher_and_project_state_survive_uninstall(self):
         project = self.base / 'project'
         project.mkdir()

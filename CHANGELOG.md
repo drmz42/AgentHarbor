@@ -14,7 +14,6 @@
 - Integrate project-scoped local session discovery, task and handoff search, and reviewed rollback to a retained installed release.
 
 - Fix the installer module list: `secret_registry.py` was missing, so an installed `secrets inventory` failed on import; a test now checks that every local module imported by an installed file is installed.
-- Add `waste snapshot` and `waste digest`: an optional weekly report built from `codeburn optimize --json` (report only, never `--apply`) with per-account snapshots, week-over-week comparison and a text/Markdown digest. See `docs/token-waste.md`.
 - Add bounded, read-only `waste sessions` token-proxy reports and the local Token spend panel; filter private transcript metadata and suppress reflected HTTP error text. Currency billing and release integration remain deferred.
 - Add `secrets inventory`: a read-only host secrets registry that finds secret-looking files by name (never opening them) and, with a reviewed paths-only secrets map, reports unregistered and missing files per restore class; `--state` reports only first-time findings.
 - Add a documentation guide for keeping an orchestrator agent responsive (worker isolation, diagnosis, pause instead of kill). No code change.

@@ -442,51 +442,13 @@ options:
 ## `agentharbor waste`
 
 ```text
-usage: agentharbor waste [-h] {snapshot,digest,sessions} ...
+usage: agentharbor waste [-h] {sessions} ...
 
 positional arguments:
-  {snapshot,digest,sessions}
-    snapshot            run codeburn optimize (report only) for one account
-                        and store its snapshot
-    digest              merge the latest snapshots of the given accounts into
-                        a digest
+  {sessions}
 
 options:
   -h, --help            show this help message and exit
-```
-
-## `agentharbor waste snapshot`
-
-```text
-usage: agentharbor waste snapshot [-h] --account ACCOUNT --dir DIR
-                                  [--codeburn CODEBURN]
-                                  [--period {week,30days,month}]
-                                  [--timeout TIMEOUT] [--env NAME=VALUE]
-
-options:
-  -h, --help            show this help message and exit
-  --account ACCOUNT
-  --dir DIR
-  --codeburn CODEBURN
-  --period {week,30days,month}
-  --timeout TIMEOUT
-  --env NAME=VALUE      extra environment for codeburn
-```
-
-## `agentharbor waste digest`
-
-```text
-usage: agentharbor waste digest [-h] --dir DIR --account ACCOUNT
-                                [--lang {en,ru}] [--text-out TEXT_OUT]
-                                [--markdown-out MARKDOWN_OUT]
-
-options:
-  -h, --help            show this help message and exit
-  --dir DIR
-  --account ACCOUNT
-  --lang {en,ru}
-  --text-out TEXT_OUT
-  --markdown-out MARKDOWN_OUT
 ```
 
 ## `agentharbor waste sessions`

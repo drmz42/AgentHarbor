@@ -44,4 +44,4 @@ Use [workspace retention](workspaces.md) for source and unfinished work.
 Invoke AstraBooster in a supported client for multi-step acceptance, then
 record the evidence level and environment on the [AgentHarbor task](work-cycle.md).
 Use [local session discovery and handoffs](confab-light.md) to recover project
-context. The [token report](token-waste.md) uses local usage observations.
+context. The [token report](cli.md) uses local usage observations.

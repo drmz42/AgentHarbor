@@ -138,7 +138,7 @@ class PanelServer(HTTPServer):
 
 
 def reports_installed():
-    return Path(__file__).with_name('token_waste.py').is_file()
+    return Path(__file__).with_name('waste_sessions.py').is_file()
 
 
 def make_server(root, port, confined, database, tasks, *, project_sessions=False):

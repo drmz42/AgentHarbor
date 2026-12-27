@@ -479,10 +479,8 @@ def parser():
     checkpoint = backups.add_parser('create')
     for name in ('owner', 'reason', 'release-when', 'review-on'):
         checkpoint.add_argument('--' + name, required=True)
-    if (SOURCE / 'token_waste.py').is_file():
-        import token_waste
+    if (SOURCE / 'waste_sessions.py').is_file():
         waste = commands.add_parser('waste').add_subparsers(dest='action', required=True)
-        token_waste.configure(waste)
         sessions = waste.add_parser('sessions')
         sessions.add_argument('--days', type=int, choices=range(1, 366), default=7)
         from insights import MAX_SESSION_FILES
@@ -497,7 +495,7 @@ def parser():
         web = commands.add_parser('web').add_subparsers(dest='action', required=True)
         web.add_parser('init')
         serve = web.add_parser('serve')
-        if (SOURCE / 'token_waste.py').is_file():
+        if (SOURCE / 'waste_sessions.py').is_file():
             serve.add_argument('--project-sessions', action='store_true',
                                help='Enable local session reports for this project')
         serve.add_argument('--port', type=web_panel.port_number, default=8765)
@@ -896,9 +894,6 @@ def main(argv=None):
             result = work_cycle.handoff(root, args, database)
         elif args.command == 'docs':
             result = documentation(root)
-        elif args.command == 'waste':
-            import token_waste
-            result = token_waste.execute(args)
         elif args.command == 'secrets' and args.action == 'inventory':
             import secret_registry
             if args.state is not None and args.map is None:

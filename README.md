@@ -109,7 +109,6 @@ For server/project discovery, start with `inventory scan --save` after init. The
 - **Russian instructions:** [установка и начало работы](docs/quickstart-ru.md).
 - **Giving work to a coding agent:** [agent operating guide](docs/agent-guide.md).
 - **Keeping agent sessions cheap:** [token economy habits](docs/token-economy.md).
-- **Weekly token-waste report:** optional [codeburn-based report](docs/token-waste.md).
 - **Keeping an orchestrator agent responsive:** [worker isolation habits](docs/orchestrator-isolation.md).
 - **Existing project:** [reviewed onboarding](docs/onboarding.md).
 - **Shared TODO, disk and task scratch:** [host integrations](docs/platform-integrations.md).
