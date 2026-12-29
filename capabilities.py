@@ -37,7 +37,7 @@ CAPABILITY_CATALOG = (
         'disable': 'Project instructions remain in place.',
     },
     {
-        'id': 'agent-integrations', 'title': 'Agent integrations', 'group': 'Agent integrations', 'installable': True,
+        'id': 'mcp', 'title': 'Agent integrations', 'group': 'Agent integrations', 'installable': True,
         'files': ('mcp_server.py', 'harness_hooks.py'),
         'requires': ('An installed client for client-specific flows',),
         'commands': ('mcp serve', 'githooks install'), 'risk': 'medium',
@@ -93,7 +93,7 @@ CAPABILITY_CATALOG = (
         'disable': 'Stop the foreground server. Project state and token stay local.',
     },
     {
-        'id': 'usage-waste', 'title': 'Usage and waste reports', 'group': 'Usage & Waste', 'installable': True,
+        'id': 'waste', 'title': 'Usage and waste reports', 'group': 'Usage & Waste', 'installable': True,
         'files': ('waste_sessions.py', 'insights.py'),
         'requires': ('Local session files when measuring usage',),
         'commands': ('usage report', 'waste sessions', 'context measure'), 'risk': 'medium',
@@ -110,10 +110,15 @@ CAPABILITY_CATALOG = (
 
 
 def install_options():
-    return {
-        item['id']: (item['files'], item['title'], item['title'])
-        for item in CAPABILITY_CATALOG if item['installable']
+    labels = {
+        'mcp': ('MCP server and agent hooks', 'Сервер MCP и хуки агентов'),
+        'jobs': ('Queue heavy checks and reuse results', 'Очередь тяжёлых проверок и повторное использование результатов'),
+        'web': ('Local task board', 'Локальная веб-доска задач'),
+        'waste': ('Token analysis and session reports', 'Анализ затрат токенов и отчёты по сессиям'),
     }
+    by_id = {item['id']: item for item in CAPABILITY_CATALOG}
+    return {item_id: (by_id[item_id]['files'], *labels[item_id])
+            for item_id in ('web', 'jobs', 'mcp', 'waste')}
 
 
 def _files_present(item):
