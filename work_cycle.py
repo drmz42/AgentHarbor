@@ -316,16 +316,25 @@ def execute(root, args, database, confined):
 def git_facts(path):
     if os.name == 'nt':
         raise ValueError('Private handoff packets require Linux')
+    failures = []
     def run(*args):
         try:
             return host_inventory.command('git', '-c', 'core.fsmonitor=false', '-c',
                                           'core.untrackedCache=false', '-C', str(path), *args)
-        except (OSError, ValueError, subprocess.SubprocessError):
-            return ''
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            failures.append(type(error).__name__)
+            return None
     # Porcelain lines start with a status column that may be a space; never strip them.
-    status = [line for line in run('status', '--porcelain=v1', '--untracked-files=normal').splitlines() if line]
-    return {'head': run('rev-parse', 'HEAD').strip(), 'branch': run('rev-parse', '--abbrev-ref', 'HEAD').strip(),
-            'changed': [line[3:] for line in status[:50]], 'changed_truncated': len(status) > 50}
+    raw_status = run('status', '--porcelain=v1', '--untracked-files=normal')
+    raw_head = run('rev-parse', 'HEAD')
+    raw_branch = run('rev-parse', '--abbrev-ref', 'HEAD')
+    if failures or None in (raw_status, raw_head, raw_branch):
+        return {'status': 'unknown', 'complete': False, 'error': 'Git state could not be read',
+                'head': '', 'branch': '', 'changed': [], 'changed_truncated': False}
+    status = [line for line in raw_status.splitlines() if line]
+    return {'status': 'ok', 'complete': True, 'head': raw_head.strip(),
+            'branch': raw_branch.strip(), 'changed': [line[3:] for line in status[:50]],
+            'changed_truncated': len(status) > 50}
 
 
 def write_handoff(root, packet):

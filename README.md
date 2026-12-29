@@ -167,6 +167,7 @@ The project [release guide](docs/release.md) lists the exact upgrade and evidenc
 - [Operator tools](docs/operator-tools.md)
 - [Web panel](docs/web-panel.md)
 - [Troubleshooting](docs/troubleshooting.md)
+- [Public product master plan](docs/master-plan.md)
 
 ## License
 

@@ -2,6 +2,7 @@
 """AgentHarbor: local coordination, documentation and bounded discovery."""
 import argparse
 import acceptance
+import capabilities
 import hashlib
 from contextlib import closing
 import json
@@ -496,6 +497,9 @@ def parser():
         if action in ('apply', 'recover'):
             q.add_argument('--review', required=True)
     commands.add_parser('doctor')
+    capability = commands.add_parser('capabilities', help='Show capability availability and requirements')
+    capability.add_argument('action', choices=('list', 'show'), nargs='?', default='list')
+    capability.add_argument('id', nargs='?')
     health = commands.add_parser('health')
     health.add_argument('--verify-backup', action='store_true')
     backups = commands.add_parser('backup').add_subparsers(dest='action', required=True)
@@ -895,6 +899,15 @@ def main(argv=None):
         elif args.command == 'platform':
             import platform_bridge
             result = platform_bridge.execute(args)
+        elif args.command == 'capabilities':
+            result = capabilities.catalog(root if args.project else None)
+            if args.action == 'show':
+                if not args.id:
+                    raise ValueError('capabilities show requires a capability ID')
+                matches = [item for item in result['capabilities'] if item['id'] == args.id]
+                if not matches:
+                    raise ValueError('Unknown capability: ' + args.id)
+                result = matches[0]
         elif args.command == 'init':
             result = initialize(root)
         elif args.command == 'onboard':

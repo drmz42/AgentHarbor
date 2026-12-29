@@ -8,6 +8,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import agentharbor as ah
 
@@ -131,6 +132,15 @@ class WorkCycleTests(unittest.TestCase):
         packet = self.root / written['written']
         self.assertEqual(packet.stat().st_mode & 0o777, 0o600)
         self.assertEqual(self.call('handoff', 'latest')[1]['next'], 'Run tests')
+
+    def test_git_facts_refuse_to_look_clean_when_git_is_unavailable(self):
+        import work_cycle
+        with patch.object(work_cycle.host_inventory, 'command', side_effect=OSError('git unavailable')):
+            facts = work_cycle.git_facts(self.root)
+        self.assertEqual(facts['status'], 'unknown')
+        self.assertFalse(facts['complete'])
+        self.assertEqual(facts['changed'], [])
+        self.assertNotEqual(facts['status'], 'ok')
 
     def test_review_search_is_literal_time_filtered_and_project_local(self):
         target = self.claimed()

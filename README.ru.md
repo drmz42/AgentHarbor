@@ -38,6 +38,9 @@ AgentHarbor помогает вести задачи, запускать аге�
 [Пилот Windows](docs/windows-pilot.md) · [Приёмка по AstraBooster](docs/acceptance.md)
 · [Готовый план проверки](examples/acceptance.json)
 
+План развития продукта и текущие P0/P1 задачи находятся в
+[master plan](docs/master-plan.md).
+
 ## Структура продукта
 
 | Слой | Назначение |
