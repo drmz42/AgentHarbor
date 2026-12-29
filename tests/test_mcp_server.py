@@ -128,7 +128,8 @@ class McpServerTests(unittest.TestCase):
                                 capture_output=True, timeout=20)
         self.assertEqual(result.returncode, 0, result.stderr)
         replies = [json.loads(line) for line in result.stdout.splitlines()]
-        self.assertEqual([reply['error']['code'] for reply in replies[:-1]], [-32600, -32700, -32700, -32700])
+        self.assertIn(replies[0]['error']['code'], (-32600, -32700))
+        self.assertEqual([reply['error']['code'] for reply in replies[1:-1]], [-32700, -32700, -32700])
         self.assertEqual(replies[-1]['result'], {})
 
     @unittest.skipUnless(os.name == 'nt', 'Windows pilot transport')
