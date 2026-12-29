@@ -33,10 +33,22 @@ class PluginPackageTests(unittest.TestCase):
 
     def test_bundled_skills_match_templates(self):
         source = ah.SOURCE / 'templates/.agents/skills'
-        bundled = sorted(p.relative_to(PLUGIN / 'skills') for p in (PLUGIN / 'skills').rglob('*') if p.is_file())
-        self.assertEqual(bundled, sorted(p.relative_to(source) for p in source.rglob('*') if p.is_file()))
+        bundled = sorted(relative for path in (PLUGIN / 'skills').rglob('*')
+                         if path.is_file()
+                         for relative in [path.relative_to(PLUGIN / 'skills')]
+                         if relative.parts[0].startswith('agentharbor-'))
+        templates = sorted(p.relative_to(source) for p in source.rglob('*') if p.is_file())
+        self.assertEqual(bundled, templates)
         for path in bundled:
             self.assertEqual((PLUGIN / 'skills' / path).read_bytes(), (source / path).read_bytes(), str(path))
+
+    def test_astrabooster_skill_matches_third_party_reference(self):
+        bundled = PLUGIN / 'skills/astra-booster'
+        source = ah.SOURCE / 'third_party/AstraBooster/astra-booster'
+        paths = sorted(p.relative_to(source) for p in source.rglob('*') if p.is_file() and p.suffix == '.md')
+        self.assertEqual(paths, sorted(p.relative_to(bundled) for p in bundled.rglob('*.md')))
+        for path in paths:
+            self.assertEqual((bundled / path).read_bytes(), (source / path).read_bytes(), str(path))
 
     def test_commands_have_frontmatter_and_reference_existing_tools(self):
         import mcp_server

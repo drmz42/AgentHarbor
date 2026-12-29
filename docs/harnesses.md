@@ -47,9 +47,10 @@ Start the client from the project or one of its workspaces, or pass
 
 ## Claude Code plugin
 
-`plugins/claude-code` bundles the MCP server, hooks, the project skills and the
-commands `/ah-task`, `/ah-doctor`, `/ah-handoff`, `/ah-spec`, `/ah-review` and
-`/ah-incident`. The repository root is a plugin marketplace.
+`plugins/claude-code` bundles the MCP server, hooks, the project skills, the
+optional AstraBooster acceptance skill and the commands `/ah-task`, `/ah-doctor`,
+`/ah-handoff`, `/ah-spec`, `/ah-review` and `/ah-incident`. The repository root
+is a plugin marketplace.
 
 ```text
 /plugin marketplace add OWNER/AgentHarbor
@@ -64,6 +65,11 @@ a runtime, hooks stay silent (never blocking) and the MCP server fails visibly.
 The original prepared package reported about 660 always-on tokens through
 `claude plugin details`; this historical estimate does not measure the current
 merged package or prove token savings. Skills and commands load on demand.
+
+For a multi-step change whose result must be observed outside the process,
+invoke `$astra-booster`. It defines the action, evidence, boundary and evidence
+level before work, then requires a falsifiable check and an evidence-based handoff.
+It grants no additional tools, permissions or approval.
 
 ## Hooks
 

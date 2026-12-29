@@ -8,8 +8,9 @@ The manual AstraBooster reference in third_party/AstraBooster comes from
 566753c8e22d7711bcee47bb288b242d381aa565. Copyright 2026 DRMZ Lab
 contributors. Its [MIT license](third_party/AstraBooster/LICENSE) and
 [original notice](third_party/AstraBooster/NOTICE.md) apply to that subtree.
-The local instruction variant informed the implementation. Its files and
-the optional skill collection are not redistributed.
+The local instruction variant informed the implementation. The Claude Code
+plugin bundles a copy of the skill and its references under
+`plugins/claude-code/skills/astra-booster/` with the same MIT terms.
 
 The supplied Claude Code plugin manifest separately declares MIT. No
 plugin-specific copyright or license text accompanied that declaration.
