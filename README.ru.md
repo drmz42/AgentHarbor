@@ -2,9 +2,19 @@
 
 [English](README.md) · [Все возможности](docs/features.ru.md)
 
+[![Релиз](https://img.shields.io/github/v/release/drmz42/AgentHarbor?include_prereleases&sort=semver&color=14b8a6)](https://github.com/drmz42/AgentHarbor/releases)
+[![Проверки](https://img.shields.io/github/actions/workflow/status/drmz42/AgentHarbor/tests.yml?branch=main&label=проверки&color=14b8a6)](https://github.com/drmz42/AgentHarbor/actions/workflows/tests.yml)
+[![Лицензия](https://img.shields.io/badge/license-Apache--2.0-f59e0b)](LICENSE)
+
+![Архитектура AgentHarbor](docs/assets/agentharbor-overview.svg)
+
 AgentHarbor помогает вести задачи, запускать агентов в отдельных рабочих
 копиях, передавать работу и принимать результат по конкретному коммиту.
 Подходит для Linux-компьютера и общего Linux-сервера.
+
+Это локальный центр координации для AI-разработки. Он связывает задачи,
+изолированные Git-рабочие копии, доказательства результата, передачу работы
+и ограниченный запуск тяжёлых команд в одном понятном цикле.
 
 **Кандидат 0.2.0-rc.5.** Для основного сценария нужны Python 3.11 или новее
 и Git. Codex, Claude Code, Gemini CLI и OpenCode устанавливаются отдельно.
@@ -27,6 +37,20 @@ AgentHarbor помогает вести задачи, запускать аге�
 
 [Пилот Windows](docs/windows-pilot.md) · [Приёмка по AstraBooster](docs/acceptance.md)
 · [Готовый план проверки](examples/acceptance.json)
+
+## Структура продукта
+
+| Слой | Назначение |
+| --- | --- |
+| Задачи | Цель, зависимости, исполнитель, передача и приёмка |
+| Рабочие копии | Изолированный Git worktree и защищённые области редактирования |
+| Доказательства | План AstraBooster, уровень проверки, среда и readback результата |
+| Интеграции | MCP, Claude Code plugin, хуки Git и локальная веб-доска |
+| Защита | Secret scan, Resource Guard, recovery и сохранение неоднозначного состояния |
+
+Для сложной задачи используйте `$astra-booster`. Навык требует заранее описать
+действие, доказательство и границу доступа, затем выбрать проверку, которая
+может опровергнуть успех. Навык не выдаёт дополнительных разрешений.
 
 ## Установка и первый запуск на Linux
 

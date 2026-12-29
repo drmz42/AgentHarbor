@@ -1,208 +1,173 @@
 # AgentHarbor
 
-[Русский](README.ru.md) · [All features](docs/features.md)
+[![Release](https://img.shields.io/github/v/release/drmz42/AgentHarbor?include_prereleases&sort=semver&color=14b8a6)](https://github.com/drmz42/AgentHarbor/releases)
+[![Tests](https://img.shields.io/github/actions/workflow/status/drmz42/AgentHarbor/tests.yml?branch=main&label=tests&color=14b8a6)](https://github.com/drmz42/AgentHarbor/actions/workflows/tests.yml)
+[![Systemd acceptance](https://img.shields.io/github/actions/workflow/status/drmz42/AgentHarbor/systemd-acceptance.yml?branch=main&label=systemd%20acceptance&color=22d3ee)](https://github.com/drmz42/AgentHarbor/actions/workflows/systemd-acceptance.yml)
+[![Python](https://img.shields.io/badge/Python-3.11%2B-3776ab)](https://www.python.org/)
+[![License](https://img.shields.io/badge/license-Apache--2.0-f59e0b)](LICENSE)
 
-Tasks, workspaces, documentation and safe maintenance for AI coding agents on shared servers.
+**Coordinate AI coding agents on shared Linux hosts. Keep work isolated, make handoffs readable, and prove the result before it is accepted.**
 
-**Release candidate 0.2.0-rc.5.** This is a development foundation, not a complete VPS management platform. Python 3.11+ and Git are required; Linux is the initial target. No third-party Python packages, root privileges, daemon installation or network exposure are required. Optional guarded jobs additionally require systemd 254+, a reachable user manager and functioning cgroup v2 CPU/memory/PID controllers.
+[Русская версия](README.ru.md) · [Documentation](docs/features.md) · [Release candidate](https://github.com/drmz42/AgentHarbor/releases/tag/v0.2.0-rc.5)
 
-## Try the public release candidate
+![AgentHarbor architecture](docs/assets/agentharbor-overview.svg)
 
-The public `main` branch contains rc.5, merged at
-`8e4d3dd766f0d0e75fcde73810834a6e88aa5929`. Production approval is separate.
-Run `python3 -B tests/test_acceptance.py` from this directory to exercise
-Git isolation, rejection, transfer and acceptance in a temporary repository.
-For the [limited Windows pilot](docs/windows-pilot.md) run
-`python -X utf8 -B tests/test_acceptance.py` instead.
+AgentHarbor is a local control plane for AI-assisted software projects. It gives agents a shared task workflow, locked Git workspaces, structured evidence, recovery paths and guarded execution while keeping project state on the host that owns it.
 
-Use `tasks brief ID` for a compact handoff. Run
-`python -X utf8 -B tests/verify_windows.py -v` for the Windows test matrix.
+The current public candidate is `0.2.0-rc.5`. The core is Apache-2.0. The bundled AstraBooster acceptance skill is MIT licensed and carries its own notice.
 
-Use [AstraBooster acceptance](docs/acceptance.md) for multi-step outcomes.
-Add `--acceptance .agentharbor/plan.json` to `tasks add`, then use
-`workflow submit --proof .agentharbor/proof.json` and a separate
-`workflow accept`. See the [example plan](examples/acceptance.json).
+## Why teams use it
 
-## Create your first task in 10 minutes
+| Problem | AgentHarbor answer |
+| --- | --- |
+| Several agents touch one repository | Atomic task claims, edit scopes and isolated Git worktrees |
+| Work stops halfway through a session | Handoffs, retained workspaces and reviewed recovery |
+| A green command does not prove delivery | Commit-bound acceptance plans, evidence levels and downstream readback |
+| Heavy checks compete for memory and CPU | Optional FIFO Resource Guard with cgroup and systemd limits |
+| Project instructions drift | Bounded templates, maps, skills and reviewed upgrades |
+| Agents need different clients | CLI, MCP, Claude Code plugin and Git hooks |
 
-On Linux with Python 3.11+ and Git, unpack the archive and open a terminal
-in its directory. Run the installer as your own user.
+## How the pieces fit
+
+```mermaid
+flowchart LR
+    A[Claude Code\nCodex\nGemini CLI] -->|CLI / MCP / hooks| H[AgentHarbor core]
+    H --> T[Tasks and intent]
+    H --> W[Locked Git workspaces]
+    H --> E[Evidence and handoffs]
+    H --> G[Guarded jobs]
+    T --> P1[Project A]
+    W --> P1
+    E --> P2[Project B]
+    G --> P3[Project C]
+```
+
+The core is local and explicit. Project state is stored in each project, while the runtime and optional Guard state live in user-owned directories. AgentHarbor does not require a daemon, root privileges, a network listener or a third-party Python package.
+
+## Start in ten minutes
+
+Requirements are Linux, Python 3.11 or newer and Git.
 
 ```sh
 python3 -B install.py wizard
 ```
 
-For a practice run, accept the default installation directory and confirm
-with `y`. Run these commands in the same terminal.
+For a disposable practice project, choose the default user-owned installation and run:
 
 ```sh
 AH="${XDG_DATA_HOME:-$HOME/.local/share}/agentharbor/bin/agentharbor"
 demo=$(mktemp -d)
-echo "$demo"
 "$AH" setup
 "$AH" start
 ```
 
-1. Enter `demo` as the project key and paste the directory printed above.
-   Accept the default client, local tasks and cleanup off. You can manage
-   tasks before installing any AI client.
-2. Pick **demo → Tasks**. Review the file list and type `y` to initialize.
-   Existing instructions stay in place.
-3. Pick **Add task**, enter a title and check its ID in the queue. Press
-   `0` to exit. Reopen with `"$AH" start` to resume.
+Choose the project key `demo`, select the project directory, then open **Tasks**. The wizard keeps existing instructions and lets you add a first task without installing an AI client.
 
-For a browser board, select **1 (web)** in the installer. Run
-`"$AH" --project "$demo" web init` once and then
-`"$AH" --project "$demo" web serve`. Open the printed loopback URL and
-paste the contents of `.agentharbor/web-token` from that project.
-[Remote access and token handling](docs/web-panel.md).
-
-### Components
-
-Press Enter for core projects, tasks, agent launching, Git workspaces, review,
-backups and diagnostics. Type `1 2` to toggle the board and job queue together.
-Use `a` for all, `0` for core or `q` to cancel. Review the selection and
-destination, then press `y` to install. The wizard prints the exact setup command.
-
-| Number | Module | Use it to |
-| --- | --- | --- |
-| 1 | `web` | Open the local task board in a browser |
-| 2 | `jobs` | Queue heavy checks and reuse results |
-| 3 | `mcp` | Connect MCP and agent hooks |
-| 4 | `waste` | Analyze token costs and session activity |
-
-Run `python3 -B install.py wizard --operation update` to edit the current selection.
-See [installation](docs/installation.md) for scripted installs and custom paths.
-
-After installation, run `agentharbor setup` to register projects, pick a client
-and choose scratch retention. Then run `agentharbor` in a terminal to open the
-project menu. See the [installation-to-acceptance walkthrough](docs/portable-workflow.md).
-
-
-## Command line for a separate project
-
-Run from the source directory. Replace the example path with a new directory you already created.
+For a direct project setup:
 
 ```sh
-python3 agentharbor.py --version
-python3 agentharbor.py --project /absolute/path/to/your/project doctor
-python3 agentharbor.py --project /absolute/path/to/your/project init
-python3 agentharbor.py --project /absolute/path/to/your/project docs check
-python3 agentharbor.py --project /absolute/path/to/your/project tasks add --title 'Document the project entrypoints'
-python3 agentharbor.py --project /absolute/path/to/your/project tasks list
+python3 -B agentharbor.py --version
+python3 -B agentharbor.py --project /absolute/path/to/project init
+python3 -B agentharbor.py --project /absolute/path/to/project tasks add \
+  --title 'Document the project entrypoints' \
+  --why 'Agents need a shared starting point' \
+  --success 'The entrypoints are documented and reviewed'
+python3 -B agentharbor.py --project /absolute/path/to/project tasks list
 ```
 
-The project directory must already exist. Init refuses existing generated template files or state; it never overwrites your AGENTS.md. Existing projects use `onboard preview` and an explicitly reviewed `onboard apply`; owner-edited instructions remain preserved and conflicting candidates require manual comparison. For Git projects, init adds only the private state exclusion to local Git info/exclude.
+Use `onboard preview` and an explicit reviewed `onboard apply` for an existing project with owner instructions. AgentHarbor preserves those files and stages conflicts for manual review.
 
-Use the returned task ID with `tasks claim ID --owner YOUR_NAME`, then `tasks done ID --owner YOUR_NAME` after acceptance checks. See [the CLI guide](docs/cli.md) and [Russian quick start](docs/quickstart-ru.md).
+## The serious-task path
 
-For server/project discovery, start with `inventory scan --save` after init. Then review the saved snapshot with `inventory preview` and apply its exact token when authorized. See [inventory coverage and privacy](docs/inventory.md). No real server snapshots or application data are included in this repository.
+For a task that crosses storage, jobs, APIs, authentication, rendered UI or another agent, add an acceptance plan:
 
-## What works
+```sh
+cp examples/acceptance.json .agentharbor/plan.json
+AH="${XDG_DATA_HOME:-$HOME/.local/share}/agentharbor/bin/agentharbor"
+"$AH" --project /absolute/path/to/project tasks add \
+  --title 'Deliver the reviewed change' \
+  --acceptance .agentharbor/plan.json
+"$AH" --project /absolute/path/to/project workflow take TASK_ID --owner agent-1 --agent codex
+"$AH" --project /absolute/path/to/project workflow submit TASK_ID --owner agent-1 \
+  --summary 'Implemented and verified the change' \
+  --checks 'Read back the resulting state from the destination' \
+  --level flow-checked --environment 'disposable Linux project' \
+  --proof .agentharbor/proof.json
+```
 
-- Commit-bound task workflow for claim, launch, resume, transfer, submission and acceptance.
-- Shared heavy job slot, bounded job plans, status reports and project health.
-- Local SQLite task transactions, stable IDs, exclusive cooperative claims, completion and event history.
-- An opt-in loopback web task board with a private project token and no host-service changes.
-- Locked, isolated Git worktrees, atomic edit-scope reservations, owner-recorded retention and reviewed unlock-only release.
-- Artifact registration with reproducibility recipes or preservation conditions.
-- Project instruction, map, registry, handoff and seven demand-loaded skill templates.
-- Configurable documentation character budgets, byte/word counts, local link and skill metadata checks.
-- Bounded local host, service/timer, mount/device, package/tool, explicit-project and optional container inventory.
-- Private inventory snapshots and reviewed atomic registry updates, preserving annotations and partial observations.
-- A bounded observation cache and reviewed optional periodic inventory units; activation is explicit.
-- Private online task/config checkpoints with hashes and isolated verification.
-- Bounded artifact sizing and Git/workspace/process-use discovery, with preservation by default.
-- Advisory resource policy and preservation reports.
-- Work cycle: task intent (why/success), specs, review evidence before done, incident reviews that close only with a follow-up, and handoff packets. See [the work cycle](docs/work-cycle.md).
-- On-demand [local session discovery and targeted task handoffs](docs/confab-light.md).
-- Local stdio MCP server, a Claude Code plugin (hooks, commands, skills) and a destructive-command/edit-scope guard. See [harness integration](docs/harnesses.md).
-- Beginner guards and reports: secret scanning with Git pre-commit/pre-push hooks, agent coordination view, host hardening audit, update report, deploy HTTP gate, token usage per task and opt-in webhook notifications. See [operator tools](docs/operator-tools.md).
-- Opt-in Resource Guard: a shared per-user FIFO admission queue, configurable reserves and budgets, CPU/RAM/PID/runtime limits, and an in-unit check before executing the requested command.
+Invoke `$astra-booster` in a supported client when the requested result leaves the process. AstraBooster makes the action, evidence and boundary explicit, chooses a check that could disprove success, and records the highest evidence level actually observed. It grants no extra permissions and does not replace the project owner’s approval.
 
-## Start here
+Read the [acceptance guide](docs/acceptance.md), [work cycle](docs/work-cycle.md) and [agent guide](docs/agent-guide.md) for the complete flow.
 
-- **Installing and using AgentHarbor:** [step-by-step getting started](docs/getting-started.md).
-- **Russian instructions:** [установка и начало работы](docs/quickstart-ru.md).
-- **Giving work to a coding agent:** [agent operating guide](docs/agent-guide.md).
-- **Keeping agent sessions cheap:** [token economy habits](docs/token-economy.md).
-- **Keeping an orchestrator agent responsive:** [worker isolation habits](docs/orchestrator-isolation.md).
-- **Existing project:** [reviewed onboarding](docs/onboarding.md).
-- **Shared TODO, disk and task scratch:** [host integrations](docs/platform-integrations.md).
-- **Troubleshooting and recovery:** [common problems](docs/troubleshooting.md).
+## What is included
 
-The guides use separate tool, installation and project directories, and explicit
-project selection. Start with a disposable project before using real source.
+- Task intent, dependencies, claims, reviews, transfers and commit-bound completion.
+- Locked detached worktrees with edit-scope reservations, retention conditions and recovery.
+- Handoffs, incident reviews, artifact passports and bounded private reports.
+- A loopback task board with token authentication and safe default headers.
+- Local stdio MCP, Claude Code commands and hooks, seven project skills and AstraBooster.
+- Secret scanning, Git hooks, host inventory, diagnostics and reviewed onboarding.
+- Optional jobs and Resource Guard with FIFO admission, CPU, memory, PID and runtime limits.
+- Checkpoints, interrupted update recovery, reviewed template upgrades and manifest-owned uninstall.
 
-## Claude Code plugin
+See the [feature catalog](docs/features.md) for the full list.
 
-After installing the runtime ([installation](docs/installation.md)):
+## Optional modules
+
+| Module | What it adds | Enable with |
+| --- | --- | --- |
+| Web | Loopback task board | `web` |
+| Jobs | Bounded heavy checks and reusable results | `jobs` |
+| MCP | MCP server and agent hooks | `mcp` |
+| Waste | Session and token reports | `waste` |
+
+Run `python3 -B install.py wizard --operation update` to change the selection. The [installation guide](docs/installation.md) explains scripted installs, updates, rollback and recovery.
+
+## Client integrations
+
+Install the runtime first, then use the Claude Code marketplace plugin:
 
 ```text
-/plugin marketplace add /absolute/path/to/AgentHarbor
+/plugin marketplace add https://github.com/drmz42/AgentHarbor
 /plugin install agentharbor@agentharbor
 ```
 
-The local-checkout route works independently of repository visibility. Use the
-actual public repository URL for a remote marketplace; do not substitute a
-private development repository that your users cannot access.
+For a local checkout, use `claude --plugin-dir /absolute/path/to/AgentHarbor/plugins/claude-code`. Codex, Gemini CLI and other MCP clients use `agentharbor mcp serve`. The plugin loads commands and skills on demand.
 
-Codex, Gemini CLI and other MCP clients use `agentharbor mcp serve`; see [harness integration](docs/harnesses.md).
+## Safety model
 
-## Boundaries
+AgentHarbor coordinates trusted participants on one Unix account. Owner labels are coordination metadata and are not authentication. Hooks and edit scopes are cooperative controls, not a malicious-code sandbox.
 
-Task commands emit JSON. Wizards, interactive launchers, hooks and MCP have their own interfaces. Owners and locks coordinate cooperative workers sharing a Unix account; they are not authentication or security isolation. AgentHarbor opens the client you install. The client handles its model and account.
-
-Cleanup discovery is report-only; opt-in guarded cleanup moves only owner-reviewed, fingerprint-bound reproducible artifacts into restorable private trash (see [cleanup](docs/cleanup.md)). The existing `resources` command remains an advisory host snapshot. Opt-in `guard run` creates a limited transient user service for its own command; systemd/kernel limits may terminate that enrolled workload on timeout or memory exhaustion. It does not stop unrelated processes, change existing services, install a daemon or enable lingering. Inventory does not recursively read user files, service configuration, logs, credentials or remote hosts. Service names and hardware metadata may still be private; review reports before sharing them.
-
-See [Resource Guard](docs/resource-guard.md) for setup, examples, failure handling and validation limits. Guard budgets cover jobs using the same state directory and Unix user; other workloads and users are outside that queue. Cooperative controls are not a malicious-code sandbox or a guarantee against all VPS overloads.
-
-Local task state is not synchronized between servers. Workspace creation locks unfinished work; automated release/removal is not implemented. A crashed operation may leave a `creating` or `needs-review` record and a protected worktree; review both, never delete automatically.
-
-Static documentation checks do not verify operational facts or measure token savings. Constrained task-state restore is available ([recovery](docs/recovery.md)); configuration and external-state restore, a persistent host-wide resource guardian and a GitHub release publisher remain planned. See [the roadmap](docs/roadmap.md).
+Resource Guard applies limits only to commands enrolled with `guard run`. It does not stop unrelated processes, install a host-wide daemon or modify existing services. Cleanup and recovery preserve ambiguous state for review. Inventory avoids reading credentials, logs and arbitrary project files.
 
 ## Validation
 
+The exact public `main` candidate has passing GitHub checks for Python 3.11, 3.12 and 3.13, the beginner walkthrough, installed upgrade recovery and disposable Systemd acceptance. Disposable kernel acceptance covers CPU, PID, memory and gate refusal scenarios.
+
+Run the local suite from a clean checkout:
+
 ```sh
 python3 -B -m unittest discover -s tests -v
+sh tests/beginner_walkthrough.sh "$PWD"
+sh tests/selective_walkthrough.sh "$PWD"
+python3 -B tests/portable_walkthrough.py
 ```
 
-Tests use disposable repositories and project state. The GitHub Actions workflow runs them on Python 3.11, 3.12 and 3.13.
+The project [release guide](docs/release.md) lists the exact upgrade and evidence checks. The current candidate is a release candidate. Production host activation, external client login and public service exposure remain outside the package.
 
-Historically, four kernel stress scenarios passed in digest-pinned Docker fixtures; see [acceptance evidence](docs/evidence/README.md).
+## Documentation map
 
-The `Systemd acceptance` workflow exercises the guarded-job path on a disposable
-Ubuntu runner. Historical source-bound results are indexed in the evidence
-registry; they are not a public CI run for a newly exported commit. Check all
-workflows on the exact public candidate before treating its CI as accepted.
-The installed-upgrade workflow uses a checksum-pinned source-only baseline,
-without needing private Git history; see [installation](docs/installation.md).
+- [Getting started](docs/getting-started.md)
+- [Installation, updates and uninstall](docs/installation.md)
+- [Tasks and work cycle](docs/work-cycle.md)
+- [Acceptance plans](docs/acceptance.md)
+- [Workspaces and recovery](docs/workspaces.md) · [Recovery](docs/recovery.md)
+- [MCP and Claude Code integration](docs/harnesses.md)
+- [Resource Guard](docs/resource-guard.md)
+- [Operator tools](docs/operator-tools.md)
+- [Web panel](docs/web-panel.md)
+- [Troubleshooting](docs/troubleshooting.md)
 
 ## License
 
-AgentHarbor core uses Apache-2.0. See [LICENSE](LICENSE) and the
-[distribution notes](DISTRIBUTION.md) for the bundled MIT AstraBooster
-instructions and the original plugin metadata.
-
-Existing project with its own instructions? See [reviewed onboarding](docs/onboarding.md).
-
-For a user-owned executable, see [installation, updates and uninstall](docs/installation.md).
-
-For required workspace purpose, task-linked completion, artifact review dates and bounded private reports, see [workspace lifecycle](docs/workspaces.md). Reviewed release removes only the Git lock; retained data remains protected.
-
-For the local browser task board, see [web panel setup](docs/web-panel.md).
-
-Existing-project template/default changes: [reviewed upgrades](docs/project-upgrades.md).
-
-Read-only beginner diagnostics: [doctor](docs/doctor.md).
-
-Project progress, remaining work and release acceptance: [AH-PROJECT-001](docs/tasks/AH-PROJECT-001.md).
-
-Interrupted worktree unlock? See [owner-reviewed recovery](docs/recovery.md).
-
-Before a future data upgrade, see [private project checkpoints](docs/backups.md).
-
-Source-agent routing: [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md).
-Operator-specific CI credentials and host permissions belong to the private
-coordination owner; this source repository contains no credential values or
-machine-specific authentication paths.
+AgentHarbor core is Apache-2.0. AstraBooster is bundled under MIT with its [license](third_party/AstraBooster/LICENSE) and [notice](third_party/AstraBooster/NOTICE.md). See [distribution notes](DISTRIBUTION.md).
