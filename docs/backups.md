@@ -23,7 +23,9 @@ hashes are refused. Failed private staging is removed; existing verified recover
 points are never expired or removed by this command. Listing is bounded at 100.
 
 Scope is the task/event/workspace/artifact database and full project config,
-including optional lifecycle/edit-scope tables. Config can contain private custom
+including optional lifecycle/edit-scope tables, acceptance contracts, packet
+proofs and session usage. Nonempty session usage on either side blocks active
+task-only restore. Keep an independent copy of the project files and evidence. Config can contain private custom
 fields: treat the entire checkpoint as confidential. Separate web token files,
 Guard credentials/queue/policy, inventory snapshots/registry, source/worktrees,
 services and application/player databases are not collected. This is not a full

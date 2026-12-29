@@ -29,7 +29,7 @@ class InitRecoveryTests(unittest.TestCase):
         original_open = Path.open
         calls = []
         def failing(path, *args, **kwargs):
-            if args and args[0] == 'x':
+            if args and args[0] in ('x', 'xb'):
                 calls.append(path)
                 if len(calls) == 3:
                     raise OSError('Injected interruption')

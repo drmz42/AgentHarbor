@@ -1,6 +1,5 @@
 """Reviewed completion of journaled template initialization, preserving runtime state."""
 from contextlib import closing
-import fcntl
 import hashlib
 import json
 import os
@@ -63,6 +62,13 @@ def finish(root, journal, owner='initializer', reason='Initialization finished')
               (json.dumps(receipt, indent=2) + '\n').encode(), private=True)
 
 
+def require_linux_state(db):
+    if db.execute('PRAGMA application_id').fetchone()[0] != 0:
+        raise ValueError('Isolated Windows pilot or foreign state is not a Linux project')
+    if db.execute('PRAGMA user_version').fetchone()[0] != 1:
+        raise ValueError('Unsupported state schema')
+
+
 def state_snapshot(root, confined):
     config = bounded(confined(root, '.agentharbor/config.json'))
     parsed = json.loads(config)
@@ -81,7 +87,8 @@ def state_snapshot(root, confined):
         deadline = time.monotonic() + 2
         db.set_progress_handler(lambda: int(time.monotonic() > deadline), 1000)
         db.execute('PRAGMA trusted_schema=OFF')
-        if db.execute('PRAGMA user_version').fetchone()[0] != 1 or db.execute('PRAGMA quick_check(1)').fetchall() != [('ok',)]:
+        require_linux_state(db)
+        if db.execute('PRAGMA quick_check(1)').fetchall() != [('ok',)]:
             raise ValueError('Unsupported or corrupt state; preserve for owner review')
         tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         if not {'tasks', 'events', 'workspaces', 'artifacts'}.issubset(tables):
@@ -153,6 +160,7 @@ def preview(root, source, confined, owner, reason):
 
 
 def execute(root, args, source, confined):
+    import fcntl
     descriptor = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
     try:
         fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)

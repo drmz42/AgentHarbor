@@ -1,6 +1,7 @@
 """Bounded local diagnostics. No remote probes, repairs or secret contents."""
 from contextlib import closing
 import os
+import init_recovery
 from pathlib import Path
 import shutil
 import sqlite3
@@ -86,8 +87,7 @@ def diagnose(root, version):
                 deadline = time.monotonic() + 2
                 db.set_progress_handler(lambda: int(time.monotonic() > deadline), 1000)
                 db.execute('PRAGMA trusted_schema=OFF')
-                if db.execute('PRAGMA user_version').fetchone()[0] != 1:
-                    raise ValueError()
+                init_recovery.require_linux_state(db)
                 if db.execute('PRAGMA quick_check').fetchall() != [('ok',)]:
                     raise ValueError()
                 doing = db.execute("SELECT count(*) FROM tasks WHERE status='doing'").fetchone()[0]

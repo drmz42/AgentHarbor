@@ -23,9 +23,9 @@ reviewed safe copy: `docs/evidence/release-upgrade-20261014.json`. Exact-candida
 Python3.11-3.13 CI and original report artifacts are recorded separately.
 
 
-Exact `f66e8b73577a479bdd8cde11a689197c7dabfb6e` passed Tests38507872364,
-Systemd38507872401(all10), Beginner38507872360 and Release upgrade38507872359.
-Original upgrade artifacts11868467528/11868198197/11868806022 (Python3.11-3.13)
-and Systemd11868417954 are retained privately; all exact-source checkers passed.
+Exact `f66e8b73577a479bdd8cde11a689197c7dabfb6e` passed Tests,
+Systemd (all 10), Beginner and Release upgrade.
+Original upgrade artifacts (Python 3.11–3.13) and Systemd results
+are retained privately. All historical source checks passed.
 Canonical provenance: `docs/evidence/release-upgrade-ci-20261014.json`. This
 prepares the validated candidate; no tag/version promotion or real activation.

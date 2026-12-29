@@ -83,7 +83,7 @@ Jobs are an opt-in plan of explicit local commands. Save an example plan
 outside the worktree, then adapt it to your project.
 
 ```json
-{"jobs":[{"id":"unit","argv":["python3","-m","unittest","discover"],"timeout_seconds":120}]}
+{"jobs":[{"id":"unit","argv":["python3","-B","-m","unittest","discover","-s","tests","-q"],"timeout_seconds":600}]}
 ```
 
 ```sh
@@ -96,10 +96,16 @@ A Unix account has one heavy-job slot across its projects. Commands run
 sequentially without a shell, within per-job timeouts and a total budget.
 The foreground runner can be invoked by the user's existing scheduler.
 Configure application logs inside the job if needed. The runner records
-statuses and exit codes. A job with an explicit `cache_key` can reuse a
-recent successful check when the clean Git source, executable, arguments and
-environment match. Change this key if the check depends on changed external
-inputs. Omit the key for jobs that require a fresh effect every time.
+statuses and exit codes. Run the command once interactively to confirm it
+discovers the intended tests. Exit zero alone does not establish coverage.
+
+An explicit `cache_key` allows reuse for up to one hour from the original
+successful check in a completed, successful plan. Git HEAD, executable,
+arguments, timeout and environment must match. Use the worktree root.
+Untracked or ignored files outside `.agentharbor/`, hidden index changes,
+symlinks, submodules or an index listing over 1 MiB disable reuse. Checks
+depending on private state, external inputs, installed dependencies or a
+fresh side effect should omit the key or change it whenever inputs change.
 
 For an existing shared TODO server, use the `hl` integration for project
 import, task mutations, review submission, disk and cleanup status. [Shared server configuration](platform-integrations.md)

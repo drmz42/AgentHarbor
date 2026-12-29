@@ -1,21 +1,46 @@
 #!/usr/bin/env python3
-"""Install AgentHarbor into an explicit, dedicated user-owned directory."""
+"""Install AgentHarbor on Linux into an explicit, dedicated user-owned directory."""
 import argparse
-import fcntl
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
+import stat
 import sys
 import tempfile
 
 SOURCE = Path(__file__).resolve().parent
 MAX_FILE = 2 * 1024 * 1024
 MAX_FILES = 200
-MODULES = ('agentharbor.py', 'resource_guard.py', 'host_inventory.py', 'workspace_lifecycle.py', 'web_panel.py', 'web_ui.html', 'maintenance.py', 'project_backup.py', 'project_doctor.py', 'init_recovery.py', 'template_upgrade.py', 'inventory_schedule.py', 'work_cycle.py', 'harness_hooks.py', 'mcp_server.py', 'secret_guard.py', 'secret_registry.py', 'operator_reports.py', 'notify.py', 'insights.py', 'confab_bridge.py', 'platform_bridge.py', 'launch.py', 'workflow.py', 'jobs.py', 'cleanup_guard.py', 'host_watch.py', 'checkpoint_restore.py', 'waste_sessions.py', 'LICENSE')
+MODULES = ('agentharbor.py', 'acceptance.py', 'git_checks.py', 'windows_pilot.py', 'resource_guard.py', 'host_inventory.py', 'workspace_lifecycle.py', 'web_panel.py', 'web_ui.html', 'maintenance.py', 'project_backup.py', 'project_doctor.py', 'init_recovery.py', 'template_upgrade.py', 'inventory_schedule.py', 'work_cycle.py', 'harness_hooks.py', 'mcp_server.py', 'secret_guard.py', 'secret_registry.py', 'operator_reports.py', 'notify.py', 'insights.py', 'confab_bridge.py', 'platform_bridge.py', 'launch.py', 'workflow.py', 'jobs.py', 'cleanup_guard.py', 'host_watch.py', 'checkpoint_restore.py', 'waste_sessions.py', 'LICENSE')
 UNINSTALL_JOURNAL = '.agentharbor-uninstall.json'
 REQUIRED_LEGACY_MODULES = ('agentharbor.py', 'resource_guard.py', 'host_inventory.py', 'LICENSE')
+LEGACY_WASTE = 'token_waste.py'
+# New installations ship only reviewed inputs. A source folder can contain
+# editor backups or private notes, which must never become managed payload.
+TEMPLATES = frozenset({
+    'templates/AGENTS.md',
+    'templates/docs/agentharbor/incidents/TEMPLATE.md',
+    *(f'templates/docs/agentharbor/{name}.md' for name in
+      ('artifacts', 'decisions', 'deploy', 'handoff', 'inventory', 'project-map', 'services', 'spec-template')),
+    *(f'templates/.agents/skills/agentharbor-{name}/SKILL.md' for name in
+      ('cycle', 'docs', 'inventory', 'maintenance', 'resources', 'tasks', 'workspaces')),
+})
+
+
+def require_linux():
+    if sys.platform != 'linux':
+        raise ValueError('The installer requires Linux. On Windows use the limited source pilot in README.md.')
+
+
+def linked(path):
+    if os.name != 'nt':
+        return path.is_symlink()
+    try:
+        return bool(path.lstat().st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+    except FileNotFoundError:
+        return False
 
 
 def digest(data):
@@ -24,11 +49,12 @@ def digest(data):
 
 def safe_path(root, name):
     relative = Path(name)
-    if relative.is_absolute() or '..' in relative.parts or not relative.parts:
+    if (relative.anchor or '..' in relative.parts or not relative.parts
+            or '\\' in name or ':' in name or relative.as_posix() != name):
         raise ValueError('Unsafe managed path')
     path = root / relative
     for item in (path, *path.parents):
-        if item.is_symlink():
+        if linked(item):
             raise ValueError('Symlink paths are refused')
         if item == root.parent:
             break
@@ -64,7 +90,7 @@ def selection(value):
 def installed_modules(manifest, release):
     return [name for name, (files, _, _) in OPTIONS.items()
             if f'releases/{release}/{files[0]}' in manifest['files']
-            or (name == 'waste' and f'releases/{release}/token_waste.py' in manifest['files'])]
+            or (name == 'waste' and f'releases/{release}/{LEGACY_WASTE}' in manifest['files'])]
 
 
 def update_modules(manifest):
@@ -88,19 +114,24 @@ def payload():
     result = {name: read(safe_path(SOURCE, name)) for name in MODULES}
     if not safe_path(SOURCE, 'templates').is_dir():
         raise ValueError('Source templates are missing')
-    for path in sorted((SOURCE / 'templates').rglob('*')):
-        if path.is_symlink():
+    for path in (SOURCE / 'templates').rglob('*'):
+        if linked(path):
             raise ValueError('Source template symlinks are refused')
-        if path.is_file():
-            name = str(path.relative_to(SOURCE))
-            result[name] = read(safe_path(SOURCE, name))
+        if path.is_dir():
+            continue
+        name = path.relative_to(SOURCE).as_posix()
+        if name not in TEMPLATES or not path.is_file():
+            raise ValueError('Unmanaged or special source template. Inspect a clean source copy before installing.')
+        result[name] = read(safe_path(SOURCE, name))
+    if TEMPLATES - result.keys():
+        raise ValueError('Source template set is incomplete')
     if len(result) > MAX_FILES:
         raise ValueError('Too many installation files')
     return result, runtime_version(result['agentharbor.py'])
 
 
 def runtime_version(contents):
-    match = re.search(rb"^VERSION = '([^']+)'$", contents, re.M)
+    match = re.search(rb"^VERSION = '([^'\r\n]+)'\r?$", contents, re.M)
     if match is None:
         raise ValueError('Missing source version')
     return match[1].decode('ascii')
@@ -136,7 +167,7 @@ def load(prefix, manifest_raw=None, allow_missing=False):
         raise ValueError('Unsupported installation manifest')
     releases = {}
     for name, expected in manifest['files'].items():
-        if str(Path(name)) != name:
+        if Path(name).as_posix() != name:
             raise ValueError('Manifest paths must use canonical relative spelling')
         if not isinstance(expected, str) or not re.fullmatch('[0-9a-f]{64}', expected):
             raise ValueError('Invalid managed checksum')
@@ -145,7 +176,7 @@ def load(prefix, manifest_raw=None, allow_missing=False):
             if len(parts) < 3 or parts[0] != 'releases' or not re.fullmatch('[0-9a-f]{64}', parts[1]):
                 raise ValueError('Manifest contains an unsupported managed path')
             leaf = '/'.join(parts[2:])
-            if leaf not in MODULES and not (leaf.startswith('templates/') and leaf.endswith('.md')):
+            if leaf not in MODULES and leaf != LEGACY_WASTE and not (leaf.startswith('templates/') and leaf.endswith('.md')):
                 raise ValueError('Manifest contains an unsupported payload file')
             releases.setdefault(parts[1], {})[leaf] = expected
         managed = safe_path(prefix, name)
@@ -167,6 +198,7 @@ def load(prefix, manifest_raw=None, allow_missing=False):
 
 
 def normalize(prefix):
+    require_linux()
     prefix = Path(os.path.abspath(prefix.expanduser()))
     for part in (prefix, *prefix.parents):
         if part.is_symlink():
@@ -402,6 +434,7 @@ def atomic_manifest(prefix, manifest):
 
 def apply(prefix, operation, review, release=None, modules=None):
     prefix = normalize(prefix)
+    import fcntl
     parents = missing_parents(prefix) if operation == 'install' else []
     if parents:
         if plan(prefix, operation, release, modules)['review'] != review:
@@ -552,6 +585,7 @@ def main(argv=None):
     try:
         if sys.version_info < (3, 11):
             raise ValueError('Python 3.11+ is required')
+        require_linux()
         if args.action == 'wizard':
             if args.modules is not None or args.release or args.review:
                 raise ValueError('Choose components and confirm inside the wizard')

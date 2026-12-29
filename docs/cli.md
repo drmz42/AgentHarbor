@@ -6,6 +6,11 @@ Invoke `python3 agentharbor.py --project PROJECT COMMAND`. Project selection pre
 | --- | --- |
 | `doctor` | Bounded read-only disk, RAM/swap, tracked Git changes and project-state integrity findings; see [diagnostics](doctor.md) |
 | `init` | Creates private schema-v1 state and unpopulated documentation/skill templates; refuses collisions |
+| `tasks add --title TEXT --acceptance PLAN.json` | Require [AstraBooster criteria](acceptance.md) and commit-bound acceptance |
+| `workflow draft ID --owner NAME --environment ENV` | Print an incomplete proof for the strict task and clean workspace HEAD. All pass flags start false |
+| `workflow check-proof ID --owner NAME --environment ENV --proof FILE` | Check the current proof against the plan and project minimum, report its weakest level without submitting |
+| `workflow submit ID … --proof PROOF.json` | Validate one result per criterion. Use workflow status and an explicit accept or return |
+| `tasks brief ID` | Read the routing hint, blockers and review stage without history or proof text |
 | `tasks add --title TEXT` | Adds an open task and event atomically |
 | `tasks list [--all] [--limit N]` | Returns up to N tasks, excluding completed by default; N is 1–100 |
 | `tasks add ... --depends TASK_ID` | Up to 20 existing prerequisite tasks; claim is refused until all are done; `cycle show` lists them |

@@ -6,6 +6,13 @@ Guard separately requires cgroup v2 and a compatible systemd user manager; see
 [Resource Guard](resource-guard.md). Installation never starts that manager or
 changes host services.
 
+The installer checks the exact 17-template catalog before preparing a
+release. Keep notes and editor backups outside that directory. A retained
+legacy release containing token_waste.py can be inspected and selected
+for rollback. Do not use older software to write projects containing
+structured acceptance tasks. Preserve the project and its configuration
+separately before switching versions.
+
 Run `python3 -B install.py wizard` for the interactive installer. Add `--lang ru`
 for Russian or `--prefix PATH` for a dedicated location. The default path is
 `${XDG_DATA_HOME:-$HOME/.local/share}/agentharbor`. A new installation starts
@@ -180,10 +187,10 @@ reservation, review and done, handoff, Git hooks blocking a credential, MCP
 handshake, reports, update check and uninstall preview. It runs in CI on every
 push for Python 3.11-3.13.
 
-Rollback: `install.py preview --operation update` from an older checkout selects
-that release; old releases stay until uninstall. Recovery after interrupted
-installs is described above; project data is never touched by install, update or
-uninstall.
+Use the reviewed `--operation rollback --release PREVIOUS_RELEASE_ID`
+procedure above with the current installer. Confirm the active runtime with
+`status`. Preserve the project and do not open newer task contracts for writing
+with older clients. Recovery after interrupted installs is described above.
 
 ## Use only what you need
 

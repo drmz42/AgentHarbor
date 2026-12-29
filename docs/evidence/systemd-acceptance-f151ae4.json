@@ -1,7 +1,7 @@
 {
   "kind": "github-actions-systemd-acceptance",
   "workflow": "Systemd acceptance",
-  "run_id": 38461478936,
+  "run_id": null,
   "candidate": "f151ae4a6d947d61603ad1389736365e00b2b10a",
   "passed": true,
   "fixture_retained": false,
@@ -16,7 +16,7 @@
     "interrupted-runner-preserves-reservation",
     "timer-guarded-private-observation"
   ],
-  "artifact_id": 11846246172,
+  "artifact_id": null,
   "artifact_sha256": "73b936d4a0d46537dd9d9cb02c398a715d6f8ed87a246a2f89c396a5b8dbc578",
   "report_sha256": "b19c5633a0ef5088b8a99fada46be9378bd969992fd6b71ae74b8901ed61a2c3",
   "retrieved_with": "maintainer GET-only Actions helper --report",

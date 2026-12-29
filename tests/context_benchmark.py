@@ -56,11 +56,9 @@ def measure(parts):
 
 
 def payload(root, selected):
-    names = sorted(str(p.relative_to(ah.SOURCE / 'templates'))
-                   for p in (ah.SOURCE / 'templates').rglob('*.md'))
-    texts = {name: insights.read(root / name) for name in names}
-    if not names or len(names) > 200 or any(text is None for text in texts.values()):
-        raise ValueError('Incomplete or oversized benchmark fixture')
+    names = sorted(name.removeprefix('templates/') for name in install.TEMPLATES)
+    texts = {name: install.read(install.safe_path(root, name)).decode('utf-8').replace('\r\n', '\n')
+             for name in names}
     skills = [name for name in names if name.endswith('/SKILL.md')]
     headers = {}
     for name in skills:
@@ -85,6 +83,8 @@ def payload(root, selected):
 
 
 def run():
+    # Refuse extra, missing and redirected source files before creating copies.
+    inputs, _ = install.payload()
     rows = []
     for scenario, selected in SCENARIOS.items():
         with tempfile.TemporaryDirectory(prefix='agentharbor-context-fixture-') as directory:
@@ -92,18 +92,21 @@ def run():
             ah.initialize(root)
             result = payload(root, selected)
             result['context_measure'] = insights.context(root, ah.database)['harnesses']['codex']
+            if result['context_measure']['skill_count'] != len(result['catalog_files']):
+                raise ValueError('Static context report and shipped skill catalog disagree')
             acceptance(root, scenario)
             rows.append({'scenario': scenario, 'scripted_cli_acceptance': True, **result})
     source = ah.SOURCE
-    files = sorted(set(install.MODULES) | {'insights.py', 'tests/context_benchmark.py'})
-    files += sorted(str(p.relative_to(source)) for p in (source / 'templates').rglob('*') if p.is_file())
+    for name in ('install.py', 'tests/context_benchmark.py'):
+        inputs[name] = (source / name).read_bytes()
     return {'schema': 1, 'scope': 'Deterministic synthetic document payload, not model performance',
             'baseline_definition': 'Explicit hypothetical full read of all shipped template documents and skill bodies once',
             'routed_definition': 'AGENTS plus every skill frontmatter; only the declared invoked skill body',
+            'text_encoding': 'UTF-8, CRLF converted to LF before measuring document payloads',
             'acceptance_mode': 'Scripted real CLI assertions, not agent replays with different prompts',
             'token_estimator': 'Sum of ceil(characters/4) for each loaded part; no tokenizer',
             'observed_model_tokens': None, 'real_session_comparisons': 0,
-            'source_sha256': {name: hashlib.sha256((source / name).read_bytes()).hexdigest() for name in files},
+            'source_sha256': {name: hashlib.sha256(raw).hexdigest() for name, raw in inputs.items()},
             'scenarios': rows,
             'limits': ['No model calls, costs, real transcripts or operator configuration read.',
                        'System prompts, tool schemas, plugins, output and repeated conversation turns excluded.',

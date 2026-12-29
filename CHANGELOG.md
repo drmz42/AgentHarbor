@@ -1,6 +1,21 @@
 # Changelog
 
-## Unreleased
+## Local 0.2.0-rc.5 candidate
+
+- Require the last review of the current claim when policy demands review.
+  Optional structured plans now bind criterion results to the retained commit.
+- Add a bounded task brief, task-only Windows MCP, a disposable Git pilot
+  and workflow stages on the Linux board.
+- Check usage data in backups, preserve byte-exact templates and invalidate
+  upgrade and recovery approval on database changes.
+- Reject invalid sources and historical upgrade reports, reduce false cache
+  hits and validate document routing across operating systems.
+- Prepare incomplete proofs with workflow draft and validate them with
+  workflow check-proof. Keep task checks usable past 100 unrelated workspaces.
+  Keep foreign database IDs out of Linux task and template operations.
+- The export omits private coordination identifiers. See docs/release.md.
+
+## Earlier unreleased changes
 
 - Add one task flow from claim and isolated agent launch through transfer, commit-bound submission, return and acceptance.
 - Add explicit heavy-job plans, private reports, project health and task evidence storage.

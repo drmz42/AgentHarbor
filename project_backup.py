@@ -15,7 +15,10 @@ import uuid
 MAX_DATABASE = 256 * 1024 * 1024
 MAX_CONFIG = 2 * 1024 * 1024
 REQUIRED = {'tasks', 'events', 'workspaces', 'artifacts'}
-OPTIONAL = {'workspace_lifecycle', 'workspace_edit_scopes', 'task_details', 'task_reviews', 'incidents', 'task_dependencies', 'cleanup_log', 'artifact_lifecycle', 'review_packets', 'workflow_handoffs'}
+OPTIONAL = {'workspace_lifecycle', 'workspace_edit_scopes', 'task_details', 'task_reviews', 'incidents',
+            'task_dependencies', 'cleanup_log', 'artifact_lifecycle', 'review_packets', 'workflow_handoffs',
+            'acceptance_contracts', 'session_usage'}
+USAGE_COLUMNS = ('session', 'harness', 'ended', 'models', 'input', 'output', 'cache_write', 'cache_read', 'tasks')
 
 
 def digest(data):
@@ -30,11 +33,16 @@ def inspect_database(path):
             raise ValueError('Unsupported backup database schema')
         deadline = time.monotonic() + 5
         db.set_progress_handler(lambda: int(time.monotonic() > deadline), 1000)
+        db.execute('PRAGMA trusted_schema=OFF')
         if db.execute('PRAGMA quick_check').fetchall() != [('ok',)]:
             raise ValueError('Database integrity check failed')
         tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         if not REQUIRED.issubset(tables) or tables - REQUIRED - OPTIONAL:
             raise ValueError('Unknown or incomplete backup schema')
+        if 'session_usage' in tables:
+            columns = tuple(row[1] for row in db.execute('PRAGMA table_xinfo(session_usage)'))
+            if columns != USAGE_COLUMNS:
+                raise ValueError('Unknown session usage schema')
         return {table: db.execute('SELECT count(*) FROM "' + table + '"').fetchone()[0]
                 for table in sorted(tables)}
 

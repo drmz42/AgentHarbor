@@ -30,6 +30,13 @@ Then open the exact loopback URL on your computer. Existing account authorizatio
 still applies. If choosing another panel port, use that port on both sides of the
 forward. No public reverse-proxy deployment is supported in this alpha.
 
+The form supports optional purpose and success text (500 characters each).
+The paged API includes an unfinished prerequisite count and workflow stage
+when applicable. It omits packet contents, proofs and local paths. The UI
+routes structured review back to the CLI. HTTP cannot supply plan filenames
+or accept review packets. Use `tasks show ID` for intent and `workflow status ID`
+for the full review.
+
 The board supports task creation, exclusive claims, completion by the recorded
 owner and recent history. Open tasks are the default; explicitly include completed
 tasks to inspect them. The board uses 20-row pages in CLI queue order, with next/previous controls,

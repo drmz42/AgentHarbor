@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """AgentHarbor: local coordination, documentation and bounded discovery."""
 import argparse
+import acceptance
 import hashlib
-import fcntl
 from contextlib import closing
 import json
 import os
@@ -15,28 +15,34 @@ import sys
 import time
 import uuid
 import resource_guard
-import host_inventory
-import inventory_schedule
 import workspace_lifecycle
 import maintenance
 import project_backup
 import project_doctor
-import init_recovery
-import template_upgrade
 import work_cycle
 import launch
 import workflow
-import operator_reports
+if os.name == 'nt':
+    import windows_pilot
+else:
+    import fcntl
+    import host_inventory
+    import inventory_schedule
+    import init_recovery
+    import template_upgrade
+    import operator_reports
 
-VERSION = '0.2.0-rc.4'
+VERSION = '0.2.0-rc.5'
 SOURCE = Path(__file__).resolve().parent
 
 
 def output(value):
-    print(json.dumps(value, ensure_ascii=False, indent=2))
+    print(json.dumps(value, ensure_ascii=os.name == 'nt', indent=2))
 
 
 def git(root, *args):
+    if os.name == 'nt':
+        return windows_pilot.git(root, *args)
     return subprocess.check_output(['git', '-C', str(root), *args], text=True,
                                    stderr=subprocess.PIPE, timeout=30).strip()
 
@@ -46,6 +52,8 @@ def confined(root, relative):
     if path.is_absolute() or '..' in path.parts or not path.parts:
         raise ValueError('Expected a relative path inside the project')
     candidate = root / path
+    if os.name == 'nt':
+        windows_pilot.local_path(candidate)
     for parent in [candidate, *candidate.parents]:
         if parent == root:
             break
@@ -77,6 +85,10 @@ class ProjectConnection(sqlite3.Connection):
 
 def database(root):
     state = root / '.agentharbor'
+    if os.name == 'nt':
+        return windows_pilot.database(root)
+    if (state / 'windows-pilot').exists():
+        raise ValueError('Isolated Windows pilot state is not a Linux project')
     if state.is_symlink() or not state.is_dir():
         raise ValueError('Run init for this project first')
     path = state / 'state.sqlite3'
@@ -93,8 +105,7 @@ def database(root):
         connection._project_lock = descriptor
         descriptor = None
         connection.row_factory = sqlite3.Row
-        if connection.execute('PRAGMA user_version').fetchone()[0] != 1:
-            raise ValueError('Unsupported state schema')
+        init_recovery.require_linux_state(connection)
         return connection
     except Exception:
         if connection is not None:
@@ -142,6 +153,11 @@ def default_config():
 
 
 def initialize(root, review=None):
+    if os.name == 'nt':
+        windows_pilot.local_path(root)
+        if review is not None:
+            raise ValueError('Windows pilot only supports fresh init')
+        return _initialize(root)
     # Serialize cooperating initializers without creating a lock in projectources.
     descriptor = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
     try:
@@ -163,16 +179,21 @@ def _initialize(root, review=None):
         raise ValueError('Init refuses existing files/state: ' + ', '.join(collisions))
     # Explicitly protect state from accidental Git publication without rewriting .gitignore.
     if (root / '.git').exists():
-        exclude = Path(git(root, 'rev-parse', '--path-format=absolute', '--git-path', 'info/exclude'))
-        existing = exclude.read_text() if exclude.exists() else ''
-        if '/.agentharbor/' not in existing.splitlines():
-            with exclude.open('a') as handle:
-                handle.write('\n/.agentharbor/\n')
+        if os.name == 'nt':
+            windows_pilot.exclude_state(root)
+        else:
+            exclude = Path(git(root, 'rev-parse', '--path-format=absolute', '--git-path', 'info/exclude'))
+            existing = exclude.read_text() if exclude.exists() else ''
+            if '/.agentharbor/' not in existing.splitlines():
+                with exclude.open('a') as handle:
+                    handle.write('\n/.agentharbor/\n')
     state = root / '.agentharbor'
     state.mkdir(mode=0o700)
     config = default_config()
     (state / 'config.json').write_text(json.dumps(config, indent=2) + '\n')
     with closing(sqlite3.connect(state / 'state.sqlite3')) as db, db:
+        if os.name == 'nt':
+            db.execute(f'PRAGMA application_id={windows_pilot.APP_ID}')
         db.executescript('''
         PRAGMA user_version=1;
         CREATE TABLE tasks(id TEXT PRIMARY KEY,title TEXT NOT NULL,status TEXT NOT NULL,
@@ -184,14 +205,18 @@ def _initialize(root, review=None):
         CREATE TABLE artifacts(path TEXT PRIMARY KEY,policy TEXT NOT NULL,reason TEXT NOT NULL,
                                owner TEXT NOT NULL,release_when TEXT NOT NULL,recipe TEXT NOT NULL);
         ''')
-    journal = init_recovery.prepare(root, SOURCE, destinations, collisions)
+    if os.name != 'nt':
+        journal = init_recovery.prepare(root, SOURCE, destinations, collisions)
     for src, dst in destinations:
         if review is not None and dst.exists():
             dst = confined(root, '.agentharbor/template-candidates/' + str(src.relative_to(SOURCE / 'templates')))
         dst.parent.mkdir(parents=True, exist_ok=True)
-        with dst.open('x') as handle:
-            handle.write(src.read_text())
-    init_recovery.finish(root, journal)
+        with dst.open('xb') as handle:
+            handle.write(src.read_bytes())
+    if os.name == 'nt':
+        windows_pilot.finish_init(root)
+    else:
+        init_recovery.finish(root, journal)
     return {'initialized': str(root), 'version': VERSION, 'templates': len(files),
             'preserved': collisions, 'manual_review_required': bool(collisions)}
 
@@ -200,7 +225,10 @@ def tasks(root, args):
     db = database(root)
     try:
         with db:
-            if args.action == 'show':
+            if args.action in ('show', 'brief'):
+                db.execute('BEGIN')
+                if args.action == 'brief':
+                    return workflow.brief(root, db, args.id)
                 return work_cycle.details(db, args.id)
             if args.action == 'search':
                 return work_cycle.search_tasks(db, args.query, args.limit, args.days, args.reviews)
@@ -220,6 +248,8 @@ def tasks(root, args):
                            (task_id, args.title.strip(), 'open', None, int(time.time())))
                 work_cycle.record_intent(db, task_id, getattr(args, 'why', ''), getattr(args, 'success', ''))
                 work_cycle.record_dependencies(db, task_id, getattr(args, 'depends', None) or [])
+                if getattr(args, 'acceptance', None) is not None:
+                    acceptance.record(db, task_id, acceptance.read(confined(root, args.acceptance)))
                 owner = None
             else:
                 task_id = args.id
@@ -230,6 +260,7 @@ def tasks(root, args):
                 if not owner:
                     raise ValueError('Owner is required')
                 if args.action == 'claim':
+                    work_cycle.bounded(owner, 'Owner', 200)
                     if row['status'] != 'open':
                         raise ValueError('Task is already claimed or completed')
                     held = workflow.workspaces_for(db, task_id)
@@ -345,7 +376,7 @@ def documentation(root):
     paths = sorted(expected | set((root / 'docs/agentharbor').glob('*.md')) |
                    set((root / '.agents/skills').glob('agentharbor-*/SKILL.md')))
     if len(paths) > 100:
-        raise ValueError('Documentation scan exceeds 100 files; split the projectcope')
+        raise ValueError('Documentation scan exceeds 100 files; split the project scope')
     results, failures = [], []
     for path in paths:
         relative = str(path.relative_to(root))
@@ -355,7 +386,7 @@ def documentation(root):
             results.append({'path': relative, 'issues': [issue]})
             failures.append(issue)
             continue
-        text = path.read_text()
+        text = path.read_text(encoding='utf-8')
         kind = 'AGENTS.md' if relative == 'AGENTS.md' else 'skill' if path.name == 'SKILL.md' else 'doc'
         budget = config['budgets'][kind]
         issues = []
@@ -479,7 +510,7 @@ def parser():
     checkpoint = backups.add_parser('create')
     for name in ('owner', 'reason', 'release-when', 'review-on'):
         checkpoint.add_argument('--' + name, required=True)
-    if (SOURCE / 'waste_sessions.py').is_file():
+    if os.name != 'nt' and (SOURCE / 'waste_sessions.py').is_file():
         waste = commands.add_parser('waste').add_subparsers(dest='action', required=True)
         sessions = waste.add_parser('sessions')
         sessions.add_argument('--days', type=int, choices=range(1, 366), default=7)
@@ -564,11 +595,13 @@ def parser():
     search.add_argument('--days', type=int, choices=range(1, 366))
     search.add_argument('--reviews', action='store_true')
     show = t.add_parser('show'); show.add_argument('id')
+    t.add_parser('brief', help='Compact task status and next check').add_argument('id')
     for action in ('claim', 'done', 'release'):
         q = t.add_parser(action); q.add_argument('id'); q.add_argument('--owner', required=True)
         if action == 'release':
             q.add_argument('--reason', required=True)
     add.add_argument('--depends', action='append', metavar='TASK_ID')
+    add.add_argument('--acceptance', metavar='PLAN.json', help='Require a structured workflow review')
     flow = commands.add_parser('workflow').add_subparsers(dest='action', required=True)
     flow.add_parser('status').add_argument('id')
     storage = flow.add_parser('storage')
@@ -588,12 +621,20 @@ def parser():
     transfer.add_argument('id')
     for field in ('owner', 'to', 'summary'):
         transfer.add_argument('--' + field, required=True)
+    for action in ('draft', 'check-proof'):
+        evidence = flow.add_parser(action, help='Prepare or check strict evidence without submitting it')
+        evidence.add_argument('id')
+        evidence.add_argument('--owner', required=True)
+        evidence.add_argument('--environment', required=True)
+        if action == 'check-proof':
+            evidence.add_argument('--proof', metavar='PROOF.json', required=True)
     submit = flow.add_parser('submit')
     submit.add_argument('id')
     for field in ('owner', 'summary', 'checks', 'environment'):
         submit.add_argument('--' + field, required=True)
     submit.add_argument('--level', choices=work_cycle.EVIDENCE_LEVELS, required=True)
     submit.add_argument('--retain-ref')
+    submit.add_argument('--proof', metavar='PROOF.json', help='Per-criterion results for --acceptance')
     for action in ('accept', 'return'):
         review_packet = flow.add_parser(action)
         review_packet.add_argument('id')
@@ -791,10 +832,19 @@ def main(argv=None):
     if not argv and sys.stdin.isatty():
         argv = ['start']
     args = parser().parse_args(argv)
+    if os.name == 'nt':
+        try:
+            windows_pilot.check_command(args)
+        except (ValueError, OSError) as exc:
+            output({'error': str(exc) if isinstance(exc, ValueError) else type(exc).__name__, 'command': args.command})
+            return 1
     if args.command == 'hook':
         import harness_hooks  # reads hook JSON from stdin; always exits 0
         return harness_hooks.main()
     root = (args.project or Path.cwd()).resolve()
+    if os.name != 'nt' and (root / '.agentharbor/windows-pilot').exists():
+        output({'error': 'Windows pilot projects cannot be used with the Linux runtime', 'command': args.command})
+        return 1
     if args.command == 'githook':
         import secret_guard  # Git hook protocol: stderr messages and exit status only
         try:
@@ -803,10 +853,11 @@ def main(argv=None):
             print('AgentHarbor githook failed closed: ' + type(exc).__name__, file=sys.stderr)
             return 1
     if args.command == 'mcp':
-        import harness_hooks, mcp_server
-        if not (root / '.agentharbor').is_dir():
+        import mcp_server
+        if os.name != 'nt' and not (root / '.agentharbor').is_dir():
+            import harness_hooks
             root = harness_hooks.project_root(str(root)) or root
-        return mcp_server.serve(root)
+        return mcp_server.serve(root, getattr(sys.stdin, 'buffer', sys.stdin), sys.stdout)
     try:
         if args.command in ('setup', 'start'):
             try:

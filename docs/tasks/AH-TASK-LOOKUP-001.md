@@ -27,8 +27,8 @@ Historical benchmark results are preserved for their original source candidate.
 
 
 Exact runtime `ae645c3e24d8f3ac5b68865296ecac62bec20e1f` passed Tests
-`38506070869` (Python3.11-3.13), Systemd `38506070862` (ten cases), and Beginner
-walkthrough `38506070853`. Original artifact `11867168914` is retained privately;
+`[private ID omitted]` (Python3.11-3.13), Systemd `[private ID omitted]` (ten cases), and Beginner
+walkthrough `[private ID omitted]`. Original artifact `[private ID omitted]` is retained privately;
 report SHA256 `16ac208246d6b136bbefc8974a3fd2ff340b11566ad2881722d7a6fb89cec994`.
 Exact-source checker passed. Safe provenance:
 `docs/evidence/task-lookup-ci-20261014.json`. No installed runtime, tag or public

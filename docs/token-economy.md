@@ -8,6 +8,18 @@ coding-agent session, 13 requests each re-read a 40-67k-token context, so about
 No saving is claimed for any habit below; measure your own sessions
 ([context benchmark](context-benchmark.md), `usage report`).
 
+## Resume one task
+
+Use `tasks brief ID` or MCP `ah_task_brief` first. It reads one database
+snapshot and returns a short title, owner, blockers, review requirements,
+plan risk/count and the last packet's number, commit and decision when present.
+It omits proofs, review bodies and workspace paths. A hint is not approval.
+Follow up with `tasks show ID` for intent and criteria or `workflow status ID`
+for workspace and transfer details. Check actual source before acting.
+
+Usage and context summaries flag truncation beyond the most recent 5,000
+sessions. Session totals attributed to several tasks overlap.
+
 ## Habits
 
 - **Tool output can persist in context.** When retained, output may be sent

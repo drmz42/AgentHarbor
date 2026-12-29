@@ -1,0 +1,11 @@
+{
+  "action": "Publish a test marker on a retained local Git branch",
+  "destination": "Read receipt.txt through the coordinator's object store, then verify retention",
+  "boundary": "Only the temporary Git fixture. No network, remote or user data.",
+  "risk": "high",
+  "criteria": [
+    {"id":"stored","expected":"The receipt contains the requested marker","check":"git show from the coordinator","minimum":"effect-confirmed"},
+    {"id":"isolated","expected":"The original file stays unchanged","check":"Compare original bytes","minimum":"behavior-checked"},
+    {"id":"guard","expected":"Direct closure is refused","check":"Try tasks done and inspect status","minimum":"behavior-checked"}
+  ]
+}

@@ -10,7 +10,6 @@ cooperating AgentHarbor clients. External state and configuration stay unchanged
 """
 from contextlib import closing
 import hashlib
-import fcntl
 import time
 import json
 import os
@@ -43,6 +42,25 @@ def cli(project, *args):
     return result.returncode, json.loads(result.stdout or '{}')
 
 
+def check_copy(project, rows):
+    """Check the bounded CLI pages and the state finding, independent of host diagnostics."""
+    status, tasks = cli(project, 'tasks', 'list', '--all', '--limit', '100')
+    if (status != 0 or not isinstance(tasks, list) or len(tasks) != min(rows['tasks'], 100)
+            or any(not isinstance(t, dict) or not {'id', 'title', 'status'} <= t.keys() for t in tasks)):
+        raise ValueError('Restored task list differs from the checkpoint or failed')
+    status, history = cli(project, 'tasks', 'history', '--limit', '100')
+    if (status != 0 or not isinstance(history, list) or len(history) != min(rows['events'], 100)
+            or any(not isinstance(e, dict) or not {'seq', 'id', 'action'} <= e.keys() for e in history)):
+        raise ValueError('Restored event history differs from the checkpoint or failed')
+    status, doctor = cli(project, 'doctor')
+    findings = doctor.get('findings') if isinstance(doctor, dict) else None
+    if (status != 0 or not isinstance(findings, list)
+            or any(not isinstance(f, dict) for f in findings)
+            or [f.get('status') for f in findings if f.get('code') == 'state'] != ['ok']):
+        raise ValueError('Doctor could not confirm the restored database state')
+    return {'tasks_listed': len(tasks), 'history_listed': len(history), 'doctor_state': 'ok'}
+
+
 def restore_test(root, confined, identity):
     path, proof = checkpoint(root, confined, identity)
     with tempfile.TemporaryDirectory(prefix='agentharbor-restore-test-') as temp:
@@ -52,18 +70,9 @@ def restore_test(root, confined, identity):
         for name in ('state.sqlite3', 'config.json'):
             shutil.copyfile(path / name, state / name)
             os.chmod(state / name, 0o600)
-        status, tasks = cli(project, 'tasks', 'list', '--all', '--limit', '100')
-        if status != 0 or not isinstance(tasks, list):
-            raise ValueError('Restored copy is not usable by the CLI')
-        expected = proof['rows']['tasks']
-        if len(tasks) != min(expected, 100):
-            raise ValueError('Restored task count differs from the checkpoint')
-        status, history = cli(project, 'tasks', 'history', '--limit', '100')
-        status_doctor, doctor = cli(project, 'doctor')
-        if status != 0 or status_doctor != 0:
-            raise ValueError('Restored copy failed history or doctor')
-    return {'checkpoint': identity, 'restore_test': 'passed', 'tasks_listed': len(tasks),
-            'history_listed': len(history), 'rows': proof['rows'], 'throwaway_project_removed': True,
+        checks = check_copy(project, proof['rows'])
+    return {'checkpoint': identity, 'restore_test': 'passed', **checks,
+            'rows': proof['rows'], 'throwaway_project_removed': True,
             'active_project_changed': False}
 
 
@@ -96,9 +105,11 @@ def state_path(root, confined):
 def protected_state(path):
     counts = project_backup.inspect_database(path)
     protected = ('workspaces', 'artifacts', 'workspace_lifecycle', 'workspace_edit_scopes', 'cleanup_log', 'artifact_lifecycle',
-                 'review_packets', 'workflow_handoffs')
+                 'review_packets', 'workflow_handoffs', 'session_usage')
     reasons = [name for name in protected if counts.get(name, 0)]
     with closing(sqlite3.connect(path.as_uri() + '?mode=ro&immutable=1', uri=True, timeout=2)) as db:
+        if db.execute('PRAGMA application_id').fetchone()[0] != 0:
+            reasons.append('foreign or Windows pilot database')
         if db.execute("SELECT count(*) FROM tasks WHERE status='doing' OR status NOT IN ('open','doing','done')").fetchone()[0]:
             reasons.append('active or unknown task claims')
     return counts, reasons
@@ -122,6 +133,9 @@ def holders(root):
 
 
 def restore(root, confined, database, identity, owner, review=None):
+    if os.name == 'nt':
+        raise ValueError('Active checkpoint restore requires Linux')
+    import fcntl
     owner = (owner or '').strip()
     if not owner or len(owner) > 200 or any(c in owner for c in '\n\r'):
         raise ValueError('Bounded single-line owner is required')
@@ -198,7 +212,7 @@ def restore(root, confined, database, identity, owner, review=None):
         return {'restored': identity, 'pre_restore_checkpoint': Path(safety['created']).name,
                 'rows': proof['rows'], 'configuration_unchanged': True, 'database_inode_preserved': True,
                 'rollback': 'backup preview-restore then restore the retained pre-restore checkpoint',
-                'scope': 'schema-v1 task state without protected workspaces, artifacts or active claims'}
+                'scope': 'schema-v1 task state without protected workspaces, artifacts, session usage or active claims'}
     finally:
         os.close(descriptor)
 

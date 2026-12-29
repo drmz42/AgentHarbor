@@ -1,6 +1,5 @@
 """Per-user project setup, terminal launcher and disposable storage."""
 from contextlib import contextmanager
-import fcntl
 from itertools import islice
 import json
 import os
@@ -13,7 +12,9 @@ import sys
 import tempfile
 import time
 
-import platform_bridge
+if os.name != 'nt':
+    import fcntl
+    import platform_bridge
 
 CLIENTS = ('codex', 'claude', 'gemini', 'opencode')
 CLEANUP_MODES = ('off', 'manual', 'scheduled')

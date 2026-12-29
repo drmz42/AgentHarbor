@@ -11,12 +11,17 @@ import sys
 import os
 import selectors
 import time
+from acceptance import LEVELS
 
 PROTOCOLS = ('2025-06-18', '2025-03-26', '2024-11-05')
 SOURCE = Path(__file__).resolve().parent
 TIMEOUT = 60
 MAX_INPUT = 1024 * 1024
 MAX_OUTPUT = 60000
+WINDOWS_TOOLS = frozenset({
+    'ah_tasks_list', 'ah_task_show', 'ah_task_brief', 'ah_task_add', 'ah_task_unclaim',
+    'ah_task_claim', 'ah_task_review', 'ah_task_done', 'ah_task_history',
+})
 
 
 def s(description):
@@ -34,6 +39,8 @@ TOOLS = {
     'ah_tasks_list': ('List tasks (open/doing by default).',
                       {'limit': {'type': 'integer', 'minimum': 1, 'maximum': 100}, 'all': {'type': 'boolean'}}, [],
                       lambda a: ['tasks', 'list', '--limit', str(a.get('limit', 20))] + (['--all'] if a.get('all') else [])),
+    'ah_task_brief': ('Compact task routing, blocking IDs and latest review state. No proof or review text.',
+                      {'id': s('Task ID')}, ['id'], lambda a: ['tasks', 'brief', a['id']]),
     'ah_task_show': ('Show one task with intent (why/success) and review evidence.', {'id': s('Task ID')}, ['id'],
                      lambda a: ['cycle', 'show', a['id']]),
     'ah_task_add': ('Add a task. State why it matters and how success is checked.',
@@ -52,10 +59,14 @@ TOOLS = {
                       lambda a: ['tasks', 'claim', a['id'], '--owner', a['owner']]),
     'ah_task_review': ('Record review evidence (checks run, self or peer review) before done.',
                        {'id': s('Task ID'), 'owner': OWNER, 'checks': s('Checks run and their result'),
-                        'summary': s('What changed and residual risk'), 'reviewer': s('Reviewer; default self')},
+                        'summary': s('What changed and residual risk'), 'reviewer': s('Reviewer; default self'),
+                        'evidence_level': dict(s('Observed level. Pair with evidence_environment.'), enum=list(LEVELS)),
+                        'evidence_environment': dict(s('Test environment. Pair with evidence_level.'), maxLength=100)},
                        ['id', 'owner', 'checks', 'summary'],
                        lambda a: ['cycle', 'review', a['id'], '--owner', a['owner'], '--checks', a['checks'],
-                                  '--summary', a['summary'], '--reviewer', a.get('reviewer', 'self')]),
+                                  '--summary', a['summary'], '--reviewer', a.get('reviewer', 'self')]
+                       + (['--evidence-level', a['evidence_level'], '--evidence-environment', a['evidence_environment']]
+                          if 'evidence_level' in a else [])),
     'ah_task_done': ('Complete a claimed task after its acceptance checks passed.',
                      {'id': s('Task ID'), 'owner': OWNER}, ['id', 'owner'],
                      lambda a: ['tasks', 'done', a['id'], '--owner', a['owner']]),
@@ -156,14 +167,17 @@ def validate(name, arguments):
     for key in required:
         if key not in arguments:
             raise ValueError('Missing argument: ' + key)
+    if name == 'ah_task_review' and ('evidence_level' in arguments) != ('evidence_environment' in arguments):
+        raise ValueError('Supply evidence_level and evidence_environment together')
     for key, value in arguments.items():
         spec = properties.get(key)
         if spec is None:
-            raise ValueError('Unknown argument: ' + key)
+            raise ValueError('Unknown argument')
         kind = spec['type']
         if 'enum' in spec and value not in spec['enum']:
             raise ValueError('Invalid choice: ' + key)
-        if kind == 'string' and (not isinstance(value, str) or len(value) > 4000 or '\x00' in value):
+        if kind == 'string' and (not isinstance(value, str) or len(value) > spec.get('maxLength', 4000)
+                                 or '\x00' in value or (key == 'evidence_environment' and not value.strip())):
             raise ValueError('Invalid string: ' + key)
         if kind == 'integer' and (not isinstance(value, int) or isinstance(value, bool)
                                   or not spec['minimum'] <= value <= spec['maximum']):
@@ -179,14 +193,32 @@ def validate(name, arguments):
             raise ValueError('Invalid ' + key)
 
 
-def call(project, name, arguments):
-    validate(name, arguments)
-    argv = [sys.executable, '-B', str(SOURCE / 'agentharbor.py'), '--project', str(project), *TOOLS[name][3](arguments)]
-    process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
-    selector = selectors.DefaultSelector()
-    selector.register(process.stdout, selectors.EVENT_READ)
-    output = bytearray(); deadline = time.monotonic() + TIMEOUT
-    try:
+def enabled(name):
+    return isinstance(name, str) and name in TOOLS and (os.name != 'nt' or name in WINDOWS_TOOLS)
+
+
+def read_output(stream, deadline):
+    if os.name == 'nt':
+        # Windows select() cannot watch subprocess pipes. Only task CLI commands
+        # run here. A fixed-size read avoids unbounded communicate() buffering.
+        import threading
+        result = []
+        def consume():
+            try:
+                result.append(stream.read(MAX_OUTPUT + 1))
+            except OSError:
+                pass
+        reader = threading.Thread(target=consume, daemon=True)
+        reader.start()
+        reader.join(max(0, deadline - time.monotonic()))
+        if not result:
+            raise TimeoutError('No confirmed tool result; inspect state before retry')
+        if len(result[0]) > MAX_OUTPUT:
+            raise ValueError('Tool output exceeded budget; inspect state before retry')
+        return result[0]
+    output = bytearray()
+    with selectors.DefaultSelector() as selector:
+        selector.register(stream, selectors.EVENT_READ)
         while selector.get_map():
             remaining = deadline - time.monotonic()
             if remaining <= 0:
@@ -198,22 +230,36 @@ def call(project, name, arguments):
                 output.extend(data)
                 if len(output) > MAX_OUTPUT:
                     raise ValueError('Tool output exceeded budget; inspect state before retry')
+    return output
+
+
+def call(project, name, arguments):
+    if not enabled(name):
+        raise ValueError('Tool unavailable on this platform')
+    validate(name, arguments)
+    argv = [sys.executable, '-B', str(SOURCE / 'agentharbor.py'), '--project', str(project), *TOOLS[name][3](arguments)]
+    process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+    deadline = time.monotonic() + TIMEOUT
+    try:
+        output = read_output(process.stdout, deadline)
         code = process.wait(timeout=max(0.1, deadline - time.monotonic()))
         text = output.decode().strip() or json.dumps({'error': 'no output', 'exit_code': code})
         return {'content': [{'type': 'text', 'text': text}], 'isError': code != 0}
-    except (TimeoutError, subprocess.TimeoutExpired, ValueError) as exc:
-        return {'content': [{'type': 'text', 'text': json.dumps({'error': str(exc), 'outcome_unconfirmed': True})}], 'isError': True}
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        error = {'error': 'Tool timeout, output limit or I/O error. Inspect state before retry.',
+                 'outcome_unconfirmed': True}
+        return {'content': [{'type': 'text', 'text': json.dumps(error)}], 'isError': True}
     finally:
-        selector.close(); process.stdout.close()
         if process.poll() is None:
             process.kill(); process.wait(timeout=5)
+        process.stdout.close()
 
 
 def describe():
     return [{'name': name, 'description': description,
              'inputSchema': {'type': 'object', 'properties': properties, 'required': required,
                              'additionalProperties': False}}
-            for name, (description, properties, required, _) in TOOLS.items()]
+            for name, (description, properties, required, _) in TOOLS.items() if enabled(name)]
 
 
 def handle(project, message):
@@ -231,15 +277,17 @@ def handle(project, message):
         result = {'protocolVersion': requested if requested in PROTOCOLS else PROTOCOLS[0],
                   'capabilities': {'tools': {'listChanged': False}},
                   'serverInfo': {'name': 'agentharbor', 'version': version()},
-                  'instructions': 'Coordinate through AgentHarbor: claim a task, reserve edit scope, '
-                                  'record review evidence, then complete. Write a handoff before stopping.'}
+                  'instructions': ('Windows pilot. Claim a task, record observed evidence, then complete. '
+                                   'Use workflow CLI for structured acceptance.' if os.name == 'nt' else
+                                   'Coordinate through AgentHarbor: claim a task, reserve edit scope, '
+                                   'record review evidence, then complete. Write a handoff before stopping.')}
     elif method == 'ping':
         result = {}
     elif method == 'tools/list':
         result = {'tools': describe()}
     elif method == 'tools/call':
         name = params.get('name')
-        if not isinstance(name, str) or name not in TOOLS:
+        if not enabled(name):
             return {'jsonrpc': '2.0', 'id': ident, 'error': {'code': -32602, 'message': 'Unknown tool'}}
         try:
             result = call(project, name, params.get('arguments', {}))
@@ -255,6 +303,13 @@ def version():
     return agentharbor.VERSION
 
 
+def unique_fields(pairs):
+    value = dict(pairs)
+    if len(value) != len(pairs):
+        raise ValueError('Duplicate JSON field')
+    return value
+
+
 def serve(project, stdin=sys.stdin, stdout=sys.stdout):
     phase = 'new'
     while True:
@@ -262,15 +317,18 @@ def serve(project, stdin=sys.stdin, stdout=sys.stdout):
         if not line:
             break
         if len(line) > MAX_INPUT:
-            while line and not line.endswith('\n'):
+            while line and not line.endswith(b'\n' if isinstance(line, bytes) else '\n'):
                 line = stdin.readline(MAX_INPUT + 1)
             reply = {'jsonrpc': '2.0', 'id': None, 'error': {'code': -32600, 'message': 'Message too large'}}
         else:
             try:
-                message = json.loads(line)
+                text = line.decode('utf-8') if isinstance(line, bytes) else line
+                message = json.loads(text, object_pairs_hook=unique_fields)
+                # Reject unpaired UTF-16 surrogates before argv construction.
+                json.dumps(message, ensure_ascii=False, allow_nan=False).encode('utf-8')
                 if (isinstance(message, dict) and phase != 'ready'
                         and message.get('method') not in ('initialize', 'ping', 'notifications/initialized')
-                        and message.get('id') is not None):
+                        and isinstance(message.get('id'), (str, int))):
                     reply = {'jsonrpc': '2.0', 'id': message.get('id'), 'error': {'code': -32002, 'message': 'Initialization required'}}
                 else:
                     reply = handle(project, message) if isinstance(message, dict) else {
@@ -282,13 +340,14 @@ def serve(project, stdin=sys.stdin, stdout=sys.stdout):
                             reply = {'jsonrpc': '2.0', 'id': message['id'], 'error': {'code': -32600, 'message': 'Already initialized'}}
                         else:
                             phase = 'initializing'
-                    elif method == 'notifications/initialized' and 'id' not in message and phase == 'initializing':
+                    elif (method == 'notifications/initialized' and 'id' not in message and phase == 'initializing'
+                          and isinstance(message.get('params', {}), dict)):
                         phase = 'ready'
                     elif phase != 'ready' and method != 'ping' and reply and 'result' in reply:
                         reply = {'jsonrpc': '2.0', 'id': message.get('id'), 'error': {'code': -32002, 'message': 'Initialization required'}}
-            except ValueError:
+            except (ValueError, RecursionError):
                 reply = {'jsonrpc': '2.0', 'id': None, 'error': {'code': -32700, 'message': 'Parse error'}}
         if reply is not None:
-            stdout.write(json.dumps(reply, ensure_ascii=False) + '\n')
+            stdout.write(json.dumps(reply) + '\n')
             stdout.flush()
     return 0

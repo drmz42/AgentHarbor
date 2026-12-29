@@ -1,19 +1,19 @@
 {
   "schema": 1,
   "candidate": "9e2ca50226b169da885e50fc3895db3bea944047",
-  "repository": "drmz42/AgentHarbor",
+  "repository": "private-repository-omitted",
   "provenance": "Authenticated read-only workflow metadata and original zipped artifact; exact source/checker compatibility passed",
   "runs": {
-    "tests": 38495858801,
-    "systemd": 38495858886,
-    "beginner_walkthrough": 38495858803
+    "tests": null,
+    "systemd": null,
+    "beginner_walkthrough": null
   },
   "conclusions": {
     "tests": "success",
     "systemd": "success",
     "beginner_walkthrough": "success"
   },
-  "artifact_id": 11863637258,
+  "artifact_id": null,
   "archive_sha256": "a596d612d9b20464ac00f1613c88fb0f1f7c7a11307173adbb8a4d8fe1bfd013",
   "report_sha256": "bceb661c1f3ba54b44b9e02d5414512fd22406c08ef021243b1443f151a74385",
   "cases": [

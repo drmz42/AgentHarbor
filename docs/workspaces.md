@@ -1,6 +1,21 @@
 # Workspace retention and lock release
 
-Create isolated worktrees from a verified local ref:
+Completion checks up to 100 linked workspaces and 100 linked artifact
+contracts per task. Older or unrelated rows do not consume these quotas.
+Each lifecycle scan has a separate 32 MiB contract budget and three-second
+limit. Invalid or incomplete records and over-budget scans stop the action.
+Preserve the database for review if a limit is reached. A task brief is a
+routing hint and never authorizes disposal.
+
+Use `workflow take` for tasks with a structured acceptance plan, including
+after a direct claim. Manual creation and annotation cannot attach additional
+workspaces to such tasks. Submission, completion and clean release refuse
+hidden Git index entries (skip-worktree or assume-unchanged), Git directory
+overrides and incomplete index inspection (16 MiB or five seconds).
+Preserve local changes before reviewing these flags. Sparse worktrees can
+require manual review.
+
+For ordinary tasks create isolated worktrees from a verified local ref:
 
 ```sh
 agentharbor --project /path/to/project workspace create --path /path/to/new-workspace --owner agent-1 --base main --purpose 'Implement the assigned source and validation changes' --task AH-TASK-ID

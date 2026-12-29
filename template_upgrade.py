@@ -1,5 +1,4 @@
 """Reviewed template/default-config upgrades with private preserved originals."""
-import fcntl
 import hashlib
 import json
 import os
@@ -29,9 +28,13 @@ def validate_managed(managed):
             raise ValueError('Invalid template baseline')
 
 
+def private_directory(path):
+    return path.is_dir() and path.stat().st_uid == os.getuid() and not path.stat().st_mode & 0o077
+
+
 def baselines(root, confined):
     state = confined(root, '.agentharbor')
-    if not state.is_dir() or state.stat().st_uid != os.getuid() or state.stat().st_mode & 0o077:
+    if not private_directory(state):
         raise ValueError('Project state must be private and user-owned')
     journal = confined(root, '.agentharbor/init-journal.json')
     if journal.exists() and not confined(root, '.agentharbor/init-complete.json').is_file():
@@ -56,7 +59,7 @@ def baselines(root, confined):
 def pending(root, confined):
     parent = confined(root, '.agentharbor/upgrades')
     if parent.exists():
-        if not parent.is_dir() or parent.stat().st_uid != os.getuid() or parent.stat().st_mode & 0o077:
+        if not private_directory(parent):
             raise ValueError('Upgrade history must be private and user-owned')
         count = 0
         for entry in parent.iterdir():
@@ -71,7 +74,9 @@ def pending(root, confined):
             value = json.loads(init_recovery.bounded(receipt, private=True))
             plan_file = confined(root, '.agentharbor/upgrades/' + entry.name + '/plan.json')
             raw = init_recovery.bounded(plan_file, private=True)
-            if not isinstance(value, dict) or value.get('schema') != 1 or value.get('plan_sha256') != init_recovery.digest(encoded(json.loads(raw))):
+            identity = init_recovery.digest(encoded(json.loads(raw)))
+            if (not isinstance(value, dict) or value.get('schema') != 1
+                    or value.get('plan_sha256') != identity or entry.name != 'upgrade-' + identity):
                 raise ValueError('Upgrade history integrity changed; preserve for review')
 
 
@@ -133,8 +138,11 @@ def preview(root, source, confined, defaults, owner, reason):
     binding = {'schema': 1, 'root': str(root), 'entries': entries, 'config': config,
                'baseline_sha256': baseline_hash, 'managed_before': managed, 'owner': owner, 'reason': reason}
     validate_managed(managed_after(binding))
-    token = init_recovery.digest(encoded(binding))
-    return {'review': token, 'plan': binding, 'state_inspected': True,
+    # Bind approval to current SQLite bytes without duplicating an identical bundle
+    # each time a task changes. Keep existing bundle identities recoverable.
+    bundle_id = 'upgrade-' + init_recovery.digest(encoded(binding))
+    token = init_recovery.digest(encoded({'plan': binding, 'state': snapshot}))
+    return {'review': token, 'bundle_id': bundle_id, 'plan': binding, 'state_inspected': True,
             'database_replaced': False, 'note': 'Update only unchanged managed templates; preserve originals. Edited/unknown owner files receive private candidates. Fill only missing config defaults.'}
 
 
@@ -224,7 +232,7 @@ def recovery_preview(root, args, confined):
     if not re.fullmatch('upgrade-[a-f0-9]{64}', args.id):
         raise ValueError('Expected an exact upgrade bundle ID')
     bundle = confined(root, '.agentharbor/upgrades/' + args.id)
-    if not bundle.is_dir() or bundle.stat().st_uid != os.getuid() or bundle.stat().st_mode & 0o077:
+    if not private_directory(bundle):
         raise ValueError('Upgrade bundle must be private and user-owned')
     if confined(root, '.agentharbor/upgrades/' + args.id + '/complete.json').exists():
         raise ValueError('Upgrade is already complete; recovery refused')
@@ -272,65 +280,70 @@ def recovery_preview(root, args, confined):
     already = path.exists() and init_recovery.bounded(path, private=True) == baseline_bytes(bundle, plan)
     if old_hash != plan['baseline_sha256'] and not already:
         raise ValueError('Template baseline changed; recovery refused')
-    init_recovery.state_snapshot(root, confined)
-    binding = {'bundle': args.id, 'plan': init_recovery.digest(raw_plan), 'current': snapshots,
+    snapshot = init_recovery.state_snapshot(root, confined)
+    binding = {'state': snapshot, 'bundle': args.id, 'plan': init_recovery.digest(raw_plan), 'current': snapshots,
                'config': config, 'baseline': old_hash, 'owner': args.owner, 'reason': args.reason}
     return {'review': init_recovery.digest(encoded(binding)), 'bundle': bundle,
             'plan': plan, 'current': snapshots, 'database_replaced': False}
 
 
 def execute(root, args, source, confined, defaults):
+    import fcntl
     descriptor = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
     try:
         fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        if args.action in ('preview-recover', 'recover'):
-            result = recovery_preview(root, args, confined)
-            if args.action == 'preview-recover':
-                return {'review': result['review'], 'bundle': args.id, 'current': result['current'], 'database_replaced': False}
-            if args.review != result['review']:
-                raise ValueError('Upgrade recovery preview is stale; preview again')
-            install_plan(root, result['bundle'], result['plan'], confined, resume=True)
-            return {'recovered': True, 'bundle': args.id, 'database_replaced': False}
-        result = preview(root, source, confined, defaults, args.owner, args.reason)
-        if args.action == 'preview':
-            return result
-        if result['review'] != args.review:
-            raise ValueError('Upgrade preview is stale; preview again')
-        plan = result['plan']
-        if all(e['action'] == 'keep' for e in plan['entries']) and plan['config']['action'] == 'keep':
-            return {'upgraded': False, 'already_current': True, 'database_replaced': False}
-        parent = confined(root, '.agentharbor/upgrades')
-        parent.mkdir(mode=0o700, exist_ok=True)
-        bundle = parent / ('upgrade-' + args.review)
-        if bundle.exists():
-            return {'upgraded': False, 'already_complete': True, 'bundle': str(bundle), 'database_replaced': False}
-        bundle.mkdir(mode=0o700)
-        # Retain all originals and verified new inputs before changing project files.
-        for entry in plan['entries']:
-            raw = init_recovery.bounded(confined(source, 'templates/' + entry['path']))
-            if init_recovery.digest(raw) != entry['after']:
-                raise ValueError('Template source changed during staging')
-            init_recovery.write_new(bundle / 'templates' / entry['path'], raw, private=True)
-            original = current(confined(root, entry['path']))
-            if (init_recovery.digest(original) if original is not None else None) != entry['before']:
-                raise ValueError('Project file changed during staging')
-            if original is not None:
-                init_recovery.write_new(bundle / 'originals' / entry['path'], original, private=True)
-        config = init_recovery.bounded(confined(root, '.agentharbor/config.json'))
-        if init_recovery.digest(config) != plan['config']['before']:
-            raise ValueError('Configuration changed during staging')
-        new_value = merge_defaults(json.loads(config), defaults)
-        new_config = encoded(new_value) if new_value != json.loads(config) else config
-        if init_recovery.digest(new_config) != plan['config']['after']:
-            raise ValueError('Configuration defaults changed during staging')
-        init_recovery.write_new(bundle / 'config-before.json', config, private=True)
-        init_recovery.write_new(bundle / 'config-after.json', new_config, private=True)
-        init_recovery.write_new(bundle / 'plan.json', encoded(plan), private=True)
-        install_plan(root, bundle, plan, confined)
-        return {'upgraded': True, 'bundle': str(bundle), 'database_replaced': False,
-                'updated': [e['path'] for e in plan['entries'] if e['action'] in ('create', 'update-owned')],
-                'merge_candidates': [e['path'] for e in plan['entries'] if e['action'] == 'candidate-only'],
-                'configuration_changed': plan['config']['action'] != 'keep',
-                'retention': 'Preserved originals and candidates; no automatic history deletion.'}
+        return _execute_locked(root, args, source, confined, defaults)
     finally:
         os.close(descriptor)
+
+
+def _execute_locked(root, args, source, confined, defaults):
+    if args.action in ('preview-recover', 'recover'):
+        result = recovery_preview(root, args, confined)
+        if args.action == 'preview-recover':
+            return {'review': result['review'], 'bundle': args.id, 'current': result['current'], 'database_replaced': False}
+        if args.review != result['review']:
+            raise ValueError('Upgrade recovery preview is stale; preview again')
+        install_plan(root, result['bundle'], result['plan'], confined, resume=True)
+        return {'recovered': True, 'bundle': args.id, 'database_replaced': False}
+    result = preview(root, source, confined, defaults, args.owner, args.reason)
+    if args.action == 'preview':
+        return result
+    if result['review'] != args.review:
+        raise ValueError('Upgrade preview is stale; preview again')
+    plan = result['plan']
+    if all(e['action'] == 'keep' for e in plan['entries']) and plan['config']['action'] == 'keep':
+        return {'upgraded': False, 'already_current': True, 'database_replaced': False}
+    parent = confined(root, '.agentharbor/upgrades')
+    parent.mkdir(mode=0o700, exist_ok=True)
+    bundle = parent / result['bundle_id']
+    if bundle.exists():
+        return {'upgraded': False, 'already_complete': True, 'bundle': str(bundle), 'database_replaced': False}
+    bundle.mkdir(mode=0o700)
+    # Retain all originals and verified new inputs before changing project files.
+    for entry in plan['entries']:
+        raw = init_recovery.bounded(confined(source, 'templates/' + entry['path']))
+        if init_recovery.digest(raw) != entry['after']:
+            raise ValueError('Template source changed during staging')
+        init_recovery.write_new(bundle / 'templates' / entry['path'], raw, private=True)
+        original = current(confined(root, entry['path']))
+        if (init_recovery.digest(original) if original is not None else None) != entry['before']:
+            raise ValueError('Project file changed during staging')
+        if original is not None:
+            init_recovery.write_new(bundle / 'originals' / entry['path'], original, private=True)
+    config = init_recovery.bounded(confined(root, '.agentharbor/config.json'))
+    if init_recovery.digest(config) != plan['config']['before']:
+        raise ValueError('Configuration changed during staging')
+    new_value = merge_defaults(json.loads(config), defaults)
+    new_config = encoded(new_value) if new_value != json.loads(config) else config
+    if init_recovery.digest(new_config) != plan['config']['after']:
+        raise ValueError('Configuration defaults changed during staging')
+    init_recovery.write_new(bundle / 'config-before.json', config, private=True)
+    init_recovery.write_new(bundle / 'config-after.json', new_config, private=True)
+    init_recovery.write_new(bundle / 'plan.json', encoded(plan), private=True)
+    install_plan(root, bundle, plan, confined)
+    return {'upgraded': True, 'bundle': str(bundle), 'database_replaced': False,
+            'updated': [e['path'] for e in plan['entries'] if e['action'] in ('create', 'update-owned')],
+            'merge_candidates': [e['path'] for e in plan['entries'] if e['action'] == 'candidate-only'],
+            'configuration_changed': plan['config']['action'] != 'keep',
+            'retention': 'Preserved originals and candidates; no automatic history deletion.'}

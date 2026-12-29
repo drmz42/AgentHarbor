@@ -2,9 +2,9 @@
   "schema": 1,
   "candidate": "517bb156dac88c3987afa8e52a2acb5d3c2f5bd6",
   "runs": {
-    "tests": 38497923038,
-    "systemd": 38497922992,
-    "beginner_walkthrough": 38497923041
+    "tests": null,
+    "systemd": null,
+    "beginner_walkthrough": null
   },
   "conclusions": {
     "tests": "success",
@@ -12,7 +12,7 @@
     "beginner_walkthrough": "success"
   },
   "native_tests": 329,
-  "artifact_id": 11864439056,
+  "artifact_id": null,
   "archive_sha256": "2b55ac1072e37564d073f50db72c8c0f1cc46bea0dccca87434a15b5af37adc0",
   "report_sha256": "3478cf0b59c1c659b151fa820c0b336bfd8c39b0440098ab166f3339bd168df4",
   "provenance": "Authenticated read-only workflow metadata and original zipped artifact retained privately; exact-source ten-case compatibility checker passed",

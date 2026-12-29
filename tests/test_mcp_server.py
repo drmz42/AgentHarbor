@@ -1,6 +1,7 @@
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -29,7 +30,7 @@ class McpServerTests(unittest.TestCase):
                         {'jsonrpc': '2.0', 'method': 'notifications/initialized'}, *messages)
         lines = ''.join(json.dumps(m) + '\n' if isinstance(m, dict) else m for m in messages)
         result = subprocess.run([sys.executable, str(ah.SOURCE / 'agentharbor.py'), '--project', str(self.root),
-                                 'mcp', 'serve'], input=lines, text=True, capture_output=True, timeout=60)
+                                 'mcp', 'serve'], input=lines, encoding='utf-8', capture_output=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stderr)
         replies = [json.loads(line) for line in result.stdout.splitlines()]
         return replies[1:] if automatic else replies
@@ -96,6 +97,53 @@ class McpServerTests(unittest.TestCase):
         shown = json.loads(replies[3]['result']['content'][0]['text'])
         self.assertEqual((shown['status'], shown['why'], shown['reviews'][0]['checks']), ('done', 'Crash', 'tests pass'))
 
+    def test_evidence_pair_enforces_policy_through_stdio(self):
+        config = self.root / '.agentharbor/config.json'
+        config.write_text(json.dumps(json.loads(config.read_text()) |
+                                     {'cycle': {'minimum_evidence_level': 'flow-checked'}}))
+        added = self.session(self.tool(1, 'ah_task_add', {'title': 'Синтетический пример'}))
+        claim = {'id': json.loads(added[0]['result']['content'][0]['text'])['id'], 'owner': 'tester'}
+        review = claim | {'checks': 'observed readback', 'summary': 'fixture only'}
+        level = {'evidence_level': 'flow-checked'}
+        environment = {'evidence_environment': 'Учебная среда'}
+        for extra in (level, environment, level | {'evidence_environment': ' '},
+                      level | {'evidence_environment': 'x' * 101}, environment | {'evidence_level': 'unknown'}):
+            with self.assertRaises(ValueError):
+                mcp_server.validate('ah_task_review', review | extra)
+        replies = self.session(self.tool(1, 'ah_task_claim', claim),
+                               self.tool(2, 'ah_task_review', review | level),
+                               self.tool(3, 'ah_task_done', claim),
+                               self.tool(4, 'ah_task_review', review | level | environment),
+                               self.tool(5, 'ah_task_done', claim))
+        self.assertEqual([r['result']['isError'] for r in replies], [False, True, True, False, False])
+        saved = json.loads(replies[3]['result']['content'][0]['text'])['reviews']
+        self.assertEqual(len(saved), 1)
+        self.assertEqual(saved[0]['evidence_environment'], environment['evidence_environment'])
+
+    def test_bad_lines_preserve_next_request(self):
+        result = subprocess.run([sys.executable, '-B', str(ah.SOURCE / 'agentharbor.py'),
+                                 '--project', str(self.root), 'mcp', 'serve'],
+                                input=b'[' * 11000 + b'0' + b']' * 11000 +
+                                b'\n{"x":1,"x":2}\n"\\ud800"\n\xff\n{"method":"ping","jsonrpc":"2.0","id":1}\n',
+                                capture_output=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        replies = [json.loads(line) for line in result.stdout.splitlines()]
+        self.assertEqual([reply['error']['code'] for reply in replies[:-1]], [-32600, -32700, -32700, -32700])
+        self.assertEqual(replies[-1]['result'], {})
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows pilot transport')
+    def test_windows_tools_are_restricted_in_listing_and_dispatch(self):
+        replies = self.session({'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list'},
+                               self.tool(2, 'ah_workspace_create', {}), self.tool(3, 'ah_gate_check', {}))
+        self.assertEqual({item['name'] for item in replies[0]['result']['tools']}, mcp_server.WINDOWS_TOOLS)
+        self.assertTrue(all(reply['error']['code'] == -32602 for reply in replies[1:]))
+        with self.assertRaises(ValueError):
+            mcp_server.call(self.root, 'ah_updates', {})
+        direct = subprocess.run([sys.executable, '-B', str(ah.SOURCE / 'agentharbor.py'), 'mcp', 'serve'],
+                                cwd=self.root, input=b'', capture_output=True, timeout=20)
+        self.assertEqual(direct.returncode, 1)
+        self.assertIn('--project', json.loads(direct.stdout)['error'])
+
     def test_arguments_are_validated_before_any_process(self):
         cases = [('ah_task_claim', {'id': '--all', 'owner': 'x'}), ('ah_task_claim', {'id': 'A'}),
                  ('ah_tasks_list', {'limit': 1000}), ('ah_tasks_list', {'limit': True}),
@@ -122,14 +170,13 @@ class McpServerTests(unittest.TestCase):
         samples = [('import time;time.sleep(2)', {'TIMEOUT': 0.05}),
                    ('print("x" * 100000)', {'MAX_OUTPUT': 100})]
         for body, limits in samples:
-            tools = {'fixture': ('bounded fixture', {}, [], lambda arguments: ['-c', body])}
             # Real Python subprocess; argv's project/CLI prefix is replaced only for this fixture.
             original = mcp_server.subprocess.Popen
             def launch(argv, **kwargs):
                 return original([sys.executable, '-c', body], **kwargs)
-            with patch.dict(mcp_server.TOOLS, tools), patch.multiple(mcp_server, **limits), \
+            with patch.multiple(mcp_server, **limits), \
                  patch.object(mcp_server.subprocess, 'Popen', side_effect=launch):
-                result = mcp_server.call(self.root, 'fixture', {})
+                result = mcp_server.call(self.root, 'ah_tasks_list', {})
             self.assertTrue(result['isError'])
             self.assertTrue(json.loads(result['content'][0]['text'])['outcome_unconfirmed'])
 

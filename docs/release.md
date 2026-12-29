@@ -1,5 +1,24 @@
 # Release verification · Проверка релиза
 
+## Local rc.5 checks
+
+For Windows run `python -X utf8 -B tests/verify_windows.py -v` in the
+source folder. On Linux retain **all** discovery and walkthrough checks
+below. From a clean Git checkout, also run the exact historical upgrade
+proof in a new temporary directory and check the resulting report.
+
+```sh
+proof=$(mktemp -d)
+python3 -B tests/release_upgrade.py --output "$proof/upgrade.json"
+python3 -B tests/check_release_upgrade_report.py --report "$proof/upgrade.json" --candidate "$(git rev-parse HEAD)"
+```
+
+These commands require the pinned fixture. Use an explicitly authorized
+disposable environment for separate kernel and systemd acceptance. The
+local archive contains no Git history. For its own checksums run
+`python -B verify_package.py` from the extracted package root. The SHA256SUMS
+example below refers to a separate upstream release checkout.
+
 ## English
 
 Verify the checksum shipped alongside the archive. Unpack it and try the

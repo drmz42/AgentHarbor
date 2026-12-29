@@ -22,7 +22,8 @@ hashes/actions, never configuration values. No database schema migration or
 active-state restore is performed; the database is not written or replaced.
 
 A review token binds source bytes, affected current files, configuration,
-baseline and owner/reason. It is cooperative review metadata, not authenticated
+baseline, database bytes and owner/reason. The recovery review also binds the
+database observed at recovery preview. A task edit requires a fresh review. It is cooperative review metadata, not authenticated
 permission. Apply locks the project directory against other cooperating
 initializers/upgraders. Other editors must follow the project's scope rules;
 the lock is not a sandbox against uncooperative edits. Targets are rechecked
@@ -31,7 +32,7 @@ is not one atomic filesystem transaction.
 
 Before switching any project file, apply stores the plan, every original and
 new template, and old/new configuration under the private retained
-`.agentharbor/upgrades/upgrade-TOKEN/` bundle. Original/configuration copies are
+`.agentharbor/upgrades/upgrade-HASH/` bundle. Original/configuration copies are
 read back and checksummed before writes. Files are never deleted; originals
 are retained, and template permissions are preserved. Matching/no-op projects
 create no history; repeated candidate-only preparation reuses its completed
@@ -40,11 +41,13 @@ bundle. History is not pruned automatically. Review retention separately.
 ## Interrupted upgrade
 
 Normal upgrades stop at any pending/unknown history. If a complete staged plan
-exists but lacks its completion receipt, use the exact bundle ID:
+exists but lacks its completion receipt, use the exact bundle ID from the
+preview's `bundle_id` field or the private directory name. It is distinct from
+the review token. Existing bundles keep their original IDs.
 
 ```sh
-agentharbor --project /path/to/project upgrade preview-recover upgrade-TOKEN --owner agent-1 --reason 'Inspected interrupted upgrade'
-agentharbor --project /path/to/project upgrade recover upgrade-TOKEN --owner agent-1 --reason 'Inspected interrupted upgrade' --review RECOVERY_TOKEN
+agentharbor --project /path/to/project upgrade preview-recover upgrade-HASH --owner agent-1 --reason 'Inspected interrupted upgrade'
+agentharbor --project /path/to/project upgrade recover upgrade-HASH --owner agent-1 --reason 'Inspected interrupted upgrade' --review RECOVERY_TOKEN
 ```
 
 The recorded cooperative owner must match. Preview verifies the retained plan,

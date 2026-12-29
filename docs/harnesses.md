@@ -5,12 +5,18 @@ Every adapter runs the same CLI transactions, so rules live in one tested place.
 
 ## MCP server
 
+[Windows pilot](windows-pilot.md) exposes the task subset over stdio only.
+Pass `evidence_level` and `evidence_environment` together to `ah_task_review`.
+Use the CLI for structured plans, proof and decisions. No plugin or client
+configuration is installed automatically. Examples below target Linux.
+Validate the executable path and tool list in the actual client before use.
+
 `agentharbor --project PROJECT mcp serve` is a local stdio MCP server (JSON-RPC,
 protocol 2025-06-18 with 2025-03-26/2024-11-05 fallback). No network listener.
 If PROJECT is a workspace rather than the coordinator project, the project is
 found through Git's common directory.
 
-Tools: `ah_doctor`, `ah_tasks_list`, `ah_task_show`, `ah_task_add`,
+Tools: `ah_task_brief`, `ah_doctor`, `ah_tasks_list`, `ah_task_show`, `ah_task_add`,
 `ah_task_claim`, `ah_task_review`, `ah_task_done`, `ah_task_history`,
 `ah_spec_create`, `ah_incident_open`, `ah_incident_close`, `ah_workspace_list`,
 `ah_workspace_create`, `ah_workspace_status`, `ah_workspace_preflight`,
@@ -84,7 +90,7 @@ fails open with a stderr note, because the CLI remains the authority. This packa
 hooks, and can use the AgentHarbor CLI, MCP, instructions and Git hooks
 independently.
 
-The stdio transport bounds each input line at 1 MiB characters and tool output
+The stdio transport bounds each input line at 1 MiB of UTF-8 and tool output
 at 60000 bytes, with a 60-second tool deadline. Oversized messages are drained
 without an unbounded read. Initialization and its completion notification precede
 tool execution. See the official [stdio contract](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports)

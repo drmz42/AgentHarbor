@@ -20,9 +20,10 @@ class WorkflowTests(unittest.TestCase):
         base = Path(temp.name)
         self.root = base / 'repo'
         self.root.mkdir()
-        environment = patch.dict(os.environ, {'XDG_STATE_HOME': str(base / 'state')})
-        environment.start()
-        self.addCleanup(environment.stop)
+        if os.name != 'nt':  # Windows pilot worktrees are siblings of the disposable project.
+            environment = patch.dict(os.environ, {'XDG_STATE_HOME': str(base / 'state')})
+            environment.start()
+            self.addCleanup(environment.stop)
         self.git(self.root, 'init', '-q', '-b', 'main')
         self.git(self.root, 'config', 'user.name', 'Fixture')
         self.git(self.root, 'config', 'user.email', 'fixture@example.invalid')
@@ -50,6 +51,8 @@ class WorkflowTests(unittest.TestCase):
         task_id = self.task
         initial = self.ok('workflow', 'take', task_id, '--owner', 'worker-a')
         target = Path(initial['workspace'])
+        self.assertEqual(self.call('workflow', 'draft', task_id, '--owner', 'worker-a',
+                                   '--environment', 'local')[0], 1)
         self.assertEqual(self.ok('workflow', 'take', task_id, '--owner', 'worker-a')['workspace'], str(target))
         self.assertEqual(self.call('workflow', 'take', task_id, '--owner', 'wrong-owner')[0], 1)
         self.ok('workflow', 'transfer', task_id, '--owner', 'worker-a', '--to', 'worker-b', '--summary', 'Ready for integration')

@@ -4,7 +4,24 @@
 
 Tasks, workspaces, documentation and safe maintenance for AI coding agents on shared servers.
 
-**Release candidate 0.2.0-rc.4.** This is a development foundation, not a complete VPS management platform. Python 3.11+ and Git are required; Linux is the initial target. No third-party Python packages, root privileges, daemon installation or network exposure are required. Optional guarded jobs additionally require systemd 254+, a reachable user manager and functioning cgroup v2 CPU/memory/PID controllers.
+**Release candidate 0.2.0-rc.5.** This is a development foundation, not a complete VPS management platform. Python 3.11+ and Git are required; Linux is the initial target. No third-party Python packages, root privileges, daemon installation or network exposure are required. Optional guarded jobs additionally require systemd 254+, a reachable user manager and functioning cgroup v2 CPU/memory/PID controllers.
+
+## Try the local candidate
+
+Source snapshot 131e3eec81d4347e708d70ea8e9039975037c567 (rc.4), local
+candidate rc.5. This build has no publication or production approval.
+Run `python3 -B tests/test_acceptance.py` from this directory to exercise
+Git isolation, rejection, transfer and acceptance in a temporary repository.
+For the [limited Windows pilot](docs/windows-pilot.md) run
+`python -X utf8 -B tests/test_acceptance.py` instead.
+
+Use `tasks brief ID` for a compact handoff. Run
+`python -X utf8 -B tests/verify_windows.py -v` for the Windows test matrix.
+
+Use [AstraBooster acceptance](docs/acceptance.md) for multi-step outcomes.
+Add `--acceptance .agentharbor/plan.json` to `tasks add`, then use
+`workflow submit --proof .agentharbor/proof.json` and a separate
+`workflow accept`. See the [example plan](examples/acceptance.json).
 
 ## Create your first task in 10 minutes
 
@@ -134,7 +151,7 @@ Codex, Gemini CLI and other MCP clients use `agentharbor mcp serve`; see [harnes
 
 ## Boundaries
 
-All commands emit JSON. Owners and locks coordinate cooperative workers sharing a Unix account; they are not authentication or security isolation. AgentHarbor opens the client you install. The client handles its model and account.
+Task commands emit JSON. Wizards, interactive launchers, hooks and MCP have their own interfaces. Owners and locks coordinate cooperative workers sharing a Unix account; they are not authentication or security isolation. AgentHarbor opens the client you install. The client handles its model and account.
 
 Cleanup discovery is report-only; opt-in guarded cleanup moves only owner-reviewed, fingerprint-bound reproducible artifacts into restorable private trash (see [cleanup](docs/cleanup.md)). The existing `resources` command remains an advisory host snapshot. Opt-in `guard run` creates a limited transient user service for its own command; systemd/kernel limits may terminate that enrolled workload on timeout or memory exhaustion. It does not stop unrelated processes, change existing services, install a daemon or enable lingering. Inventory does not recursively read user files, service configuration, logs, credentials or remote hosts. Service names and hardware metadata may still be private; review reports before sharing them.
 
@@ -152,7 +169,7 @@ python3 -B -m unittest discover -s tests -v
 
 Tests use disposable repositories and project state. The GitHub Actions workflow runs them on Python 3.11, 3.12 and 3.13.
 
-Four real kernel stress scenarios passed in digest-pinned Docker fixtures; see [acceptance evidence](docs/evidence/README.md).
+Historically, four kernel stress scenarios passed in digest-pinned Docker fixtures; see [acceptance evidence](docs/evidence/README.md).
 
 The `Systemd acceptance` workflow exercises the guarded-job path on a disposable
 Ubuntu runner. Historical source-bound results are indexed in the evidence
@@ -163,7 +180,9 @@ without needing private Git history; see [installation](docs/installation.md).
 
 ## License
 
-Apache-2.0; see LICENSE. Existing project-specific scripts and private data are not bundled.
+AgentHarbor core uses Apache-2.0. See [LICENSE](LICENSE) and the
+[distribution notes](DISTRIBUTION.md) for the bundled MIT AstraBooster
+instructions and the original plugin metadata.
 
 Existing project with its own instructions? See [reviewed onboarding](docs/onboarding.md).
 

@@ -53,6 +53,35 @@ def load_token(root, confined):
     return token
 
 
+def annotate_page(db, rows):
+    """Only routing metadata. No worktree paths, review text, plan or proof."""
+    if not rows:
+        return
+    by_id = {item['id']: item for item in rows}
+    ids = list(by_id)
+    placeholders = ','.join('?' for _ in ids)
+    tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if 'task_dependencies' in tables:
+        for task, count in db.execute(
+                f'SELECT d.id,count(*) FROM task_dependencies d JOIN tasks t ON t.id=d.depends_on '
+                f"WHERE d.id IN ({placeholders}) AND t.status!='done' GROUP BY d.id", ids):
+            by_id[task]['blocked_by'] = count
+    if 'acceptance_contracts' in tables:
+        for (task,) in db.execute(f'SELECT id FROM acceptance_contracts WHERE id IN ({placeholders})', ids):
+            by_id[task]['workflow'] = 'required'
+    if 'workspace_lifecycle' in tables:
+        for (raw,) in db.execute('SELECT contract FROM workspace_lifecycle LIMIT 1001'):
+            contract = json.loads(raw)
+            if contract.get('workflow') and contract.get('task_id') in by_id:
+                by_id[contract['task_id']]['workflow'] = 'required'
+    if 'review_packets' in tables:
+        for task, decision in db.execute(
+                f'SELECT task_id,decision FROM review_packets WHERE seq IN '
+                f'(SELECT max(seq) FROM review_packets WHERE task_id IN ({placeholders}) GROUP BY task_id)', ids):
+            if decision in ('returned', 'pending', 'accepted'):
+                by_id[task]['workflow'] = decision
+
+
 def task_page(root, query, token, database):
     if len(query) > 4096:
         raise ValueError('Query exceeds budget')
@@ -97,9 +126,11 @@ def task_page(root, query, token, database):
         deadline = time.monotonic() + 2
         db.set_progress_handler(lambda: int(time.monotonic() > deadline), 1000)
         db.create_function('casefold', 1, lambda text: text.casefold(), deterministic=True)
+        db.execute('BEGIN')
         clause = ' WHERE ' + ' AND '.join(where) if where else ''
         rows = [dict(row) for row in db.execute('SELECT * FROM tasks' + clause + ' ORDER BY created,id LIMIT ?',
                                               [*arguments, limit + 1])]
+        annotate_page(db, rows[:limit])
     more = len(rows) > limit
     items = rows[:limit]
     next_cursor = None
@@ -147,7 +178,7 @@ def make_server(root, port, confined, database, tasks, *, project_sessions=False
     token = load_token(root, confined)
     nonce = secrets.token_hex(16)
     reports = project_sessions and reports_installed()
-    template = Path(__file__).with_name('web_ui.html').read_text()
+    template = Path(__file__).with_name('web_ui.html').read_text(encoding='utf-8')
     ui = template.replace('__NONCE__', nonce).replace('__REPORTS__', str(reports).lower()).encode()
 
     class Handler(BaseHTTPRequestHandler):
@@ -181,8 +212,8 @@ def make_server(root, port, confined, database, tasks, *, project_sessions=False
             if self.headers.get_all('Host', []) != [expected_host]:
                 self.send(403, {'error': 'Use the exact loopback URL printed by web serve'})
                 return False
-            origin = self.headers.get('Origin')
-            if origin is not None and origin != 'http://' + expected_host:
+            origins = self.headers.get_all('Origin', [])
+            if origins and origins != ['http://' + expected_host]:
                 self.send(403, {'error': 'Cross-origin requests are refused'})
                 return False
             if authenticated:
@@ -232,18 +263,24 @@ def make_server(root, port, confined, database, tasks, *, project_sessions=False
             if self.path != '/api/tasks':
                 self.send(404, {'error': 'Unknown route'})
                 return
-            if self.headers.get('Transfer-Encoding') or self.headers.get_all('Content-Type', []) != ['application/json']:
+            if self.headers.get_all('Transfer-Encoding') or self.headers.get_all('Content-Type', []) != ['application/json']:
                 self.send(400, {'error': 'Expected fixed-length JSON'})
                 return
             try:
                 lengths = self.headers.get_all('Content-Length', [])
                 if len(lengths) != 1 or not lengths[0].isdigit() or not 1 <= int(lengths[0]) <= 8192:
                     raise ValueError('Request must contain at most 8192 bytes')
-                body = json.loads(self.rfile.read(int(lengths[0])))
+                raw = self.rfile.read(int(lengths[0]))
+                if len(raw) != int(lengths[0]):
+                    raise ValueError('Incomplete request')
+                body = json.loads(raw.decode('utf-8'))
                 if not isinstance(body, dict) or body.get('action') not in ('add', 'claim', 'done'):
                     raise ValueError('Expected add, claim or done')
-                fields = ('title',) if body['action'] == 'add' else ('id', 'owner')
-                if set(body) != {'action', *fields} or any(not isinstance(body.get(name), str) or len(body[name]) > 500 for name in fields):
+                fields = {'title'} if body['action'] == 'add' else {'id', 'owner'}
+                optional = {'why', 'success'} if body['action'] == 'add' else set()
+                if (not fields <= body.keys() or body.keys() - {'action'} - fields - optional
+                        or any(not isinstance(body[key], str) or len(body[key]) > 500
+                               for key in body.keys() - {'action'})):
                     raise ValueError('Invalid task fields')
                 self.send(200, tasks(root, argparse.Namespace(**body)))
             except (ValueError, RecursionError):

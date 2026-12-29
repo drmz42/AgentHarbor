@@ -39,7 +39,10 @@ article,li,code,p {overflow-wrap:anywhere}
 #message {margin:10px 0; color:#125c59}
 #message[data-error=true] {color:#9d2020}
 #tasks {margin:14px 0}
-#owner {width:100%}
+#owner, #intent {width:100%}
+#intent summary {color:#125c59; cursor:pointer; font-size:14px}
+#intent label {margin-top:8px}
+.route {color:#854409; font-weight:600}
 #pages {justify-content:space-between}
 nav {margin-bottom:14px}
 nav button[aria-pressed=false] {background:white; color:#125c59}
@@ -85,6 +88,11 @@ nav button[aria-pressed=false] {background:white; color:#125c59}
       <form id="add">
         <label><span data-ru="Новая задача">New task</span><input id="title" required maxlength="500"></label>
         <button data-ru="Добавить">Add task</button>
+        <details id="intent">
+          <summary data-ru="Цель и критерий готовности">Purpose and success criterion</summary>
+          <label><span data-ru="Зачем нужна задача">Why it matters</span><input id="why" maxlength="500"></label>
+          <label><span data-ru="Как проверить результат">How to verify the result</span><input id="success" maxlength="500"></label>
+        </details>
       </form>
       <form id="filter">
         <label><span data-ru="Статус">Status</span>
@@ -190,7 +198,18 @@ function renderTasks() {
     details.append(element('h3', task.title), element('div',
       [task.id, labels[task.status], task.owner].filter(Boolean).join(' · '), 'meta'));
     item.append(details);
-    if (task.status !== 'done') {
+    if (task.blocked_by) {
+      details.append(element('p', translate('Waiting for tasks · ', 'Ожидает задач · ') + task.blocked_by, 'route'));
+    } else if (task.workflow) {
+      const stages = {
+        required:translate('Worktree review required','Нужна приёмка рабочей копии'),
+        pending:translate('Awaiting review','На проверке'),
+        returned:translate('Changes requested','На доработке'),
+        accepted:translate('Accepted','Принято')
+      };
+      details.append(element('p', stages[task.workflow], 'route'));
+      if (task.status !== 'done') details.append(element('code', 'workflow status ' + task.id));
+    } else if (task.status !== 'done') {
       const open = task.status === 'open';
       const button = element('button', open ? translate('Claim','Взять') : translate('Complete','Завершить'), 'secondary');
       button.onclick = () => action(async () => {
@@ -207,7 +226,8 @@ function renderTasks() {
   });
   if (!items.length) items.push(element('p', translate('Add a task or change your filters.', 'Добавьте задачу или измените фильтры.')));
   $('tasks').replaceChildren(...items);
-  const actions = {add:'создание', claim:'назначение', done:'завершение', release:'освобождение'};
+  const actions = {add:'создание', claim:'назначение', done:'завершение', release:'освобождение',
+                   submit:'сдача', review:'проверка', returned:'возврат', accepted:'приёмка', transfer:'передача'};
   $('history').replaceChildren(...historyRows.map(event =>
     element('li', [event.id, ru ? actions[event.action] || event.action : event.action, event.owner].filter(Boolean).join(' · '))));
   if (!historyRows.length) $('history').append(element('li', translate('No activity yet.', 'Событий пока нет.')));
@@ -275,8 +295,8 @@ $('connect').onsubmit = event => {
 $('add').onsubmit = event => {
   event.preventDefault();
   action(async () => {
-    await api('/api/tasks', {action:'add', title:$('title').value});
-    $('title').value = '';
+    await api('/api/tasks', {action:'add', title:$('title').value, why:$('why').value, success:$('success').value});
+    $('add').reset();
     $('search').value = '';
     $('status-filter').value = 'active';
     await refresh(0, {status:'active',search:''});

@@ -1,8 +1,8 @@
 """Task-linked worktrees, transfers and commit-bound acceptance."""
 from contextlib import closing, contextmanager
 from datetime import date, timedelta
-import fcntl
 import hashlib
+import acceptance
 import json
 import os
 from pathlib import Path
@@ -10,15 +10,25 @@ import re
 import time
 from types import SimpleNamespace as Arguments
 
+import git_checks
 import launch
 import work_cycle
 import workspace_lifecycle as lifecycle
+
+if os.name == 'nt':
+    import windows_pilot
+else:
+    import fcntl
 
 TASK_ID = re.compile(r'AH-[A-F0-9]{12}')
 
 
 def task_lock(root, task_id):
     path = root / '.agentharbor/workflow-locks'
+    if os.name == 'nt':
+        if not TASK_ID.fullmatch(task_id):
+            raise ValueError('Choose an exact AgentHarbor task ID')
+        return windows_pilot.task_lock(path, task_id)
     return lock_file(path, task_id)
 
 
@@ -42,15 +52,8 @@ def lock_file(path, task_id):
 def workspaces_for(db, task_id):
     if not work_cycle.has_table(db, 'workspace_lifecycle'):
         return []
-    rows = db.execute('SELECT w.*,l.contract FROM workspaces w JOIN workspace_lifecycle l USING(path) LIMIT 1001').fetchall()
-    if len(rows) > 1000:
-        raise ValueError('Workspace lookup exceeds the project limit')
-    result = []
-    for row in rows:
-        contract = json.loads(row['contract'])
-        if contract.get('task_id') == task_id:
-            result.append(dict(row) | {'contract': contract})
-    return result
+    return [dict(row) | {'contract': contract}
+            for row, contract in lifecycle.linked_workspaces(db, task_id, limit=1000)]
 
 
 def workspace_for(db, task_id):
@@ -60,23 +63,79 @@ def workspace_for(db, task_id):
     return matches[0] if matches else None
 
 
-def review_packets(db, task_id):
+def review_packets(db, task_id, limit=20):
     if not work_cycle.has_table(db, 'review_packets'):
         return []
-    return [dict(row) for row in db.execute(
-        'SELECT * FROM review_packets WHERE task_id=? ORDER BY seq DESC LIMIT 20', (task_id,))]
+    packets = []
+    for row in db.execute('SELECT * FROM review_packets WHERE task_id=? ORDER BY seq DESC LIMIT ?', (task_id, limit)):
+        packet = dict(row)
+        proof = packet.pop('proof', None)
+        if proof is not None:
+            packet['proof'] = json.loads(proof)
+        packets.append(packet)
+    return packets
 
 
 def pending(db, task_id):
-    packets = review_packets(db, task_id)
+    packets = review_packets(db, task_id, 1)
     return packets[0] if packets and packets[0]['decision'] == 'pending' else None
 
 
 def require_decision(db, task_id):
-    packets = review_packets(db, task_id)
+    if acceptance.contract(db, task_id):
+        raise ValueError('This task needs workflow submit --proof and workflow accept')
+    packets = review_packets(db, task_id, 1)
     enrolled = any(row['contract'].get('workflow') for row in workspaces_for(db, task_id))
     if (packets or enrolled) and (not packets or packets[0]['decision'] != 'accepted'):
         raise ValueError('Accept the latest workflow review before completing this task')
+
+
+def brief(root, db, task_id):
+    """A read-only routing hint from one snapshot, never a completion decision."""
+    row = db.execute('SELECT id,substr(title,1,120) AS title,status,substr(owner,1,200) AS owner '
+                     'FROM tasks WHERE id=?', (task_id,)).fetchone()
+    if row is None:
+        raise ValueError('Unknown task ID')
+    result = dict(row)
+    blocked = work_cycle.open_dependencies(db, task_id)
+    result['blocked_by'] = blocked
+    plan = acceptance.contract(db, task_id)
+    if plan:
+        result['acceptance'] = {'risk': plan['risk'], 'criteria': len(plan['criteria'])}
+    policy = work_cycle.config(root)
+    minimum = policy.get('minimum_evidence_level')
+    if minimum or policy.get('require_review'):
+        result['required_review'] = minimum or 'review'
+    packet = None
+    if work_cycle.has_table(db, 'review_packets'):
+        packet = db.execute('SELECT seq,head,decision FROM review_packets WHERE task_id=? '
+                            'ORDER BY seq DESC LIMIT 1', (task_id,)).fetchone()
+    if packet:
+        result['packet'] = dict(packet)
+    held = workspaces_for(db, task_id)
+    enrolled = any(item['contract'].get('workflow') for item in held)
+    if row['status'] == 'done':
+        route = 'completed'
+    elif blocked:
+        route = 'resolve-dependencies'
+    elif packet and packet['decision'] == 'pending':
+        route = 'review-packet'
+    elif any(item['status'] in ('creating', 'needs-review') for item in held) or len(held) > 1:
+        route = 'inspect-workspaces'
+    elif plan or packet or enrolled:
+        route = 'workflow-resume' if enrolled else 'workflow-take' if not held else 'inspect-workspaces'
+    elif row['status'] == 'open':
+        route = 'claim'
+    else:
+        review = work_cycle.current_review(db, task_id)
+        if review:
+            result['latest_level'] = review.get('evidence_level')
+        if 'required_review' in result and not work_cycle.sufficient(review, minimum):
+            route = 'record-review'
+        else:
+            route = 'verify-outcome'
+    result['next'] = route
+    return result
 
 
 def task_state(db, task_id, owner):
@@ -84,6 +143,8 @@ def task_state(db, task_id, owner):
 
 
 def worktree_path(root, task_id):
+    if os.name == 'nt':
+        return root.parent / task_id
     store = launch.user_root('XDG_STATE_HOME', '.local/state').resolve()
     project = hashlib.sha256(os.fsencode(root)).hexdigest()
     with launch.private_root(store, create=True), launch.private_root(store / 'worktrees', create=True):
@@ -159,19 +220,50 @@ def retain_source(root, task_id, head, git):
     return ref
 
 
-def submit(root, args, db, api):
+def candidate(root, args, db, api):
     task_state(db, args.id, args.owner)
     if pending(db, args.id):
         raise ValueError('A review is already pending for this task')
     row, target = open_workspace(args, db)
     head = lifecycle.verified_worktree(root, target, api.git)
-    if api.git(target, 'status', '--porcelain=v1', '--untracked-files=all'):
+    git_checks.visible_index(target)
+    if api.git(target, '-c', 'core.fsmonitor=false', 'status', '--porcelain=v1', '--untracked-files=all',
+               '--ignore-submodules=none'):
         raise ValueError('Commit the workspace changes before submitting')
     if lifecycle.unknown_outputs(target, row['contract'], api.git):
         raise ValueError('Register the ignored workspace outputs before submitting')
+    return target, head
+
+
+def prepare(root, args, db, api):
+    with db:
+        db.execute('BEGIN')
+        plan = acceptance.contract(db, args.id)
+        if not plan:
+            raise ValueError('Choose a task with structured acceptance')
+        environment = work_cycle.bounded(args.environment, 'Evidence environment', 100)
+        _, head = candidate(root, args, db, api)
+        if args.action == 'draft':
+            return acceptance.draft(plan, args.id, head, environment)
+        proof = acceptance.read(api.confined(root, args.proof))
+        level = acceptance.checked_level(plan, proof, args.id, head, environment)
+        work_cycle.check_evidence_level(root, level)
+        return {'task': args.id, 'head': head, 'environment': environment,
+                'level': level, 'criteria': len(plan['criteria']), 'submitted': False}
+
+
+def submit(root, args, db, api):
+    target, head = candidate(root, args, db, api)
     summary = work_cycle.bounded(args.summary, 'Summary')
     checks = work_cycle.bounded(args.checks, 'Checks')
     environment = work_cycle.bounded(args.environment, 'Evidence environment', 100)
+    plan = acceptance.contract(db, args.id)
+    proof = None
+    if getattr(args, 'proof', None) is not None:
+        if not plan:
+            raise ValueError('Only tasks created with --acceptance take --proof')
+        proof = acceptance.read(api.confined(root, args.proof))
+    acceptance.verify(plan, proof, args.id, head, args.level, environment)
     retaining = args.retain_ref or retain_source(root, args.id, head, api.git)
     lifecycle.retaining(root, head, retaining, api.git)
     api.workspace(root, Arguments(action='retain', path=str(target), owner=args.owner,
@@ -191,12 +283,16 @@ def submit(root, args, db, api):
                     decision TEXT NOT NULL, reviewer TEXT, feedback TEXT, created INTEGER NOT NULL)""")
         if pending(db, args.id):
             raise ValueError('Another review was submitted concurrently')
-        db.execute("""INSERT INTO review_packets(task_id,owner,head,retaining_ref,summary,checks,
+        if plan and 'proof' not in {r['name'] for r in db.execute('PRAGMA table_info(review_packets)')}:
+            db.execute('ALTER TABLE review_packets ADD COLUMN proof TEXT')
+        created = db.execute("""INSERT INTO review_packets(task_id,owner,head,retaining_ref,summary,checks,
                     evidence_level,environment,decision,created) VALUES (?,?,?,?,?,?,?,?,'pending',?)""",
                    (args.id, args.owner, head, retaining, summary, checks, args.level, environment, int(time.time())))
+        if plan:
+            db.execute('UPDATE review_packets SET proof=? WHERE seq=?', (json.dumps(proof), created.lastrowid))
         db.execute('INSERT INTO events(id,action,owner,created) VALUES (?,?,?,?)',
                    (args.id, 'submit', args.owner, int(time.time())))
-        return review_packets(db, args.id)[0]
+        return review_packets(db, args.id, 1)[0]
 
 
 def decide(root, args, db, api):
@@ -209,6 +305,14 @@ def decide(root, args, db, api):
             raise ValueError('Choose the exact currently pending review packet')
         task_state(db, args.id, packet['owner'])
         if args.action == 'accept':
+            plan = acceptance.contract(db, args.id)
+            acceptance.verify(plan, packet.get('proof'), args.id, packet['head'],
+                              packet['evidence_level'], packet['environment'])
+            previous = ()
+            if plan and work_cycle.has_table(db, 'workflow_handoffs'):
+                previous = (row[0] for row in db.execute(
+                    'SELECT previous_owner FROM workflow_handoffs WHERE task_id=?', (args.id,)))
+            acceptance.reviewer_allowed(plan, reviewer, packet['owner'], previous)
             row, target = open_workspace(Arguments(id=args.id, owner=packet['owner']), db)
             if lifecycle.verified_worktree(root, target, api.git) != packet['head']:
                 raise ValueError('Workspace HEAD changed after submission')
@@ -227,7 +331,7 @@ def decide(root, args, db, api):
                    (decision, reviewer, feedback, packet['seq']))
         db.execute('INSERT INTO events(id,action,owner,created) VALUES (?,?,?,?)',
                    (args.id, decision, reviewer, int(time.time())))
-        return review_packets(db, args.id)[0]
+        return review_packets(db, args.id, 1)[0]
 
 
 def transfer(root, args, db, api):
@@ -264,6 +368,7 @@ def transfer(root, args, db, api):
 def execute(root, args, api):
     with closing(api.database(root)) as db:
         if args.action == 'status':
+            db.execute('BEGIN')
             task = work_cycle.details(db, args.id)
             handoffs = ([dict(row) for row in db.execute(
                 'SELECT * FROM workflow_handoffs WHERE task_id=? ORDER BY seq DESC LIMIT 20', (args.id,))]
@@ -281,6 +386,8 @@ def execute(root, args, api):
                             'scratch': launch.allocate(args.id) if args.scratch else None}
             if args.action in ('take', 'resume'):
                 return take(root, args, db, api)
+            if args.action in ('draft', 'check-proof'):
+                return prepare(root, args, db, api)
             if args.action == 'submit':
                 return submit(root, args, db, api)
             if args.action == 'transfer':

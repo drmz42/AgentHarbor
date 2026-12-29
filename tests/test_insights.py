@@ -101,7 +101,11 @@ class InsightTests(unittest.TestCase):
 
     def test_update_check_compares_installed_release_with_source(self):
         source = self.base / 'source'
-        shutil.copytree(ah.SOURCE, source, ignore=shutil.ignore_patterns('.git', '__pycache__', 'tests', 'docs'))
+        import install
+        source.mkdir()
+        for name in ('install.py', *install.MODULES):
+            shutil.copyfile(ah.SOURCE / name, source / name)
+        shutil.copytree(ah.SOURCE / 'templates', source / 'templates')
         prefix = self.base / 'runtime'
         preview = json.loads(subprocess.check_output([sys.executable, str(source / 'install.py'), 'preview',
                                                       '--prefix', str(prefix)], text=True, timeout=30))

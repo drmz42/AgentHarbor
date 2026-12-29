@@ -12,14 +12,16 @@ import time
 import tempfile
 import stat
 import hashlib
+import acceptance
 
-import host_inventory
+if os.name != 'nt':
+    import host_inventory
 
 TEXT_LIMIT = 2000
 SLUG = re.compile(r'[^a-z0-9]+')
 GIT_HEAD = re.compile(r'[0-9a-f]{40}(?:[0-9a-f]{24})?')
 TASK_SEARCH_ROWS = 200
-EVIDENCE_LEVELS = ('changed', 'build-checked', 'behavior-checked', 'flow-checked', 'effect-confirmed')
+EVIDENCE_LEVELS = acceptance.LEVELS
 INCIDENT_SECTIONS = ('Impact', 'Timeline', 'Root cause', 'Detection', 'Fix', 'Prevention')
 
 
@@ -79,7 +81,12 @@ def config(root):
     value = json.loads(project_file(root, '.agentharbor/config.json').read_text())
     if not isinstance(value, dict) or not isinstance(value.get('cycle', {}), dict):
         raise ValueError('Invalid work-cycle configuration; review before continuing')
-    return value.get('cycle', {})
+    policy = value.get('cycle', {})
+    if not isinstance(policy.get('require_review', False), bool):
+        raise ValueError('Invalid require_review in work-cycle configuration')
+    if 'minimum_evidence_level' in policy and policy['minimum_evidence_level'] not in EVIDENCE_LEVELS:
+        raise ValueError('Invalid minimum evidence level in work-cycle configuration')
+    return policy
 
 
 def project_file(root, relative, limit=20000):
@@ -126,9 +133,19 @@ def open_dependencies(db, task_id):
     return [d['id'] for d in dependencies(db, task_id) if d['status'] != 'done']
 
 
-def reviewed(db, task_id):
-    return has_table(db, 'task_reviews') and db.execute(
-        'SELECT 1 FROM task_reviews WHERE id=? LIMIT 1', (task_id,)).fetchone() is not None
+def current_review(db, task_id):
+    # Event order distinguishes a release and reclaim even within the same second.
+    if not has_table(db, 'task_reviews'):
+        return None
+    last = db.execute("SELECT action,owner FROM events WHERE id=? AND action IN "
+                      "('claim','transfer','release','review') ORDER BY seq DESC LIMIT 1", (task_id,)).fetchone()
+    if last and last['action'] == 'review':
+        row = db.execute('SELECT r.* FROM task_reviews r JOIN tasks t ON t.id=r.id '
+                         "WHERE r.id=? AND t.owner=? AND t.status='doing' ORDER BY r.seq DESC LIMIT 1",
+                         (task_id, last['owner'])).fetchone()
+        if row and row['owner'] == last['owner']:
+            return dict(row)
+    return None
 
 
 def evidence_columns(db):
@@ -144,20 +161,22 @@ def check_evidence_level(root, level):
             raise ValueError(f'The submitted candidate needs {minimum} or stronger evidence')
 
 
+def sufficient(review, minimum):
+    if not review or minimum is None:
+        return bool(review)
+    return (review.get('evidence_level') in EVIDENCE_LEVELS[EVIDENCE_LEVELS.index(minimum):]
+            and bool((review.get('evidence_environment') or '').strip()))
+
+
 def require_review(root, db, task_id):
     policy = config(root)
     minimum = policy.get('minimum_evidence_level')
-    if minimum is not None:
-        if minimum not in EVIDENCE_LEVELS:
-            raise ValueError('Invalid minimum evidence level in work-cycle configuration')
-        accepted = EVIDENCE_LEVELS[EVIDENCE_LEVELS.index(minimum):]
-        placeholders = ','.join('?' for _ in accepted)
-        if ('evidence_level' not in evidence_columns(db) or not db.execute(
-                f'SELECT 1 FROM task_reviews WHERE id=? AND evidence_level IN ({placeholders}) LIMIT 1',
-                (task_id, *accepted)).fetchone()):
+    if minimum is not None or policy.get('require_review'):
+        review = current_review(db, task_id)
+        if not review:
+            raise ValueError('Record review evidence for the current claim first: cycle review ID --owner OWNER --checks TEXT --summary TEXT')
+        if not sufficient(review, minimum):
             raise ValueError(f'Record {minimum} or stronger review evidence before completing this task')
-    elif policy.get('require_review') and not reviewed(db, task_id):
-        raise ValueError('Record review evidence first: cycle review ID --owner OWNER --checks TEXT --summary TEXT')
 
 
 def task_reviews(db, task_id):
@@ -182,6 +201,9 @@ def details(db, task_id):
     result['depends_on'] = dependencies(db, task_id)
     result['blocked'] = any(d['status'] != 'done' for d in result['depends_on'])
     result['reviews'] = task_reviews(db, task_id)
+    plan = acceptance.contract(db, task_id)
+    if plan:
+        result['acceptance'] = plan
     return result
 
 
@@ -211,6 +233,8 @@ def store_review(db, task_id, owner, reviewer, checks, summary, level, environme
         values.extend((level, environment))
     placeholders = ','.join('?' for _ in values)
     db.execute(f"INSERT INTO task_reviews({','.join(columns)}) VALUES ({placeholders})", values)
+    db.execute('INSERT INTO events(id,action,owner,created) VALUES (?,?,?,?)',
+               (task_id, 'review', owner, int(time.time())))
 
 
 def execute(root, args, database, confined):
@@ -235,8 +259,6 @@ def execute(root, args, database, confined):
                 reviewer = bounded(args.reviewer or 'self', 'Reviewer', 200)
                 store_review(db, args.id, owner, reviewer, args.checks, args.summary,
                              getattr(args, 'evidence_level', None), getattr(args, 'evidence_environment', None))
-                db.execute('INSERT INTO events(id,action,owner,created) VALUES (?,?,?,?)',
-                           (args.id, 'review', owner, int(time.time())))
                 return details(db, args.id)
             if args.action == 'spec':
                 task = details(db, args.id)
@@ -292,6 +314,8 @@ def execute(root, args, database, confined):
 
 
 def git_facts(path):
+    if os.name == 'nt':
+        raise ValueError('Private handoff packets require Linux')
     def run(*args):
         try:
             return host_inventory.command('git', '-c', 'core.fsmonitor=false', '-c',

@@ -8,7 +8,6 @@ import json
 import os
 from pathlib import Path
 import re
-import sqlite3
 import statistics
 import subprocess
 import sys
@@ -28,7 +27,7 @@ def estimate(text):
 def read(path):
     if path.is_symlink() or not path.is_file() or path.stat().st_size > 2 * 1024 * 1024:
         return None
-    return path.read_text(errors='replace')
+    return path.read_text(encoding='utf-8', errors='replace')
 
 
 HARNESSES = {'claude-code': (('CLAUDE.md', '.claude/CLAUDE.md'), '.claude/skills'),
@@ -44,7 +43,7 @@ def skill_costs(root, directory):
             continue
         header = FRONTMATTER.match(text)
         head = estimate(header.group(1)) if header else 0
-        rows.append({'path': str(skill.relative_to(root)), 'always_estimate': head,
+        rows.append({'path': skill.relative_to(root).as_posix(), 'always_estimate': head,
                      'on_invoke_estimate': estimate(text) - head})
     return rows
 
@@ -82,7 +81,10 @@ def context(root, database):
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='session_usage'").fetchone():
             return result
         since = int(time.time()) - 30 * 86400
-        rows = [dict(r) for r in db.execute('SELECT * FROM session_usage WHERE ended>=? LIMIT 5000', (since,))]
+        rows = [dict(r) for r in db.execute('SELECT * FROM session_usage WHERE ended>=? '
+                                             'ORDER BY ended DESC,session LIMIT 5001', (since,))]
+        truncated = len(rows) > 5000
+        rows = rows[:5000]
         done = {r[0] for r in db.execute("SELECT DISTINCT id FROM events WHERE action='done' AND created>=?", (since,))}
     finally:
         db.close()
@@ -94,7 +96,10 @@ def context(root, database):
                 if task in done:
                     per_task[task] = per_task.get(task, 0) + row['output'] + row['input'] + row['cache_write']
         result['measured'] = {
-            'days': 30, 'sessions': len(rows), 'by_harness': dict(sorted(
+            'days': 30, 'sessions': len(rows), 'truncated': truncated,
+            'multi_task_sessions': sum(len(json.loads(r['tasks'])) > 1 for r in rows),
+            'attribution': 'Each linked task receives the entire session. Do not sum costs across tasks.',
+            'by_harness': dict(sorted(
                 {h: sum(r['harness'] == h for r in rows) for h in {r['harness'] for r in rows}}.items())),
             'median_context_tokens_per_session': int(statistics.median(context_in)),
             'median_output_tokens_per_session': int(statistics.median(r['output'] for r in rows)),
@@ -140,7 +145,7 @@ def import_codex(root, sessions_dir, days):
                     and p.stat().st_mtime >= since and p.stat().st_size <= MAX_SESSION_BYTES),
                    key=lambda p: p.stat().st_mtime, reverse=True)[:MAX_SESSION_FILES]
     workspaces = [root]
-    db = sqlite3.connect(root / '.agentharbor/state.sqlite3', timeout=5)
+    db = operator_reports.usage_database(root)
     try:
         workspaces += [Path(r[0]) for r in db.execute('SELECT path FROM workspaces')]
         imported = skipped = 0
@@ -207,7 +212,7 @@ def import_gemini(root, gemini_dir, days):
         raise ValueError('Gemini projects.json not found (usually ~/.gemini)')
     mapping = json.loads(projects.read_text()[:1048576]).get('projects', {})
     since = time.time() - days * 86400
-    db = sqlite3.connect(root / '.agentharbor/state.sqlite3', timeout=5)
+    db = operator_reports.usage_database(root)
     try:
         bases = [root] + [Path(r[0]) for r in db.execute('SELECT path FROM workspaces')]
         names = {name for path, name in mapping.items() if isinstance(name, str) and re.fullmatch(r'[\w.-]{1,200}', name)

@@ -57,6 +57,32 @@ class CheckpointRestoreTests(unittest.TestCase):
         self.assertEqual((self.root / '.agentharbor/state.sqlite3').read_bytes(), before)
         self.assertEqual(self.call('backup', 'restore-test', 'checkpoint-' + '0' * 32)[0], 1)
 
+    def test_usage_checkpoint_reopens_but_live_restore_refuses_either_direction(self):
+        import operator_reports
+        empty = self.checkpoint()
+        transcript = self.root / 'example.jsonl'
+        transcript.write_text(json.dumps({'message': {'id': 'example', 'usage': {'output_tokens': 19}}}))
+        operator_reports.record_session_usage(self.root, 'example', transcript)
+        with_usage = self.checkpoint()
+        status, proof = self.call('backup', 'verify', with_usage)
+        self.assertEqual(status, 0, proof)
+        self.assertEqual(proof['rows']['session_usage'], 1)
+        status, proof = self.call('backup', 'restore-test', with_usage)
+        self.assertEqual(status, 0, proof)
+        self.assertEqual(proof['doctor_state'], 'ok')
+        for identity in (empty, with_usage):
+            if identity == with_usage:
+                with contextlib.closing(ah.database(self.root)) as db, db:
+                    db.execute('DELETE FROM session_usage')
+            state = self.root / '.agentharbor/state.sqlite3'
+            before = state.read_bytes()
+            status, plan = self.call('backup', 'preview-restore', identity, '--owner', 'ops')
+            self.assertEqual(status, 0, plan)
+            self.assertFalse(plan['eligible'])
+            self.assertIn('session_usage', ' '.join(plan['reasons']))
+            self.assertNotIn('review', plan)
+            self.assertEqual(state.read_bytes(), before)
+
     def test_reviewed_restore_rolls_back_and_keeps_pre_restore_checkpoint(self):
         identity = self.checkpoint()
         later = self.call('tasks', 'add', '--title', 'Added after checkpoint')[1]['id']
@@ -154,11 +180,16 @@ class CheckpointRestoreTests(unittest.TestCase):
         self.assertEqual(self.call('backup', 'list')[1], before)
 
     def test_exclusive_project_lock_blocks_cooperative_reads_and_writes(self):
+        import operator_reports
+        transcript = self.root / 'example.jsonl'
+        transcript.write_text('{}')
         descriptor = os.open(self.root, os.O_RDONLY | os.O_DIRECTORY)
         try:
             fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
             self.assertEqual(self.call('tasks', 'list')[0], 1)
             self.assertEqual(self.call('tasks', 'add', '--title', 'Cannot race restore')[0], 1)
+            with self.assertRaisesRegex(ValueError, 'busy'):
+                operator_reports.record_session_usage(self.root, 'example', transcript)
         finally:
             os.close(descriptor)
         self.assertEqual(len(self.call('tasks', 'list')[1]), 1)

@@ -1,5 +1,10 @@
 # Acceptance evidence registry
 
+This local distribution redacts repository identifiers in five archived CI
+summaries and omits private run and artifact IDs throughout. Treat the
+included records as historical extracts. They do not verify rc.5.
+Original evidence remains with its owner.
+
 Git owns the reviewed evidence files in this directory. Evidence identifies a subject candidate, source hashes, immutable dependency image, scope and observed results. It is not deployment permission or proof beyond that scope.
 
 | Evidence | Subject | Retention and discovery |

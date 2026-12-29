@@ -2,6 +2,12 @@
 
 [Русский](features.ru.md) · [Installation and workflow](portable-workflow.md) · [Commands and flags](commands.md)
 
+## Local candidate additions
+
+[Acceptance plans](acceptance.md) bind evidence to a commit. [Task briefs](token-economy.md)
+summarize dependencies and review state. The [Windows pilot](windows-pilot.md)
+supports a source-based subset. The full catalog below targets Linux.
+
 ## Setup and project profiles
 
 Register project roots, choose terminal clients, select local tasks or shared TODO, import readable hl projects, and launch interactively or by project key. [Guide](launcher.md)

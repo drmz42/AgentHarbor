@@ -1,5 +1,4 @@
 """Opt-in heavy checks and bounded unattended plans."""
-import fcntl
 import hashlib
 import json
 import os
@@ -12,8 +11,10 @@ import subprocess
 import time
 
 import launch
+from git_checks import git_probe
 
 MAX_JOBS = 16
+MAX_INDEX_BYTES = 1024 * 1024
 JOB_ID = re.compile(r'[a-z0-9][a-z0-9-]{0,63}')
 
 
@@ -93,25 +94,39 @@ def run_job(root, entry, timeout):
 
 def fingerprint(root, entry, deadline):
     key = entry['cache_key']
-    if not key:
+    if not key or any(k in os.environ for k in ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE',
+                                                'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY',
+                                                'GIT_ALTERNATE_OBJECT_DIRECTORIES')):
         return None
 
-    def git(*args):
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            raise TimeoutError
-        return subprocess.check_output(['git', '-C', str(root), *args], stderr=subprocess.DEVNULL,
-                                       timeout=min(remaining, 5)).strip().decode()
-
     try:
-        if git('status', '--porcelain=v1', '--untracked-files=all', '--ignored', '--', '.', ':(exclude).agentharbor'):
+        # --show-prefix emits an empty line only at the root of the worktree.
+        ref = ('rev-parse', '--show-prefix', '--verify', 'HEAD^{commit}')
+        commit = git_probe(root, deadline, 80, *ref)
+        if not re.fullmatch(rb'\n(?:[a-f0-9]{40}|[a-f0-9]{64})\n', commit):
             return None
-        tree = git('rev-parse', 'HEAD^{tree}')
-        commit = git('rev-parse', 'HEAD')
+        index = git_probe(root, deadline, MAX_INDEX_BYTES, 'ls-files', '-v', '--stage', '-z')
+        # Lowercase means assume-unchanged, S means skip-worktree. Links,
+        # submodules, conflicts and tracked private state cannot prove clean inputs.
+        for record in index.split(b'\0'):
+            if not record:
+                continue
+            if not record.startswith((b'H 100644 ', b'H 100755 ')):
+                return None
+            name = record.partition(b'\t')[2]
+            if not name or name.partition(b'/')[0] == b'.agentharbor':
+                return None
+        git_probe(root, deadline, 0, 'status', '--porcelain=v1', '-z', '--untracked-files=normal',
+                  '--ignored', '--ignore-submodules=none', '--', '.', ':(exclude).agentharbor')
+        if git_probe(root, deadline, 80, *ref) != commit:
+            return None
         argv = entry['argv']
         search = os.pathsep.join(str(root / part) for part in os.get_exec_path())
-        executable = shutil.which(str(root / argv[0]) if '/' in argv[0] else argv[0], path=search)
-        if executable is None or os.stat(executable).st_size > 64 * 1024 * 1024:
+        executable = shutil.which(str(root / argv[0]) if os.path.dirname(argv[0]) else argv[0], path=search)
+        if executable is None:
+            return None
+        info = os.stat(executable)
+        if not stat.S_ISREG(info.st_mode) or info.st_size > 64 * 1024 * 1024:
             return None
         digest = hashlib.sha256()
         with open(executable, 'rb') as handle:
@@ -121,9 +136,33 @@ def fingerprint(root, entry, deadline):
                 digest.update(block)
     except (OSError, subprocess.SubprocessError, UnicodeError):
         return None
-    payload = (str(root), tree, commit, argv, entry['timeout_seconds'], key, executable,
+    payload = ('clean-tree-v2', str(root), commit.decode('ascii'), argv, entry['timeout_seconds'], key, executable,
                digest.hexdigest(), sorted(os.environ.items()))
-    return hashlib.sha256(json.dumps(payload).encode()).hexdigest()
+    result = hashlib.sha256(json.dumps(payload).encode()).hexdigest()
+    return result if time.monotonic() < deadline else None
+
+
+def reusable_checks(report, now):
+    """Never import partial results or refresh timestamps through repeated reuse."""
+    if (not isinstance(report, dict) or report.get('complete') is not True
+            or type(report.get('started')) is not int or not 0 <= report['started'] <= now
+            or not isinstance(report.get('jobs'), list) or not 1 <= len(report['jobs']) <= MAX_JOBS):
+        return {}
+    checked = {}
+    for row in report['jobs']:
+        if (not isinstance(row, dict) or not isinstance(row.get('id'), str)
+                or not JOB_ID.fullmatch(row['id']) or row['id'] in checked
+                or row.get('status') not in ('passed', 'reused')
+                or type(row.get('exit_code')) is not int or row['exit_code'] != 0
+                or type(row.get('checked')) is not int or not 0 <= row['checked'] <= now
+                or (row['status'] == 'passed' and row['checked'] < report['started'])
+                or (row['status'] == 'reused' and 'fingerprint' not in row)
+                or ('fingerprint' in row and (not isinstance(row['fingerprint'], str)
+                                             or not re.fullmatch('[a-f0-9]{64}', row['fingerprint'])))):
+            return {}
+        checked[row['id']] = row
+    return {name: item for name, item in checked.items()
+            if 'fingerprint' in item and now - item['checked'] <= 3600}
 
 
 def prior_result(parent, name):
@@ -138,6 +177,9 @@ def report_name(root):
 
 
 def execute(root, args):
+    if os.name == 'nt':
+        raise ValueError('Heavy job execution requires Linux')
+    import fcntl
     store = launch.user_root('XDG_STATE_HOME', '.local/state') / 'jobs'
     if args.action == 'report':
         try:
@@ -161,7 +203,7 @@ def execute(root, args):
                     raise ValueError('Heavy job slot was busy for the full budget') from None
                 time.sleep(min(0.2, max(0, deadline - time.monotonic())))
         filename = report_name(root)
-        previous = prior_result(fd, filename)
+        previous = reusable_checks(prior_result(fd, filename), time.time())
         completed = []
         report = {'started': int(time.time()), 'complete': False, 'jobs': completed}
         launch.write_private(store / filename, report)
@@ -175,9 +217,8 @@ def execute(root, args):
             if remaining <= 0:
                 completed.append({'id': entry['id'], 'status': 'budget-exhausted'})
                 continue
-            old = next((item for item in previous.get('jobs', []) if item['id'] == entry['id']), {})
-            if (key and old.get('fingerprint') == key and old.get('status') in ('passed', 'reused')
-                    and 0 <= time.time() - old.get('checked', 0) <= 3600):
+            old = previous.get(entry['id'], {})
+            if key and old.get('fingerprint') == key and 0 <= time.time() - old['checked'] <= 3600:
                 item = {'status': 'reused', 'fingerprint': key, 'checked': old['checked'], 'exit_code': 0}
             else:
                 try:

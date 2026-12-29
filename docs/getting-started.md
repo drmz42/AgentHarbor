@@ -23,7 +23,7 @@ python3 -B -m unittest discover -s tests -q
 python3 agentharbor.py --version
 ```
 
-The expected version for this candidate is `0.2.0-rc.4`. A version string does not prove
+The expected version for this candidate is `0.2.0-rc.5`. A version string does not prove
 source authenticity: use the reviewed release and check its exact CI result.
 
 ## 2. Install as your own user

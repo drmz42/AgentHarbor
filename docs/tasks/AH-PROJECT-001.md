@@ -6,6 +6,14 @@ This tracked document is the product implementation report; shared TODO owns tas
 It is not a GitHub Issue or independent task-closing authority. Keep it current when scope,
 validation, dependencies or readiness change; record exact candidate commits.
 
+## Local candidate 0.2.0-rc.5
+
+Based on the supplied rc.4 snapshot. See [strict acceptance](../acceptance.md),
+[Windows pilot](../windows-pilot.md) and [local verification](../release.md).
+The accompanying handoff identifies the exact candidate and test results.
+Linux, systemd, kernel, external clients, publication and owner acceptance
+remain separate checks. Entries below document earlier work.
+
 ## Release candidate 0.2.0-rc.4
 
 Based on private rc.3 integration 4f88c25b93428d82e33b898f1358adf23c1672be.
@@ -67,7 +75,7 @@ workspaces, preserve unfinished outputs and run opted-in jobs within verified
 resource limits. Include inventory and safe maintenance without exporting the
 operator's credentials, private configuration or real host/user data.
 
-Repository: https://github.com/drmz42/AgentHarbor . It is currently private.
+Private development repository omitted from the local distribution.
 Runtime version: `0.1.1`. The new private release is authoritative only once exact CI passes and its annotated tag exists. Historical Annotated private release tag `v0.1.0` resolves to `d08314657c0a0e6450addb91c80f157f5a2db853`; its tag message records owner acceptance. Public publication remains separate.
 Maintenance/checkpoint/periodic-inventory candidate: `aeee8ff6b6267c04e53593eb13b176564a1828bc`.
 Work-cycle/MCP/plugin integration is included in the commit updating this report; inspect Git for its exact SHA.
@@ -103,17 +111,17 @@ missing original manifest, incomplete journal and final journal-removal failure.
 292 native tests and all 28 installer/recovery tests in bounded networkless
 Python 3.12 passed. Source fingerprints: `docs/evidence/uninstall-recovery-20261013.json`.
 Exact installer candidate `8aea9829539eb5382a6ff54e4e6c307726a0e43b` passed Tests
-`38472892131`, Systemd `38472892112` (nine cases) and Beginner walkthrough
-`38472891995` (Python 3.11-3.13). Original report is privately archived and
+`[private ID omitted]`, Systemd `[private ID omitted]` (nine cases) and Beginner walkthrough
+`[private ID omitted]` (Python 3.11-3.13). Original report is privately archived and
 the source compatibility checker passed. Safe evidence:
 `docs/evidence/uninstall-recovery-ci-20261013.json`. No shared-host uninstall
 or stable release occurred.
 
 Previous integrated cleanup candidate `f4fb4a484a73931f0627702a0113b85976245ce9`
-has confirmed Tests run `38468934223`, Systemd run `38468934228` (all nine
+has confirmed Tests run `[private ID omitted]`, Systemd run `[private ID omitted]` (all nine
 cases, fixture cleanup and registry preservation), and Beginner walkthrough run
-`38468934237` (Python 3.11-3.13), all successful. Original Systemd artifact
-`11851375838` is privately retained; report SHA256
+`[private ID omitted]` (Python 3.11-3.13), all successful. Original Systemd artifact
+`[private ID omitted]` is privately retained; report SHA256
 `b3b79c9eb12ab90d6ef275a4058d4d58da6d5b582d7cf72e68154f75fa375c1a`.
 The exact-candidate compatibility checker passed. Historical pending/access
 statements below describe their earlier candidates, not current access status.
@@ -379,7 +387,7 @@ Systemd CI remains pending; no stable release or host activation is claimed.
 
 ## Continuation 2026-10-13 — CI confirmation, dependencies and release
 
-Systemd acceptance run 38461478936 for f151ae4 passed all eight cases including
+Systemd acceptance run [private ID omitted] for f151ae4 passed all eight cases including
 the timer case (`docs/evidence/systemd-acceptance-f151ae4.json`). Tasks gained
 dependencies (claim refused until prerequisites are done) and owner release of
 abandoned claims, also as MCP tools.
@@ -437,9 +445,9 @@ against real local chats. 270 native tests.
 ## Combined recovery acceptance — 2026-10-13
 
 Exact candidate `de3354f0a6175a3c2df6d848c72104ca9a3c8046` passed Tests
-`38475855556`, Systemd `38475855523` (all nine scenarios with complete fixture
-cleanup and registry preservation), and Beginner walkthrough `38475855781`.
-Original artifact `11854640469` is privately archived with report SHA256
+`[private ID omitted]`, Systemd `[private ID omitted]` (all nine scenarios with complete fixture
+cleanup and registry preservation), and Beginner walkthrough `[private ID omitted]`.
+Original artifact `[private ID omitted]` is privately archived with report SHA256
 `9dc5be371048649d9c066beec0ed3f49a1548173cfba2eda5ecadb2136bf0352`;
 the exact-candidate compatibility checker passed. Source-safe provenance:
 `docs/evidence/combined-recovery-ci-20261013.json`.
@@ -473,11 +481,11 @@ This increment does not publish/move tags or activate Guard on application hosts
 
 ## Journaled recovery CI confirmation — 2026-10-14
 
-Exact `dc7258415d4d8b1268191760645fc56cc86804cb` passed Tests `38490921593`,
-Systemd `38490921815` (all ten cases), and Beginner walkthrough `38490921765`.
+Exact `dc7258415d4d8b1268191760645fc56cc86804cb` passed Tests `[private ID omitted]`,
+Systemd `[private ID omitted]` (all ten cases), and Beginner walkthrough `[private ID omitted]`.
 The new case exits a real child after admission but before dispatch, proves no
 payload ran, and cancels only that reservation without signals. Original zipped
-artifact `11862086047` is privately retained; report SHA256
+artifact `[private ID omitted]` is privately retained; report SHA256
 `13de40fe704fa4b2f50c1d8e7d27d5fab931832d763c3dc35cc8b6f662c974ca`.
 Exact-candidate source compatibility checker passed. Safe provenance:
 `docs/evidence/guard-recovery-ci-20261014.json`. No tag, service activation or
@@ -489,9 +497,9 @@ publication was performed; unknown/already-dispatched reservations remain held.
 Fetched current main and verified descendant ancestry. Claude's release commit
 `d08314657c0a0e6450addb91c80f157f5a2db853` changes version metadata,
 release notes and the installer version-change fixture; recovery behavior is
-unchanged. Annotated `v0.1.0` peels to that commit. Tests `38494372443`,
-Systemd `38494372403` (all ten cases), and Beginner walkthrough `38494372349`
-passed. Original zipped artifact `11863237708` is retained privately; report
+unchanged. Annotated `v0.1.0` peels to that commit. Tests `[private ID omitted]`,
+Systemd `[private ID omitted]` (all ten cases), and Beginner walkthrough `[private ID omitted]`
+passed. Original zipped artifact `[private ID omitted]` is retained privately; report
 SHA256 `476fa49bad7d7c2b53e5b760c8e0b1b3cfa499a2304b2d07c9cd7e413a006553`.
 The exact-source checker passed before this maintenance increment. Safe provenance:
 `docs/evidence/private-release-ci-20261014.json`. No tag was created or moved by
@@ -513,9 +521,9 @@ No shared-project recovery, automatic retry or deletion is authorized.
 
 ## Workspace-creation recovery CI confirmation — 2026-10-14
 
-Exact `9e2ca50226b169da885e50fc3895db3bea944047` passed Tests `38495858801`
-(Python 3.11-3.13), Systemd `38495858886` (all ten cases) and Beginner
-walkthrough `38495858803`. Original zipped artifact `11863637258` is retained
+Exact `9e2ca50226b169da885e50fc3895db3bea944047` passed Tests `[private ID omitted]`
+(Python 3.11-3.13), Systemd `[private ID omitted]` (all ten cases) and Beginner
+walkthrough `[private ID omitted]`. Original zipped artifact `[private ID omitted]` is retained
 privately; report SHA256
 `bceb661c1f3ba54b44b9e02d5414512fd22406c08ef021243b1443f151a74385`.
 Exact-source compatibility checker passed. Safe provenance:
@@ -538,9 +546,9 @@ Actual paired-session measurement remains open under the documented protocol.
 
 
 Exact benchmark candidate `517bb156dac88c3987afa8e52a2acb5d3c2f5bd6` passed
-329 native tests, Tests `38497923038` (Python3.11-3.13), Systemd `38497922992`
-(all ten cases), and Beginner walkthrough `38497923041`. Original artifact
-`11864439056` privately retained; exact-source checker passed. Safe provenance:
+329 native tests, Tests `[private ID omitted]` (Python3.11-3.13), Systemd `[private ID omitted]`
+(all ten cases), and Beginner walkthrough `[private ID omitted]`. Original artifact
+`[private ID omitted]` privately retained; exact-source checker passed. Safe provenance:
 `docs/evidence/context-payload-ci-20261014.json`. Actual paired-model token
 measurement remains open; neither scripted acceptance nor payload reduction
 proves observed model-token savings.
@@ -559,8 +567,8 @@ usage evidence. The actual-session efficiency item remains open.
 
 
 Prepared measurement candidate `6c2ea9ea78d1a64ef95acedaeabf7be6696a46ae`
-passed332 native tests, Tests `38500686162`, Systemd `38500686171` (ten cases),
-and Beginner walkthrough `38500686177`. Original artifact `11865149559`
+passed332 native tests, Tests `[private ID omitted]`, Systemd `[private ID omitted]` (ten cases),
+and Beginner walkthrough `[private ID omitted]`. Original artifact `[private ID omitted]`
 privately retained; exact-source checker passed. Safe provenance:
 `docs/evidence/paired-context-ci-20261014.json`. No model session was activated.
 
@@ -586,4 +594,4 @@ the earlier permissive workspace defaults without changing historical evidence.
 
 ## Private v0.1.1 acceptance — 2026-10-14
 
-Owner-approved annotated `v0.1.1` resolves to `7fa66cf2176e57642ce71b480a6eb4c4d5255541`. Tests38514676771, Systemd38514676859(all10), Beginner38514676879 and Release upgrade38514676752(Python3.11-3.13, two cases each) passed. 340 native checks passed; all original artifact compatibility/preservation checks passed. Evidence: `../evidence/private-v0.1.1-ci-20261014.json`. Previous tags and historical evidence remain unchanged. Shared lifecycle owns closure; public publication and host activation remain separate.
+Owner-approved annotated `v0.1.1` resolves to `7fa66cf2176e57642ce71b480a6eb4c4d5255541`. Historical runs for Tests, Systemd (all 10), Beginner and Release upgrade (Python 3.11–3.13, two cases each) passed. 340 native checks passed; all original artifact compatibility/preservation checks passed. Evidence: `../evidence/private-v0.1.1-ci-20261014.json`. Previous tags and historical evidence remain unchanged. Shared lifecycle owns closure; public publication and host activation remain separate.

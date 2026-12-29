@@ -32,8 +32,10 @@ agentharbor --project /absolute/project cycle review AH-000001 --owner OWNER \
 
 A project can set `"cycle": {"minimum_evidence_level": "flow-checked"}` to
 require a qualifying recorded review for task completion. Without a minimum,
-existing review records and the earlier `require_review` setting work as
-before. See the [AstraBooster acceptance protocol](https://github.com/drmz42/AstraBooster).
+the earlier `require_review` flag still works. Only the latest review
+of the current claim counts. Reclaiming requires a new review.
+[Strict AstraBooster acceptance](acceptance.md) additionally binds a plan,
+proof and decision to a retained commit. This is opt-in per task.
 
 Specs and reviews require the recorded owner of a claimed task. Incident closure
 requires its recorded owner. Invalid work-cycle configuration refuses completion

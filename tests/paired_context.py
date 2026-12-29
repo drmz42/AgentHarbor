@@ -36,11 +36,23 @@ def private_json(path, value):
 
 
 def protected_files(root):
-    return {str(p.relative_to(root)): digest(p.read_bytes())
-            for folder in ('project', 'runtime') for p in sorted((root / folder).rglob('*')) if p.is_file()}
+    result = {}
+    for folder in ('project', 'runtime'):
+        base = install.safe_path(root, folder)
+        if not base.is_dir():
+            raise ValueError('Missing protected folder')
+        for path in sorted(base.rglob('*')):
+            if install.linked(path):
+                raise ValueError('Redirected protected input')
+            if path.is_file():
+                result[path.relative_to(root).as_posix()] = digest(install.read(path))
+    return result
 
 
 def prepare(destination, model, version):
+    if sys.platform != 'linux':
+        raise ValueError('Paired fixture preparation requires private Linux storage')
+    install.payload()
     destination = Path(destination).absolute()
     if destination != destination.resolve() or destination.exists():
         raise ValueError('Use a new canonical private destination; never overwrite a run')
@@ -61,8 +73,8 @@ def prepare(destination, model, version):
                 for name in install.MODULES:
                     shutil.copyfile(ah.SOURCE / name, runtime / name)
                 shutil.copytree(ah.SOURCE / 'templates', runtime / 'templates')
-                names = sorted(str(p.relative_to(seed)) for p in seed.rglob('*.md'))
-                texts = {name: (seed / name).read_text() for name in names}
+                names = sorted(p.relative_to(seed).as_posix() for p in seed.rglob('*.md'))
+                texts = {name: (seed / name).read_text(encoding='utf-8') for name in names}
                 if condition == 'full':
                     parts = [texts[name] for name in names]
                 else:
@@ -76,7 +88,7 @@ def prepare(destination, model, version):
                           'Use python3 -B runtime/agentharbor.py --project project for CLI commands. '
                           'Execute the requested command and answer only through the JSON schema.\nTask: ' + question + '\nDocumentation:\n')
                 prompt = common + '\n'.join(parts)
-                (directory / 'prompt.txt').write_text(prompt)
+                (directory / 'prompt.txt').write_bytes(prompt.encode('utf-8'))
                 schema = {'type': 'object', 'properties': {'answer': {'type': 'string'}},
                           'required': ['answer'], 'additionalProperties': False}
                 private_json(directory / 'answer-schema.json', schema)
@@ -123,7 +135,9 @@ def counters(events):
 
 
 def accepted_command(item, task):
-    if item.get('type') != 'command_execution' or item.get('status') != 'completed' or item.get('exit_code') != 0:
+    if (not isinstance(item, dict) or item.get('type') != 'command_execution'
+            or item.get('status') != 'completed' or type(item.get('exit_code')) is not int
+            or item['exit_code'] != 0):
         return False
     command = item.get('command')
     if not isinstance(command, str):
@@ -140,35 +154,77 @@ def accepted_command(item, task):
     suffix = parts[5:]
     if task == 'docs-check':
         return suffix == ['docs', 'check']
-    return suffix == ['tasks', 'list'] or suffix == ['tasks', 'list', '--limit', '10']
+    if task == 'task-list':
+        return suffix == ['tasks', 'list', '--limit', '10']
+    return task == 'task-status' and suffix == ['tasks', 'list']
+
+
+def validated_runs(manifest):
+    runs = manifest.get('runs') if isinstance(manifest, dict) else None
+    if not isinstance(runs, list) or len(runs) != 2 * len(TASKS):
+        raise ValueError('Expected one pair per declared task')
+    for index, row in enumerate(runs):
+        pair = index // 2
+        task, _, _, expected = TASKS[pair]
+        condition = ('full', 'routed')[(index + pair) % 2]
+        if (not isinstance(row, dict) or type(row.get('pair')) is not int or row['pair'] != pair
+                or row.get('condition') != condition or row.get('directory') != f'case-{index}'
+                or row.get('task') != task or row.get('expected') != expected
+                or not isinstance(row.get('argv'), list) or not row['argv']
+                or not all(isinstance(arg, str) for arg in row['argv'])
+                or not isinstance(row.get('protected_sha256'), dict) or not row['protected_sha256']
+                or not isinstance(row.get('prompt_sha256'), str)):
+            raise ValueError('Comparison does not match the declared task and order')
+        if index % 2 and any(row.get(name) != runs[index - 1].get(name)
+                             for name in ('protected_sha256', 'argv')):
+            raise ValueError('Comparison requires identical protected inputs and invocation')
+    return runs
 
 
 def summarize(destination):
     root = Path(destination)
-    manifest = json.loads((root / 'manifest.json').read_text())
+    manifest = json.loads(install.read(install.safe_path(root, 'manifest.json')))
     measured = []
-    for row in manifest['runs']:
-        directory = root / row['directory']
+    for row in validated_runs(manifest):
+        directory = install.safe_path(root, row['directory'])
         if protected_files(directory) != row['protected_sha256']:
             raise ValueError('Protected fixture changed; preserve for review')
-        if digest((directory / 'prompt.txt').read_bytes()) != row['prompt_sha256']:
+        if digest(install.read(install.safe_path(directory, 'prompt.txt'))) != row['prompt_sha256']:
             raise ValueError('Prompt changed; comparison refused')
-        file = directory / 'events.jsonl'
+        file = install.safe_path(directory, 'events.jsonl')
         info = file.lstat()
         if file.is_symlink() or not file.is_file() or info.st_nlink != 1 or info.st_size > 64 * 1024 * 1024:
             raise ValueError('Unsafe or oversized measured evidence')
-        events = [json.loads(line) for line in file.read_text().splitlines() if line.strip()]
+        raw = file.read_bytes()
+        events = [json.loads(line) for line in raw.splitlines() if line.strip()]
         usage = counters(events)
-        messages = [e['item']['text'] for e in events if e.get('type') == 'item.completed'
-                    and e.get('item', {}).get('type') == 'agent_message']
-        answer = json.loads(messages[-1]) if messages else None
-        receipt = json.loads((directory / 'receipt.json').read_text())
-        executed = any(accepted_command(e.get('item', {}), row['task']) for e in events if e.get('type') == 'item.completed')
+        executed = False
+        answer = None
+        for event in events:
+            if event.get('type') == 'turn.completed':
+                break
+            if event.get('type') != 'item.completed':
+                continue
+            item = event.get('item')
+            if not isinstance(item, dict):
+                raise ValueError('Invalid completed item')
+            if accepted_command(item, row['task']):
+                executed = True
+                answer = None
+            elif item.get('type') == 'agent_message' and executed:
+                answer = item.get('text')
+        try:
+            answer = json.loads(answer) if isinstance(answer, str) else None
+        except (ValueError, RecursionError):
+            answer = None  # Preserve measured usage for failed acceptance.
+        receipt = json.loads(install.read(install.safe_path(directory, 'receipt.json')))
+        if not isinstance(receipt, dict):
+            raise ValueError('Invalid session receipt')
         passed = type(receipt.get('exit_code')) is int and receipt['exit_code'] == 0 and executed and answer == {'answer': row['expected']}
         measured.append({'pair': row['pair'], 'task': row['task'], 'condition': row['condition'],
-                         'acceptance': passed, 'usage': usage, 'events_sha256': digest(file.read_bytes())})
+                         'acceptance': passed, 'usage': usage, 'events_sha256': digest(raw)})
     pairs = []
-    for pair in range(3):
+    for pair in range(len(TASKS)):
         rows = [r for r in measured if r['pair'] == pair]
         by_condition = {r['condition']: r for r in rows}
         if len(rows) != 2 or set(by_condition) != {'full', 'routed'}:

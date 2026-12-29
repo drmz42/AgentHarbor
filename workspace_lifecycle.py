@@ -6,6 +6,8 @@ import os
 import re
 import tempfile
 import time
+import acceptance
+import git_checks
 import resource_guard
 import cleanup_guard
 from pathlib import Path
@@ -24,6 +26,8 @@ def save_artifact_metadata(db, path, contract):
     if len(json.dumps(contract).encode()) > 65536:
         raise ValueError('Artifact metadata exceeds budget')
     db.execute('CREATE TABLE IF NOT EXISTS artifact_lifecycle(path TEXT PRIMARY KEY,contract TEXT NOT NULL)')
+    if contract.get('task_id'):
+        task_records(db.execute('SELECT contract FROM artifact_lifecycle'), contract['task_id'], 99)
     db.execute('INSERT INTO artifact_lifecycle VALUES (?,?)', (path, json.dumps(contract, sort_keys=True)))
 
 
@@ -41,16 +45,51 @@ def task_link(db, task_id, owner):
     return task_id or None
 
 
+def task_records(cursor, task_id, limit=100):
+    """Bound the scan separately from one task's matching contracts. Never truncate."""
+    deadline = time.monotonic() + 3
+    remaining = 32 * 1024 * 1024
+    matches = []
+    for row in cursor:
+        raw = row['contract']
+        if not isinstance(raw, str) or len(raw) > 65536:
+            raise ValueError('Invalid lifecycle record')
+        remaining -= len(raw.encode('utf-8'))
+        if remaining < 0 or time.monotonic() > deadline:
+            raise ValueError('Lifecycle scan exceeds project budget')
+        try:
+            contract = json.loads(raw)
+        except RecursionError:
+            raise ValueError('Invalid lifecycle contract') from None
+        if not isinstance(contract, dict):
+            raise ValueError('Invalid lifecycle contract')
+        if contract.get('task_id') == task_id:
+            if len(matches) >= limit:
+                raise ValueError('Task lifecycle records exceed budget')
+            matches.append((row, contract))
+    return matches
+
+
+def linked_workspaces(db, task_id, limit=100):
+    rows = db.execute('SELECT w.*,l.contract FROM workspace_lifecycle l LEFT JOIN workspaces w USING(path)')
+    matches = task_records(rows, task_id, limit)
+    if any(row['path'] is None for row, _ in matches):
+        raise ValueError('Missing linked workspace record')
+    return matches
+
+
 def check_task_link(db, task_id, target, *, exclusive=False):
+    if task_id and not exclusive and acceptance.contract(db, task_id):
+        raise ValueError('Use workflow take for a task with structured acceptance')
     if not task_id or not db.execute(
             "SELECT 1 FROM sqlite_master WHERE name='workspace_lifecycle'").fetchone():
         return
-    rows = db.execute('SELECT path,contract FROM workspace_lifecycle LIMIT 1001').fetchall()
-    if len(rows) > 1000:
-        raise ValueError('Workspace linkage exceeds the project limit')
-    for path, raw in rows:
-        contract = json.loads(raw)
-        if path != str(target) and contract.get('task_id') == task_id and (exclusive or contract.get('workflow')):
+    rows = db.execute('SELECT path,contract FROM workspace_lifecycle')
+    linked = task_records(rows, task_id)
+    if len(linked) == 100 and not any(row['path'] == str(target) for row, _ in linked):
+        raise ValueError('Task lifecycle records exceed budget')
+    for row, contract in linked:
+        if row['path'] != str(target) and (exclusive or contract.get('workflow')):
             raise ValueError('This workflow task already has a linked workspace')
 
 
@@ -89,7 +128,9 @@ def finish(root, target, row, contract, db, git, completing=False):
     if completing:
         if row['status'] == 'retain' and not contract.get('completed'):
             raise ValueError('Retained unfinished work cannot complete its task')
-        if git(target, 'status', '--porcelain=v1', '--untracked-files=all'):
+        git_checks.visible_index(target)
+        if git(target, '-c', 'core.fsmonitor=false', 'status', '--porcelain=v1', '--untracked-files=all',
+               '--ignore-submodules=none'):
             raise ValueError('Uncommitted source remains in the workspace')
         retaining(root, observed['head'], contract.get('retain_ref') or contract.get('completion_ref'), git)
     return {'path': str(target), 'state': row['status'], 'task_id': contract.get('task_id'),
@@ -99,7 +140,7 @@ def finish(root, target, row, contract, db, git, completing=False):
 def retaining(root, head, ref, git):
     if not ref or not ref.startswith(('refs/heads/', 'refs/remotes/')) or ref.startswith('-'):
         raise ValueError('Completion needs an explicit local retaining branch/ref')
-    tip = git(root, 'rev-parse', '--verify', ref + '^{commit}')
+    tip = git(root, 'show-ref', '--verify', '--hash', ref)
     if git(root, 'merge-base', head, tip) != head:
         raise ValueError('Workspace source is not retained by the declared ref')
     return tip
@@ -107,24 +148,18 @@ def retaining(root, head, ref, git):
 
 def require_completion(root, db, task_id, git):
     if db.execute("SELECT 1 FROM sqlite_master WHERE name='artifact_lifecycle'").fetchone():
-        records = db.execute('SELECT a.path,a.policy,l.contract FROM artifacts a JOIN artifact_lifecycle l USING(path) LIMIT 101').fetchall()
-        if len(records) > 100:
-            raise ValueError('Artifact completion discovery exceeds budget')
-        for item in records:
-            held = json.loads(item['contract'])
-            if held.get('task_id') == task_id and item['policy'] == 'retain':
+        records = db.execute('SELECT a.path,a.policy,l.contract FROM artifact_lifecycle l LEFT JOIN artifacts a USING(path)')
+        for item, held in task_records(records, task_id):
+            if item['path'] is None:
+                raise ValueError('Missing linked artifact record')
+            if item['policy'] == 'retain':
                 date.fromisoformat(held['review_on'])
                 if any(not held.get(key) for key in ('owner', 'reason', 'dependency', 'release_when')):
                     raise ValueError('Incomplete retained task artifact custody')
     if not db.execute("SELECT 1 FROM sqlite_master WHERE name='workspace_lifecycle'").fetchone():
         return  # Non-editing tasks may have no workspaces; no identity is inferred.
-    rows = db.execute('SELECT w.*,l.contract FROM workspaces w JOIN workspace_lifecycle l USING(path) ORDER BY w.path LIMIT 101').fetchall()
-    if len(rows) > 100:
-        raise ValueError('Workspace completion discovery exceeds budget')
-    for row in rows:
-        contract = json.loads(row['contract'])
-        if contract.get('task_id') == task_id:
-            finish(root, Path(row['path']), row, contract, db, git, completing=True)
+    for row, contract in linked_workspaces(db, task_id):
+        finish(root, Path(row['path']), row, contract, db, git, completing=True)
 
 
 def review_report(root, args, git, database):
@@ -255,7 +290,10 @@ def inspect_worktree(root, target, git):
         raise ValueError('Worktree metadata exceeds budget')
     for block in listing.split('\0\0'):
         fields = block.split('\0')
-        if fields and fields[0] == 'worktree ' + str(target):
+        if not fields or not fields[0].startswith('worktree '):
+            continue
+        registered = fields[0][len('worktree '):]
+        if (Path(registered) == target if os.name == 'nt' else registered == str(target)):
             lock = next((field for field in fields if field.startswith('locked')), None)
             return {'head': git(target, 'rev-parse', '--verify', 'HEAD^{commit}'), 'lock': lock}
     raise ValueError('Workspace registration is missing')
@@ -305,7 +343,8 @@ def creation_intent(owner, base, deliverable='', task_id=None):
     # Persist in the same FULL-synchronous transaction as the creating row.
     return {'state': 'creating', 'schema': 1, 'owner': owner, 'base': base,
             'purpose': deliverable, 'task_id': task_id, 'artifacts': {},
-            'creator_pid': os.getpid(), 'creator_identity': resource_guard.process_identity(os.getpid())}
+            'creator_pid': os.getpid(),
+            'creator_identity': None if os.name == 'nt' else resource_guard.process_identity(os.getpid())}
 
 
 def creator_gone(contract):
@@ -358,6 +397,7 @@ def creation_recovery_plan(root, target, row, args, db, git):
     return result
 
 def clean(target, git):
+    git_checks.visible_index(target)
     # Include ignored files: generated data is not automatically disposable.
     status = git(target, 'status', '--porcelain=v1', '--untracked-files=all', '--ignored=matching')
     if status:
@@ -443,7 +483,7 @@ def release_plan(root, target, row, contract, retain_ref, git, db):
         raise ValueError('Workspace HEAD changed after readiness; record ready again')
     if not retain_ref.startswith('refs/heads/') or retain_ref.startswith('refs/heads/-'):
         raise ValueError('Retain ref must name an existing local branch: refs/heads/NAME')
-    tip = git(root, 'rev-parse', '--verify', retain_ref + '^{commit}')
+    tip = git(root, 'show-ref', '--verify', '--hash', retain_ref)
     # Check ancestry without printing arbitrary git output or contacting a remote.
     merged = git(root, 'merge-base', head, tip)
     if merged != head:

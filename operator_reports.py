@@ -6,10 +6,8 @@ exact next command where one exists; unknown means it could not be read.
 from contextlib import closing
 import os
 from pathlib import Path
-import pwd
 import re
 import shutil
-import sqlite3
 import subprocess
 import time
 import urllib.error
@@ -21,6 +19,7 @@ CLOCK = os.sysconf('SC_CLK_TCK') if hasattr(os, 'sysconf') else 100
 
 
 def user_name(uid):
+    import pwd
     try:
         return pwd.getpwuid(uid).pw_name
     except KeyError:
@@ -260,6 +259,13 @@ def gate(checks):
     return {'checks': results, 'ok': all(r['ok'] for r in results), 'single_shot': True}
 
 
+def usage_database(root):
+    # Also used by SessionEnd, where no CLI preflight runs. Hold the normal
+    # shared project lock for the entire transaction, including table creation.
+    from agentharbor import database
+    return database(root)
+
+
 def usage_tables(db):
     db.execute('''CREATE TABLE IF NOT EXISTS session_usage(session TEXT PRIMARY KEY,harness TEXT NOT NULL,
                   ended INTEGER NOT NULL,models TEXT NOT NULL,input INTEGER NOT NULL,output INTEGER NOT NULL,
@@ -302,7 +308,7 @@ def record_session_usage(root, session, transcript, harness='claude-code'):
     if not session or not path.is_file() or path.is_symlink():
         return None
     totals, models = transcript_usage(path)
-    db = sqlite3.connect(root / '.agentharbor/state.sqlite3', timeout=3)
+    db = usage_database(root)
     try:
         with db:
             usage_tables(db)
@@ -322,10 +328,12 @@ def usage_report(root, database, days):
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='session_usage'").fetchone():
             return {'sessions': 0, 'note': 'No usage recorded yet; the Claude Code plugin records it at session end.'}
         since = int(time.time()) - days * 86400
-        rows = [dict(r) for r in db.execute('SELECT * FROM session_usage WHERE ended>=? ORDER BY ended DESC LIMIT 5000',
+        rows = [dict(r) for r in db.execute('SELECT * FROM session_usage WHERE ended>=? ORDER BY ended DESC,session LIMIT 5001',
                                             (since,))]
     finally:
         db.close()
+    truncated = len(rows) > 5000
+    rows = rows[:5000]
     keys = ('input', 'output', 'cache_write', 'cache_read')
     total = {k: sum(r[k] for r in rows) for k in keys}
     by_task = {}
@@ -335,7 +343,7 @@ def usage_report(root, database, days):
             bucket['sessions'] += 1
             for k in keys:
                 bucket[k] += row[k]
-    return {'days': days, 'sessions': len(rows), 'tokens': total,
+    return {'days': days, 'sessions': len(rows), 'tokens': total, 'truncated': truncated,
             'by_task': dict(sorted(by_task.items(), key=lambda i: -i[1]['output'])[:30]),
             'note': 'Tokens from harness transcripts. A session counts toward every task claimed when it ended. '
                     'Prices change; multiply by your plan\'s current rates.'}

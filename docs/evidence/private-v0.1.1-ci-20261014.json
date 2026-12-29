@@ -6,10 +6,10 @@
   "baseline_commit": "d08314657c0a0e6450addb91c80f157f5a2db853",
   "native_tests": 340,
   "runs": {
-    "tests": 38514676771,
-    "systemd": 38514676859,
-    "beginner_walkthrough": 38514676879,
-    "release_upgrade": 38514676752
+    "tests": null,
+    "systemd": null,
+    "beginner_walkthrough": null,
+    "release_upgrade": null
   },
   "conclusions": {
     "tests": "success",
@@ -19,7 +19,7 @@
   },
   "upgrade_artifacts": [
     {
-      "artifact_id": 11871585150,
+      "artifact_id": null,
       "archive_sha256": "d1f1db53420baf68fb430158d26517a20e8ac4bac0e25c912a8303955ce35ff7",
       "report_sha256": "5538d0f6a65d99f48d2e6da3a694f7454b3aca2d59a34c08199bd19786a8b410",
       "python_version": "3.11.17",
@@ -27,7 +27,7 @@
       "checker_passed": true
     },
     {
-      "artifact_id": 11870989926,
+      "artifact_id": null,
       "archive_sha256": "38ee68ab267b1387679d2a7f94c78f2a46824155932d4400f18e740972cce35e",
       "report_sha256": "f685efd8db649e2d4fcb7b23171cc1eb8d383acc04d47431b47a896a480530b6",
       "python_version": "3.12.15",
@@ -35,7 +35,7 @@
       "checker_passed": true
     },
     {
-      "artifact_id": 11871715420,
+      "artifact_id": null,
       "archive_sha256": "f1aabd78e2d726347234c1698c63286c66799c3ec3f1f82e903c0c8cbbaa44c6",
       "report_sha256": "6ccb389e02ff79f337817d0de44e6fbbd3dde641670ec35100c58c8bd91991d5",
       "python_version": "3.13.16",
@@ -44,7 +44,7 @@
     }
   ],
   "systemd_artifact": {
-    "artifact_id": 11872255078,
+    "artifact_id": null,
     "archive_sha256": "a112a712e7ac1cd02cbe5d5184c681f90994e1cda58768529b8f0c93725554a8",
     "report_sha256": "5fe738d6ebdccdcbcd3b027163eee1530cff05bfba96249aef8672384c3fe802",
     "cases": 10,
