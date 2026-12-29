@@ -6,6 +6,12 @@ on:
       - '**.py'
       - templates/**
       - .github/workflows/release-upgrade.yml
+  pull_request:
+    branches: [main]
+    paths:
+      - '**.py'
+      - templates/**
+      - .github/workflows/release-upgrade.yml
   workflow_dispatch:
 permissions:
   contents: read

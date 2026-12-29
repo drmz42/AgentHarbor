@@ -9,6 +9,15 @@ on:
       - plugins/**
       - web_ui.html
       - .github/workflows/systemd-acceptance.yml
+  pull_request:
+    branches: [main]
+    paths:
+      - '**.py'
+      - '**.sh'
+      - templates/**
+      - plugins/**
+      - web_ui.html
+      - .github/workflows/systemd-acceptance.yml
   workflow_dispatch:
 permissions:
   contents: read
