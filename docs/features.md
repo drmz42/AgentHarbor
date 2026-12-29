@@ -2,7 +2,7 @@
 
 [Русский](features.ru.md) · [Installation and workflow](portable-workflow.md) · [Commands and flags](commands.md)
 
-## Local candidate additions
+## Release candidate additions
 
 [Acceptance plans](acceptance.md) bind evidence to a commit. [Task briefs](token-economy.md)
 summarize dependencies and review state. The [Windows pilot](windows-pilot.md)

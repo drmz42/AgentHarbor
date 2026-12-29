@@ -6,10 +6,10 @@ Tasks, workspaces, documentation and safe maintenance for AI coding agents on sh
 
 **Release candidate 0.2.0-rc.5.** This is a development foundation, not a complete VPS management platform. Python 3.11+ and Git are required; Linux is the initial target. No third-party Python packages, root privileges, daemon installation or network exposure are required. Optional guarded jobs additionally require systemd 254+, a reachable user manager and functioning cgroup v2 CPU/memory/PID controllers.
 
-## Try the local candidate
+## Try the public release candidate
 
-Source snapshot 131e3eec81d4347e708d70ea8e9039975037c567 (rc.4), local
-candidate rc.5. This build has no publication or production approval.
+The public `main` branch contains rc.5, merged at
+`8e4d3dd766f0d0e75fcde73810834a6e88aa5929`. Production approval is separate.
 Run `python3 -B tests/test_acceptance.py` from this directory to exercise
 Git isolation, rejection, transfer and acceptance in a temporary repository.
 For the [limited Windows pilot](docs/windows-pilot.md) run
