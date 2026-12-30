@@ -172,23 +172,48 @@ def mark_dispatch(db, job_id):
             raise ValueError('Launch reservation changed; payload preserved from launch')
 
 
-def process_identity(pid):
-    text = Path(f'/proc/{pid}/stat').read_text()
-    start = text[text.rindex(')') + 2:].split()[19]
-    boot = Path('/proc/sys/kernel/random/boot_id').read_text().strip()
+def process_identity(pid, proc=Path('/proc')):
+    if type(pid) is not int or pid <= 0:
+        raise ValueError('Invalid process PID')
+    # Read boot proof first: missing procfs/boot_id is unknown, never a dead PID.
+    try:
+        boot = (proc / 'sys/kernel/random/boot_id').read_text().strip()
+    except OSError as exc:
+        raise ValueError('Process boot identity unavailable') from exc
+    if not re.fullmatch(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', boot):
+        raise ValueError('Invalid process boot identity')
+    text = (proc / str(pid) / 'stat').read_text()
+    prefix, separator, rest = text.partition(' (')
+    comm, closing, tail = rest.rpartition(') ')
+    fields = tail.split()
+    if (prefix != str(pid) or not separator or not closing or len(fields) < 20
+            or fields[0] not in ('R', 'S', 'D', 'Z', 'T', 'W', 't', 'X', 'x', 'K', 'P', 'I')
+            or any(not re.fullmatch(r'-?[0-9]+', field) for field in fields[1:19])
+            or not re.fullmatch(r'[0-9]+', fields[19])):
+        raise ValueError('Invalid process stat identity')
+    start = fields[19]
     return boot + ':' + start
+
+
+def runner_gone(pid, identity):
+    """Only a valid identity mismatch or an absent PID proves runner death."""
+    if type(pid) is not int or pid <= 0:
+        return False
+    try:
+        current = process_identity(pid)
+        return (isinstance(identity, str)
+                and re.fullmatch(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}:[0-9]+', identity) is not None
+                and current != identity)
+    except FileNotFoundError:
+        return True
+    except (OSError, ValueError, IndexError):
+        return False
 
 
 def reap_waiters(db):
     # Only never-launched tickets may expire automatically. Running/launching holds remain.
     for row in db.execute("SELECT * FROM jobs WHERE state='queued'").fetchall():
-        try:
-            alive = process_identity(row['pid']) == row['identity']
-        except FileNotFoundError:
-            alive = False
-        except OSError:
-            continue
-        if not alive:
+        if runner_gone(row['pid'], row['identity']):
             db.execute("UPDATE jobs SET state='cancelled',reason='waiter-exited' WHERE id=?", (row['id'],))
 
 
@@ -323,13 +348,8 @@ def never_dispatched_plan(path, db, policy, identity):
     if not isinstance(record['pid'], int) or record['pid'] <= 0:
         reasons.append('invalid runner identity')
     if not reasons:
-        try:
-            if process_identity(record['pid']) == record['identity']:
-                reasons.append('runner is still alive')
-        except FileNotFoundError:
-            pass
-        except (OSError, ValueError, IndexError):
-            reasons.append('runner death cannot be proved')
+        if not runner_gone(record['pid'], record['identity']):
+            reasons.append('runner is alive or runner death cannot be proved')
     if not reasons:
         try:
             result = subprocess.run(['systemctl', '--user', 'show', record['unit'],
@@ -381,11 +401,8 @@ def execute(root, args):
         row = db.execute('SELECT * FROM jobs WHERE id=?', (args.id,)).fetchone()
         if not row or row['state'] not in ('launching', 'running', 'needs-review'):
             raise ValueError('Only a held launch may be reconciled')
-        try:
-            if process_identity(row['pid']) == row['identity']:
-                raise ValueError('Runner is still alive; reservation must remain')
-        except FileNotFoundError:
-            pass
+        if not runner_gone(row['pid'], row['identity']):
+            raise ValueError('Runner is alive or runner death cannot be proved; reservation must remain')
         if not re.fullmatch(r'agentharbor-[a-f0-9]{32}\.service', row['unit']) or not unit_finished(row['unit'], allow_missing=False):
             raise ValueError('Cannot prove the enrolled unit has finished; hold preserved')
         with db:

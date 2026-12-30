@@ -15,11 +15,78 @@ import agentharbor as ah
 import resource_guard as guard
 
 
+BOOT_ID = '01234567-89ab-4cde-8fab-0123456789ab'
+
+
+def fixture_process(base, pid):
+    proc = base / 'proc'
+    (proc / str(pid)).mkdir(parents=True)
+    (proc / 'sys/kernel/random').mkdir(parents=True)
+    (proc / 'sys/kernel/random/boot_id').write_text(BOOT_ID + '\n')
+    # Fields 3..22: state, eighteen numeric fields, then starttime.
+    (proc / str(pid) / 'stat').write_text(
+        f'{pid} (worker (nested) ) name) S ' + '0 ' * 18 + '12345 0 0\n')
+    return proc
+
+
+class ProcessIdentityTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.pid = 4321
+        self.proc = fixture_process(Path(temp.name), self.pid)
+        self.stat = self.proc / str(self.pid) / 'stat'
+        self.boot = self.proc / 'sys/kernel/random/boot_id'
+
+    def test_valid_identity_handles_spaces_and_parentheses_in_comm(self):
+        self.assertEqual(guard.process_identity(self.pid, self.proc), BOOT_ID + ':12345')
+
+    def test_malformed_stat_is_unknown(self):
+        valid = self.stat.read_text()
+        for text in ('', '4321 missing parentheses', valid.replace('4321 (', '4322 ('),
+                     valid.replace(') S ', ') invalid '), valid.replace('12345', '-1'),
+                     valid.replace('12345', '1.5'), valid.replace('12345', 'bad'),
+                     valid.replace('0 ', 'bad ', 1), '4321 (worker) S 0 0'):
+            with self.subTest(stat=text):
+                self.stat.write_text(text)
+                with self.assertRaises(ValueError):
+                    guard.process_identity(self.pid, self.proc)
+
+    def test_missing_or_invalid_boot_is_unknown_even_when_pid_is_absent(self):
+        self.boot.unlink()
+        for absent in (False, True):
+            with self.subTest(absent=absent):
+                if absent:
+                    self.stat.unlink()
+                with self.assertRaises(ValueError):
+                    guard.process_identity(self.pid, self.proc)
+        for boot in ('', 'unknown', 'x' * 36):
+            self.boot.write_text(boot)
+            with self.assertRaises(ValueError):
+                guard.process_identity(self.pid, self.proc)
+
+    def test_missing_stat_with_valid_boot_proves_absence(self):
+        self.stat.unlink()
+        with self.assertRaises(FileNotFoundError):
+            guard.process_identity(self.pid, self.proc)
+
+    def test_invalid_pids_are_rejected(self):
+        for pid in (0, -1, True, '4321', '../self'):
+            with self.subTest(pid=pid), self.assertRaises(ValueError):
+                guard.process_identity(pid, self.proc)
+
+
 class GuardTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.base = Path(self.temp.name)
+        self.proc = fixture_process(self.base, os.getpid())
+        process_identity = guard.process_identity
+        identity_patch = patch.object(guard, 'process_identity',
+                                      side_effect=lambda pid: process_identity(pid, self.proc))
+        identity_patch.start()
+        self.addCleanup(identity_patch.stop)
         self.state = self.base / 'guard'
         guard.initialize(self.state)
         self.policy = dict(guard.DEFAULT_POLICY)
@@ -269,6 +336,68 @@ with closing(db):
             with self.assertRaises(ValueError):
                 guard.execute(self.base, args)
             check.assert_not_called()
+
+    def test_unknown_identity_never_cancels_waiter_or_releases_hold(self):
+        job_id = 'b' * 32
+        db, policy = guard.connect(self.state)
+        with closing(db):
+            self.ticket(db, 'waiting')
+            self.ticket(db, job_id, state='needs-review')
+            with db:
+                db.execute(
+                    "UPDATE jobs SET unit=?,dispatch_state='reserved-v1' WHERE id=?",
+                    ('agentharbor-' + job_id + '.service', job_id))
+            args = ah.parser().parse_args(['guard', '--state-dir', str(self.state), 'reconcile', job_id])
+            stat = self.proc / str(os.getpid()) / 'stat'
+            boot = self.proc / 'sys/kernel/random/boot_id'
+            original_stat = stat.read_text()
+            for case in ('missing-boot', 'malformed-boot', 'malformed-stat', 'unreadable-stat'):
+                with self.subTest(case=case):
+                    boot.write_text(BOOT_ID)
+                    stat.write_text(original_stat)
+                    if case == 'missing-boot':
+                        boot.unlink()
+                    elif case == 'malformed-boot':
+                        boot.write_text('unknown')
+                    elif case == 'malformed-stat':
+                        stat.write_text('malformed')
+                    else:
+                        stat.unlink()
+                        stat.mkdir()
+                    with patch.object(guard, 'unit_finished', return_value=True) as finished, \
+                         patch.object(guard.subprocess, 'run') as systemd:
+                        with db:
+                            guard.reap_waiters(db)
+                        self.assertEqual(db.execute(
+                            "SELECT state FROM jobs WHERE id='waiting'").fetchone()[0], 'queued')
+                        plan = guard.never_dispatched_plan(self.state, db, policy, job_id)
+                        self.assertFalse(plan['eligible'])
+                        self.assertNotIn('review', plan)
+                        recover_args = ah.parser().parse_args(['guard', '--state-dir', str(self.state),
+                            'recover', job_id, '--review', '0' * 64])
+                        with self.assertRaises(ValueError):
+                            guard.recover_never_dispatched(self.state, db, policy, recover_args)
+                        with self.assertRaises(ValueError):
+                            guard.execute(self.base, args)
+                        finished.assert_not_called()
+                        systemd.assert_not_called()
+                        self.assertEqual(db.execute('SELECT state FROM jobs WHERE id=?',
+                                                   (job_id,)).fetchone()[0], 'needs-review')
+                    if case == 'unreadable-stat':
+                        stat.rmdir()
+
+    def test_runner_death_requires_absence_or_valid_identity_mismatch(self):
+        original = BOOT_ID + ':12345'
+        self.assertFalse(guard.runner_gone(os.getpid(), original))
+        self.assertTrue(guard.runner_gone(os.getpid(), BOOT_ID + ':54321'))
+        self.assertTrue(guard.runner_gone(os.getpid(), 'ffffffff-ffff-ffff-ffff-ffffffffffff:12345'))
+        for identity in ('unknown', '', None):
+            with self.subTest(identity=identity):
+                self.assertFalse(guard.runner_gone(os.getpid(), identity))
+        (self.proc / str(os.getpid()) / 'stat').unlink()
+        self.assertTrue(guard.runner_gone(os.getpid(), original))
+        (self.proc / 'sys/kernel/random/boot_id').unlink()
+        self.assertFalse(guard.runner_gone(os.getpid(), original))
 
     def test_collected_unknown_unit_is_not_reconciled_as_safe(self):
         response = subprocess.CompletedProcess([], 0, 'LoadState=not-found\nActiveState=inactive\n', '')
