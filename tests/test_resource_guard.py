@@ -335,13 +335,16 @@ class GuardTests(unittest.TestCase):
             self.ticket(db, 'first'); self.ticket(db, 'second')
         script = '''import sys,json,resource_guard as g
 from contextlib import closing
+from pathlib import Path
+process_identity = g.process_identity
+g.process_identity = lambda pid: process_identity(pid, Path(sys.argv[5]))
 db,p=g.connect(sys.argv[1]);p['max_jobs']=1
 with closing(db):
  print(json.dumps(g.admit(db,p,sys.argv[2],json.loads(sys.argv[3]),json.loads(sys.argv[4]))))
 '''
         def attempt(job):
             return subprocess.check_output([sys.executable, '-c', script, str(self.state), job,
-                                             json.dumps(self.metrics), json.dumps(self.request)],
+                                             json.dumps(self.metrics), json.dumps(self.request), str(self.proc)],
                                             cwd=ah.SOURCE, text=True, timeout=10).strip()
         with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
             results = list(pool.map(attempt, ['first', 'second']))
