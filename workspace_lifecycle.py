@@ -341,33 +341,36 @@ def recovery_plan(root, target, row, args, db, git):
 
 def creation_intent(owner, base, deliverable='', task_id=None):
     # Persist in the same FULL-synchronous transaction as the creating row.
+    pid = os.getpid()
+    identity = None if os.name == 'nt' else resource_guard.process_identity(pid)
+    if os.name != 'nt' and not resource_guard.valid_process_identity(identity):
+        raise ValueError('Invalid creation identity; preserve for manual review')
     return {'state': 'creating', 'schema': 1, 'owner': owner, 'base': base,
             'purpose': deliverable, 'task_id': task_id, 'artifacts': {},
-            'creator_pid': os.getpid(),
-            'creator_identity': None if os.name == 'nt' else resource_guard.process_identity(os.getpid())}
+            'creator_pid': pid, 'creator_identity': identity}
 
 
 def creator_gone(contract):
     pid, identity = contract.get('creator_pid'), contract.get('creator_identity')
-    if (type(pid) is not int or pid <= 0 or not isinstance(identity, str)
-            or not re.fullmatch(r'[a-f0-9-]{36}:[0-9]+', identity)):
+    if type(pid) is not int or pid <= 0 or not resource_guard.valid_process_identity(identity):
         raise ValueError('Missing or invalid creation identity; preserve for manual review')
     try:
         boot = Path('/proc/sys/kernel/random/boot_id').read_text().strip()
-        if not re.fullmatch(r'[a-f0-9-]{36}', boot):
-            raise ValueError('Unknown process visibility; preserve for manual review')
+        if not resource_guard.valid_process_identity(boot + ':0'):
+            raise ValueError('Invalid process boot identity')
+        # A validated boot change proves the old creator gone even if its PID
+        # now belongs to an uninspectable process. No process is signalled.
         if identity.split(':', 1)[0] != boot:
             return True
         try:
             current = resource_guard.process_identity(pid)
         except FileNotFoundError:
-            # Prove procfs is readable and that this is an absent PID, not a hidden stat file.
-            Path('/proc/self/stat').read_text()
-            if Path(f'/proc/{pid}').exists():
-                raise ValueError('Unknown process visibility; preserve for manual review')
+            # The shared reader proves readable procfs and an absent PID.
             return True
+        if not resource_guard.valid_process_identity(current):
+            raise ValueError('Invalid current creation identity')
         return current != identity
-    except (OSError, IndexError):
+    except (OSError, ValueError, IndexError):
         raise ValueError('Unknown process visibility; preserve for manual review') from None
 
 
