@@ -522,6 +522,7 @@ def wizard(prefix, operation, language):
         raise ValueError('Wizard supports install or update')
     prefix = normalize(prefix)
     chosen = []
+    preset = 'custom'
     if operation == 'update':
         manifest, _ = load(prefix)
         chosen = update_modules(manifest)
@@ -529,6 +530,8 @@ def wizard(prefix, operation, language):
           if ru else 'Core · projects, agent launcher, tasks, Git, review, backups and diagnostics')
     print('Для запуска клиентов нужен их CLI. Очистка и службы включаются отдельно.'
           if ru else 'Agent clients require their own CLI. Cleanup and services are opt-in.')
+    print('Пресеты: p → Beginner / Team / Custom. Выбор можно изменить до применения.'
+          if ru else 'Presets: p → Beginner / Team / Custom. You can edit the selection before applying.')
     names = list(OPTIONS)
     valid_numbers = {str(i) for i in range(1, len(names) + 1)}
     while True:
@@ -541,6 +544,22 @@ def wizard(prefix, operation, language):
             break
         if response == 'q':
             return
+        if response in ('p', 'preset', 'presets'):
+            preset_options = {
+                '1': ('beginner', ['web']),
+                '2': ('team', ['web', 'jobs', 'mcp']),
+                '3': ('custom', chosen),
+            }
+            print('  1. Beginner — core + local web panel' if not ru else '  1. Beginner — база + локальная веб-панель')
+            print('  2. Team — web + jobs + MCP' if not ru else '  2. Team — web + jobs + MCP')
+            print('  3. Custom — choose modules yourself' if not ru else '  3. Custom — выбрать модули вручную')
+            selected_preset = input('Preset [1/2/3] > ' if not ru else 'Пресет [1/2/3] > ').strip()
+            if selected_preset not in preset_options:
+                print('Choose 1, 2 or 3.' if not ru else 'Выберите 1, 2 или 3.')
+                continue
+            preset, preset_modules = preset_options[selected_preset]
+            chosen = list(preset_modules)
+            continue
         if response in ('0', 'a'):
             chosen = names.copy() if response == 'a' else []
             continue
@@ -557,6 +576,7 @@ def wizard(prefix, operation, language):
     modules = ','.join(chosen) or 'core'
     proposed = plan(prefix, operation, modules=modules)
     print('AgentHarbor', proposed['version'], operation, json.dumps(str(prefix), ensure_ascii=False))
+    print(('Пресет ' if ru else 'Preset ') + preset)
     print('База' if ru else 'Core', *proposed['modules'], sep=' + ')
     print(proposed['managed_files'], 'файлов' if ru else 'files')
     if operation == 'update':

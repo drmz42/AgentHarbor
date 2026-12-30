@@ -52,6 +52,10 @@ Requirements are Linux, Python 3.11 or newer and Git.
 python3 -B install.py wizard
 ```
 
+At the module screen, press `p` and choose Beginner, Team or Custom. Beginner
+adds the loopback task board, Team adds the board, bounded jobs and MCP, and
+Custom keeps manual selection. The wizard shows the plan before applying it.
+
 For a disposable practice project, choose the default user-owned installation and run:
 
 ```sh

@@ -78,6 +78,7 @@ class InstallerTests(unittest.TestCase):
         upgrade = installer.plan(self.prefix, 'update', modules='waste,mcp')
         installer.apply(self.prefix, 'update', upgrade['review'], modules='mcp,waste')
         run('waste', 'sessions', '--help')
+
         run('mcp', 'serve', '--help')
         rollback = installer.plan(self.prefix, 'rollback', plan['release'])
         self.assertEqual(rollback['modules'], [])
@@ -85,6 +86,14 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(run('--help'), help_text)
         self.apply('uninstall')
         self.assertTrue((project / '.agentharbor/state.sqlite3').exists())
+
+    def test_team_preset_selects_the_safe_team_modules(self):
+        command = [sys.executable, '-B', installer.__file__, 'wizard', '--lang', 'en', '--prefix', self.prefix]
+        result = subprocess.run(command, input='p\n2\n\nn\n', text=True, capture_output=True, timeout=30)
+        self.assertEqual(result.returncode, 0)
+        self.assertIn('Preset team', result.stdout)
+        self.assertIn('Core + web + jobs + mcp', result.stdout)
+        self.assertFalse(self.prefix.exists())
 
     def test_existing_waste_component_remains_selected_after_update(self):
         manifest = {'active': 'old', 'files': {
