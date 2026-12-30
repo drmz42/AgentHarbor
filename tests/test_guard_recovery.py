@@ -13,6 +13,9 @@ import agentharbor as ah
 import resource_guard as guard
 
 
+RUNNER_IDENTITY = '01234567-89ab-4cde-8fab-0123456789ab:12345'
+
+
 class GuardRecoveryTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -28,7 +31,7 @@ class GuardRecoveryTests(unittest.TestCase):
         db, _ = guard.connect(self.state)
         with closing(db), db:
             db.execute("INSERT INTO jobs(id,unit,state,cpu_percent,memory_mib,pid,identity,created,reason,dispatch_state) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                       (self.identity,self.unit,state,50,256,2147483647,'fixture-original-runner',0,'fixture',phase))
+                       (self.identity,self.unit,state,50,256,2147483647,RUNNER_IDENTITY,0,'fixture',phase))
 
     def args(self, action, review=None):
         command=['guard','--state-dir',str(self.state),action,self.identity]
@@ -69,7 +72,7 @@ class GuardRecoveryTests(unittest.TestCase):
 
     def test_live_and_uninspectable_runners_preserve_without_systemd_probe(self):
         self.hold()
-        for value in ('fixture-original-runner',PermissionError('hidden')):
+        for value in (RUNNER_IDENTITY,PermissionError('hidden')):
             with self.subTest(value=type(value).__name__), patch.object(guard,'process_identity',
                     **({'side_effect':value} if isinstance(value,Exception) else {'return_value':value})), \
                     patch.object(guard.subprocess,'run') as probe:
@@ -118,6 +121,21 @@ class GuardRecoveryTests(unittest.TestCase):
             guard.execute(self.root,self.args('recover',review))
         self.assertEqual(self.row()['state'],'needs-review')
 
+    def test_identity_proof_is_rechecked_before_apply_without_unit_probe(self):
+        self.hold()
+        review = self.call('preview-recover')['review']
+        before = (self.state / 'queue.sqlite3').read_bytes()
+        for current in (RUNNER_IDENTITY, 'unknown', None, PermissionError('hidden')):
+            outcome = ({'side_effect': current} if isinstance(current, Exception)
+                       else {'return_value': current})
+            with self.subTest(current=current), patch.object(guard, 'process_identity', **outcome), \
+                 patch.object(guard.subprocess, 'run') as probe:
+                with self.assertRaises(ValueError):
+                    guard.execute(self.root, self.args('recover', review))
+                probe.assert_not_called()
+            self.assertEqual(before, (self.state / 'queue.sqlite3').read_bytes())
+        self.assertEqual(self.row()['state'], 'needs-review')
+
     def test_legacy_queue_upgrade_is_mutation_only_and_never_adopts_old_holds(self):
         db,_=guard.connect(self.state)
         with closing(db),db:db.execute('ALTER TABLE jobs DROP COLUMN dispatch_state')
@@ -140,7 +158,8 @@ class GuardRecoveryTests(unittest.TestCase):
             db,_=guard.connect(self.state)
             with closing(db):observed.append(db.execute('SELECT dispatch_state FROM jobs ORDER BY seq DESC LIMIT 1').fetchone()[0])
             raise KeyboardInterrupt('Injected after-boundary interruption')
-        with patch.object(guard,'backend_check'),patch.object(guard,'sample',return_value={}), \
+        with patch.object(guard, 'process_identity', return_value=RUNNER_IDENTITY), \
+             patch.object(guard,'backend_check'),patch.object(guard,'sample',return_value={}), \
              patch.object(guard,'admit',side_effect=lambda db,*a,**kw:self.reserve(db)), \
              patch.object(guard.subprocess,'run',side_effect=dispatch),self.assertRaises(KeyboardInterrupt):
             guard.run(self.root,self.state,args)
@@ -156,7 +175,8 @@ class GuardRecoveryTests(unittest.TestCase):
 
     def test_interruption_before_boundary_keeps_a_recoverable_journal(self):
         args=ah.parser().parse_args(['guard','--state-dir',str(self.state),'run','--',sys.executable,'-c','pass'])
-        with patch.object(guard,'backend_check'),patch.object(guard,'sample',return_value={}), \
+        with patch.object(guard, 'process_identity', return_value=RUNNER_IDENTITY), \
+             patch.object(guard,'backend_check'),patch.object(guard,'sample',return_value={}), \
              patch.object(guard,'admit',side_effect=lambda db,*a,**kw:self.reserve(db)), \
              patch.object(guard,'mark_dispatch',side_effect=KeyboardInterrupt('Injected before boundary')), \
              patch.object(guard.subprocess,'run') as launch,self.assertRaises(KeyboardInterrupt):

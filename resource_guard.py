@@ -208,15 +208,18 @@ def process_identity(pid, proc=Path('/proc')):
     return boot + ':' + start
 
 
+def valid_process_identity(identity):
+    return (isinstance(identity, str)
+            and re.fullmatch(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}:[0-9]+', identity) is not None)
+
+
 def runner_gone(pid, identity):
     """Only a valid identity mismatch or an absent PID proves runner death."""
-    if type(pid) is not int or pid <= 0:
+    if type(pid) is not int or pid <= 0 or not valid_process_identity(identity):
         return False
     try:
         current = process_identity(pid)
-        return (isinstance(identity, str)
-                and re.fullmatch(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}:[0-9]+', identity) is not None
-                and current != identity)
+        return valid_process_identity(current) and current != identity
     except FileNotFoundError:
         return True
     except (OSError, ValueError, IndexError):

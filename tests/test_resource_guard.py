@@ -430,6 +430,46 @@ with closing(db):
                     if case == 'unreadable-stat':
                         stat.rmdir()
 
+    def test_invalid_recorded_or_current_identity_preserves_database_without_unit_probes(self):
+        job_id = 'd' * 32
+        db, policy = guard.connect(self.state)
+        with closing(db):
+            self.ticket(db, 'waiting')
+            self.ticket(db, job_id, state='needs-review')
+            with db:
+                db.execute("UPDATE jobs SET unit=?,dispatch_state='reserved-v1' WHERE id=?",
+                           ('agentharbor-' + job_id + '.service', job_id))
+            original = BOOT_ID + ':12345'
+            malformed = ('unknown', '', 'boot:12345', BOOT_ID + ':-1',
+                         BOOT_ID + ':bad', original + '\n')
+            cases = [(recorded, FileNotFoundError()) for recorded in malformed]
+            cases += [(original, current) for current in (*malformed, None, 123)]
+            for recorded, current in cases:
+                with self.subTest(recorded=recorded, current=current):
+                    with db:
+                        db.execute('UPDATE jobs SET identity=?', (recorded,))
+                    before = (self.state / 'queue.sqlite3').read_bytes()
+                    outcome = ({'side_effect': current} if isinstance(current, Exception)
+                               else {'return_value': current})
+                    with patch.object(guard, 'process_identity', **outcome), \
+                         patch.object(guard, 'unit_finished') as finished, \
+                         patch.object(guard.subprocess, 'run') as systemd:
+                        with db:
+                            guard.reap_waiters(db)
+                        plan = guard.never_dispatched_plan(self.state, db, policy, job_id)
+                        self.assertFalse(plan['eligible'])
+                        self.assertNotIn('review', plan)
+                        for action in ('recover', 'reconcile'):
+                            command = ['guard', '--state-dir', str(self.state), action, job_id]
+                            if action == 'recover':
+                                command += ['--review', '0' * 64]
+                            with self.assertRaises(ValueError):
+                                guard.execute(self.base, ah.parser().parse_args(command))
+                        finished.assert_not_called()
+                        systemd.assert_not_called()
+                    self.assertEqual(before, (self.state / 'queue.sqlite3').read_bytes())
+                    self.assertEqual(db.execute('SELECT COUNT(*) FROM jobs').fetchone()[0], 2)
+
     def test_runner_death_requires_absence_or_valid_identity_mismatch(self):
         original = BOOT_ID + ':12345'
         self.assertFalse(guard.runner_gone(os.getpid(), original))
@@ -442,6 +482,9 @@ with closing(db):
         self.assertFalse(guard.runner_gone(os.getpid(), original))
         (self.proc / str(os.getpid())).rmdir()
         self.assertTrue(guard.runner_gone(os.getpid(), original))
+        for identity in ('unknown', '', None, 123):
+            with self.subTest(absent_pid_identity=identity):
+                self.assertFalse(guard.runner_gone(os.getpid(), identity))
         (self.proc / 'sys/kernel/random/boot_id').unlink()
         self.assertFalse(guard.runner_gone(os.getpid(), original))
 
@@ -487,6 +530,36 @@ with closing(db):
                     self.assertEqual(result['state'], 'cancelled')
                     self.assertFalse(result['signals_sent'])
                     self.assertFalse(result['unit_changed'])
+
+    def test_proved_death_reconcile_still_requires_loaded_finished_unit(self):
+        job_id = 'e' * 32
+        db, _ = guard.connect(self.state)
+        with closing(db):
+            self.ticket(db, job_id, state='needs-review')
+            with db:
+                db.execute('UPDATE jobs SET unit=? WHERE id=?',
+                           ('agentharbor-' + job_id + '.service', job_id))
+        args = ah.parser().parse_args(['guard', '--state-dir', str(self.state), 'reconcile', job_id])
+        for proof in ({'side_effect': FileNotFoundError()}, {'return_value': BOOT_ID + ':54321'}):
+            for load, active in (('not-found', 'inactive'), ('loaded', 'active')):
+                response = subprocess.CompletedProcess([], 0,
+                    f'LoadState={load}\nActiveState={active}\n', '')
+                before = (self.state / 'queue.sqlite3').read_bytes()
+                with self.subTest(proof=proof, load=load, active=active), \
+                     patch.object(guard, 'process_identity', **proof), \
+                     patch.object(guard.subprocess, 'run', return_value=response):
+                    with self.assertRaises(ValueError):
+                        guard.execute(self.base, args)
+                self.assertEqual(before, (self.state / 'queue.sqlite3').read_bytes())
+        response = subprocess.CompletedProcess([], 0, 'LoadState=loaded\nActiveState=inactive\n', '')
+        with patch.object(guard, 'process_identity', return_value=BOOT_ID + ':54321'), \
+             patch.object(guard.subprocess, 'run', return_value=response):
+            result = guard.execute(self.base, args)
+        self.assertEqual(result['state'], 'finished')
+        self.assertFalse(result['signals_sent'])
+        db, _ = guard.connect(self.state)
+        with closing(db):
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM jobs').fetchone()[0], 1)
 
     def test_collected_unknown_unit_is_not_reconciled_as_safe(self):
         response = subprocess.CompletedProcess([], 0, 'LoadState=not-found\nActiveState=inactive\n', '')
