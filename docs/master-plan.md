@@ -50,6 +50,18 @@ The 15 focused synthetic workspace-creation recovery tests and 9 identity/Team
 preset checks pass. These results leave the full suite unresolved; they neither
 replace the historical cloud counts nor establish supported-VM acceptance.
 
+AH8 integration review on 2026-12-30 checked combined candidate
+`8adb990550eef04282896b97bbb518ca393cc7c9` against `c08defd`. Changes are
+limited to this plan, the two identity/recovery runtime files and their three
+focused test files. `PYTHONPATH=tests python3 -B -m unittest
+test_guard_recovery test_resource_guard test_workspace_creation_recovery -q`
+passed all 61 tests in the Codex3 box; `git diff --check c08defd HEAD` passed.
+Review found no integration defect in the conservative unknown-identity gates.
+The missing `boot_id` is an environment limitation that prevents native identity
+acceptance here; it does not classify every retained full-suite failure. Full
+discovery was not rerun, the retained 501-test result remains unresolved, and
+synthetic fixtures do not establish supported-VM or Systemd/kernel acceptance.
+
 ## P0 sequence
 
 ### P0.1 Unknown state contracts
