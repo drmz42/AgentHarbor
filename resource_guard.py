@@ -182,7 +182,20 @@ def process_identity(pid, proc=Path('/proc')):
         raise ValueError('Process boot identity unavailable') from exc
     if not re.fullmatch(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', boot):
         raise ValueError('Invalid process boot identity')
-    text = (proc / str(pid) / 'stat').read_text()
+    try:
+        text = (proc / str(pid) / 'stat').read_text()
+    except FileNotFoundError as exc:
+        # A hidden stat file is unknown. Reserve FileNotFoundError for a PID
+        # directory proved absent while this procfs still exposes our own stat.
+        try:
+            (proc / 'self/stat').read_text()
+        except OSError as proof_error:
+            raise ValueError('Process visibility unavailable') from proof_error
+        try:
+            (proc / str(pid)).stat()
+        except FileNotFoundError:
+            raise exc
+        raise ValueError('Process stat identity unavailable') from exc
     prefix, separator, rest = text.partition(' (')
     comm, closing, tail = rest.rpartition(') ')
     fields = tail.split()

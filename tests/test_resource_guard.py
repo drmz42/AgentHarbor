@@ -26,6 +26,9 @@ def fixture_process(base, pid):
     # Fields 3..22: state, eighteen numeric fields, then starttime.
     (proc / str(pid) / 'stat').write_text(
         f'{pid} (worker (nested) ) name) S ' + '0 ' * 18 + '12345 0 0\n')
+    (proc / 'self').mkdir()
+    (proc / 'self/stat').write_text(
+        f'{os.getpid()} (fixture) S ' + '0 ' * 18 + '12345 0 0\n')
     return proc
 
 
@@ -65,10 +68,40 @@ class ProcessIdentityTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 guard.process_identity(self.pid, self.proc)
 
-    def test_missing_stat_with_valid_boot_proves_absence(self):
+    def test_missing_stat_with_existing_pid_is_unknown(self):
         self.stat.unlink()
+        with self.assertRaises(ValueError):
+            guard.process_identity(self.pid, self.proc)
+
+    def test_absent_pid_with_readable_procfs_proves_absence(self):
+        self.stat.unlink()
+        self.stat.parent.rmdir()
         with self.assertRaises(FileNotFoundError):
             guard.process_identity(self.pid, self.proc)
+
+    def test_absent_pid_with_unreadable_procfs_is_unknown(self):
+        self.stat.unlink()
+        self.stat.parent.rmdir()
+        (self.proc / 'self/stat').unlink()
+        with self.assertRaises(ValueError):
+            guard.process_identity(self.pid, self.proc)
+
+    def test_absence_probe_permission_errors_are_unknown(self):
+        self.stat.unlink()
+        read_text, stat = Path.read_text, Path.stat
+        def hidden_self(path, *args, **kwargs):
+            if path == self.proc / 'self/stat':
+                raise PermissionError('fixture self stat hidden')
+            return read_text(path, *args, **kwargs)
+        def hidden_pid(path, *args, **kwargs):
+            if path == self.stat.parent:
+                raise PermissionError('fixture PID directory hidden')
+            return stat(path, *args, **kwargs)
+        for method, probe in (('read_text', hidden_self), ('stat', hidden_pid)):
+            with self.subTest(probe=method), patch.object(Path, method, probe):
+                with self.assertRaises((OSError, ValueError)) as caught:
+                    guard.process_identity(self.pid, self.proc)
+                self.assertNotIsInstance(caught.exception, FileNotFoundError)
 
     def test_invalid_pids_are_rejected(self):
         for pid in (0, -1, True, '4321', '../self'):
@@ -106,7 +139,7 @@ class GuardTests(unittest.TestCase):
 
     def fixture_cgroup(self):
         proc = self.base / 'proc'; mount = self.base / 'cgroup'
-        (proc / 'self').mkdir(parents=True)
+        (proc / 'self').mkdir(parents=True, exist_ok=True)
         (proc / 'self/cgroup').write_text('0::/tenant/job\n')
         (proc / 'meminfo').write_text('MemTotal: 4194304 kB\nMemAvailable: 3145728 kB\n')
         leaf = mount / 'tenant/job'; leaf.mkdir(parents=True)
@@ -351,9 +384,11 @@ with closing(db):
             stat = self.proc / str(os.getpid()) / 'stat'
             boot = self.proc / 'sys/kernel/random/boot_id'
             original_stat = stat.read_text()
-            for case in ('missing-boot', 'malformed-boot', 'malformed-stat', 'unreadable-stat'):
+            for case in ('missing-boot', 'malformed-boot', 'malformed-stat', 'missing-stat',
+                         'unreadable-stat', 'missing-procfs'):
                 with self.subTest(case=case):
                     boot.write_text(BOOT_ID)
+                    stat.parent.mkdir(exist_ok=True)
                     stat.write_text(original_stat)
                     if case == 'missing-boot':
                         boot.unlink()
@@ -361,6 +396,12 @@ with closing(db):
                         boot.write_text('unknown')
                     elif case == 'malformed-stat':
                         stat.write_text('malformed')
+                    elif case == 'missing-stat':
+                        stat.unlink()
+                    elif case == 'missing-procfs':
+                        stat.unlink()
+                        stat.parent.rmdir()
+                        (self.proc / 'self/stat').unlink()
                     else:
                         stat.unlink()
                         stat.mkdir()
@@ -395,6 +436,8 @@ with closing(db):
             with self.subTest(identity=identity):
                 self.assertFalse(guard.runner_gone(os.getpid(), identity))
         (self.proc / str(os.getpid()) / 'stat').unlink()
+        self.assertFalse(guard.runner_gone(os.getpid(), original))
+        (self.proc / str(os.getpid())).rmdir()
         self.assertTrue(guard.runner_gone(os.getpid(), original))
         (self.proc / 'sys/kernel/random/boot_id').unlink()
         self.assertFalse(guard.runner_gone(os.getpid(), original))
@@ -406,6 +449,7 @@ with closing(db):
             original_stat = stat.read_text()
             for marker, proof in (('a', 'reused-pid'), ('b', 'reused-boot'), ('c', 'absent-pid')):
                 with self.subTest(proof=proof):
+                    stat.parent.mkdir(exist_ok=True)
                     stat.write_text(original_stat)
                     (self.proc / 'sys/kernel/random/boot_id').write_text(BOOT_ID)
                     job_id = marker * 32
@@ -422,6 +466,7 @@ with closing(db):
                             'ffffffff-ffff-ffff-ffff-ffffffffffff')
                     else:
                         stat.unlink()
+                        stat.parent.rmdir()
                     with db:
                         guard.reap_waiters(db)
                     self.assertEqual(db.execute('SELECT state FROM jobs WHERE id=?',
