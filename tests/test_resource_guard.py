@@ -399,6 +399,47 @@ with closing(db):
         (self.proc / 'sys/kernel/random/boot_id').unlink()
         self.assertFalse(guard.runner_gone(os.getpid(), original))
 
+    def test_proved_death_allows_only_reviewed_hold_release(self):
+        db, policy = guard.connect(self.state)
+        with closing(db):
+            stat = self.proc / str(os.getpid()) / 'stat'
+            original_stat = stat.read_text()
+            for marker, proof in (('a', 'reused-pid'), ('b', 'reused-boot'), ('c', 'absent-pid')):
+                with self.subTest(proof=proof):
+                    stat.write_text(original_stat)
+                    (self.proc / 'sys/kernel/random/boot_id').write_text(BOOT_ID)
+                    job_id = marker * 32
+                    self.ticket(db, job_id, state='needs-review')
+                    self.ticket(db, marker)
+                    with db:
+                        db.execute(
+                            "UPDATE jobs SET unit=?,dispatch_state='reserved-v1' WHERE id=?",
+                            ('agentharbor-' + job_id + '.service', job_id))
+                    if proof == 'reused-pid':
+                        stat.write_text(original_stat.replace('12345', '54321'))
+                    elif proof == 'reused-boot':
+                        (self.proc / 'sys/kernel/random/boot_id').write_text(
+                            'ffffffff-ffff-ffff-ffff-ffffffffffff')
+                    else:
+                        stat.unlink()
+                    with db:
+                        guard.reap_waiters(db)
+                    self.assertEqual(db.execute('SELECT state FROM jobs WHERE id=?',
+                                               (marker,)).fetchone()[0], 'cancelled')
+                    self.assertEqual(db.execute('SELECT state FROM jobs WHERE id=?',
+                                               (job_id,)).fetchone()[0], 'needs-review')
+                    response = subprocess.CompletedProcess([], 4,
+                        'LoadState=not-found\nActiveState=inactive\n', '')
+                    with patch.object(guard.subprocess, 'run', return_value=response):
+                        plan = guard.never_dispatched_plan(self.state, db, policy, job_id)
+                        self.assertTrue(plan['eligible'])
+                        args = ah.parser().parse_args(['guard', '--state-dir', str(self.state),
+                            'recover', job_id, '--review', plan['review']])
+                        result = guard.recover_never_dispatched(self.state, db, policy, args)
+                    self.assertEqual(result['state'], 'cancelled')
+                    self.assertFalse(result['signals_sent'])
+                    self.assertFalse(result['unit_changed'])
+
     def test_collected_unknown_unit_is_not_reconciled_as_safe(self):
         response = subprocess.CompletedProcess([], 0, 'LoadState=not-found\nActiveState=inactive\n', '')
         with patch.object(guard.subprocess, 'run', return_value=response):
